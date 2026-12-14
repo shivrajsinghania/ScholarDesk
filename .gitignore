@@ -1,0 +1,16 @@
+# Runtime user data & private API keys (never commit!)
+database/*.db
+database/*.db-*
+config/ai_keys.json
+reports/*.csv
+certificates/*
+
+# Python & PyInstaller build artifacts
+__pycache__/
+*.py[cod]
+build/
+dist/
+installer/output/
+.venv/
+venv/
+*.egg-info/

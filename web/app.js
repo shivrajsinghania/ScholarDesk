@@ -1,0 +1,2019 @@
+import { getLang, t, applyLanguage, initLanguage } from "./js/i18n.js";
+import {
+  state, $, setUnauthorizedHandler, escapeHtml, copyToClipboard, api, downloadWithAuth,
+  showToast, confirmDialog, openModal, closeModal, debounce, compressImageFile,
+  openLightbox, promptAdminCredentials, generateStudentPassword, renderAuditLogsHtml,
+} from "./js/utils.js";
+import {
+  DEFAULT_CERT_EMBLEM_SVG, getBrandInitials, applyLogoBranding, applyGlobalBranding,
+  applyTheme, initTheme, startClock, refreshCourses, refreshSubjects,
+} from "./js/branding.js";
+
+setUnauthorizedHandler(() => handleLogout());
+
+const VIEW_META = {
+  dashboard: { title: "Dashboard", subtitle: "Institute overview, LAN multi-PC access, and recent results" },
+  students: { title: "Student Registration", subtitle: "Manage student profiles, courses, and roll numbers" },
+  questions: { title: "Question Bank", subtitle: "Create, filter, edit, or AI-generate MCQ questions" },
+  exam: { title: "Conduct Exam", subtitle: "Run a timed MCQ test with live anti-cheat monitoring" },
+  results: { title: "Result Reports", subtitle: "View scores, review answer sheets, and export CSV" },
+  certificates: { title: "Certificates", subtitle: "Generate and print official achievement certificates" },
+  settings: { title: "Exam Settings", subtitle: "Institute branding, strict exam rules, AI key, and backups" },
+};
+
+/* ---------------- NAVIGATION & SHELLS ---------------- */
+async function switchView(viewName) {
+  document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.view === viewName);
+  });
+  document.querySelectorAll(".view").forEach((sec) => {
+    sec.classList.toggle("active", sec.id === `view-${viewName}`);
+  });
+
+  const meta = VIEW_META[viewName] || { title: viewName, subtitle: "" };
+  $("page-title").textContent = meta.title;
+  $("page-subtitle").textContent = meta.subtitle;
+
+  if (viewName === "dashboard") await loadDashboard();
+  if (viewName === "students") await loadStudents();
+  if (viewName === "questions") await loadQuestions();
+  if (viewName === "exam") await initExamSetup();
+  if (viewName === "results") await loadResults();
+  if (viewName === "certificates") await loadCertificates();
+  if (viewName === "settings") await loadSettings();
+}
+
+async function switchStudentTab(tabName) {
+  if (state.exam.timerId && tabName !== "exam") {
+    showToast("Please submit your active exam before switching tabs.", "error");
+    return;
+  }
+  document.querySelectorAll(".stu-tab").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.stuTab === tabName);
+  });
+  $("exam-module-root").classList.toggle("hidden", tabName !== "exam");
+  $("stu-tab-results").classList.toggle("hidden", tabName !== "results");
+  $("stu-tab-profile").classList.toggle("hidden", tabName !== "profile");
+
+  if (tabName === "exam") await initExamSetup();
+  if (tabName === "results" || tabName === "profile") await loadStudentProfileAndHistory();
+}
+
+async function loadStudentProfileAndHistory() {
+  const data = await api("/api/student/profile");
+  const s = data.student;
+  const results = data.results || [];
+  const auditLogs = data.audit_logs || [];
+  state.studentUser = s;
+  sessionStorage.setItem("dt_student", JSON.stringify(s));
+  $("stu-shell-meta").textContent = `${s.student_name} • Roll ${s.roll_no} • ${s.course}`;
+
+  const initials = escapeHtml((s.student_name || "?").slice(0, 2).toUpperCase());
+  const hasImg = s.photo && s.photo.startsWith("data:image/");
+  const avatarHtml = hasImg ? `<img src="${escapeHtml(s.photo)}" alt="" />` : initials;
+  const passedCount = results.filter((r) => r.result_status === "PASS").length;
+  const bestPct = results.length ? Math.max(...results.map((r) => r.percentage)) : 0;
+
+  $("stu-profile-card").innerHTML = `
+    <div class="profile-header" style="justify-content:space-between;flex-wrap:wrap;">
+      <div class="avatar-cell" style="gap:1.1rem;">
+        <div class="avatar-circle lg ${hasImg ? "clickable-photo" : ""}" ${hasImg ? `data-lightbox-src="${escapeHtml(s.photo)}" data-lightbox-cap="${escapeHtml(s.student_name)}"` : ""}>${avatarHtml}</div>
+        <div>
+          <h2>${escapeHtml(s.student_name)}</h2>
+          <p class="muted">Roll Number: <code>${escapeHtml(s.roll_no)}</code> &bull; ${escapeHtml(s.course)}</p>
+        </div>
+      </div>
+      <button id="btn-open-self-edit" type="button" class="btn btn-sm btn-secondary">Edit Profile / Password</button>
+    </div>
+    <div class="result-stats-grid">
+      <div class="result-stat-box"><span>Father's Name</span><strong>${escapeHtml(s.father_name || "—")}</strong></div>
+      <div class="result-stat-box"><span>Mobile</span><strong>${escapeHtml(s.mobile || "—")}</strong></div>
+      <div class="result-stat-box"><span>Batch</span><strong>${escapeHtml(s.batch || "Standard")}</strong></div>
+      <div class="result-stat-box"><span>Exams Taken</span><strong>${results.length}</strong></div>
+      <div class="result-stat-box"><span>Exams Passed</span><strong style="color:var(--success)">${passedCount}</strong></div>
+      <div class="result-stat-box"><span>Best Score</span><strong>${bestPct}%</strong></div>
+    </div>
+    ${renderAuditLogsHtml(auditLogs)}
+  `;
+
+  const histWrap = $("stu-history-wrap");
+  if (!results.length) {
+    histWrap.innerHTML = `<div class="empty-state">You haven't taken any exams yet. Switch to <strong>Take Exam</strong> to start!</div>`;
+    return;
+  }
+
+  histWrap.innerHTML = `
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Subject</th><th>Score</th><th>Percentage</th><th>Status</th><th>Date</th><th class="text-right">Action</th></tr>
+        </thead>
+        <tbody>
+          ${results.map((r) => `
+            <tr>
+              <td><strong>${escapeHtml(r.subject)}</strong></td>
+              <td>${r.total_marks} (${r.correct_answers}/${r.total_questions})</td>
+              <td><strong>${r.percentage}%</strong></td>
+              <td><span class="badge ${r.result_status === "PASS" ? "badge-pass" : "badge-fail"}">${escapeHtml(r.result_status)}</span></td>
+              <td class="muted small">${escapeHtml(r.created_at || "—")}</td>
+              <td class="text-right"><button class="btn btn-sm btn-secondary" data-review-id="${r.id}">Review Answers</button></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function enterSession() {
+  $("login-view").classList.add("hidden");
+  $("admin-gate-view").classList.add("hidden");
+  api("/api/branding").then(applyGlobalBranding).catch(() => {});
+
+  if (state.role === "student" && state.studentUser) {
+    $("app-shell").classList.add("hidden");
+    $("student-shell").classList.remove("hidden");
+    $("stu-shell-meta").textContent = `${state.studentUser.student_name} • Roll ${state.studentUser.roll_no} • ${state.studentUser.course}`;
+    $("student-main-host").prepend($("exam-module-root"));
+    $("exam-student-picker-group").classList.add("hidden");
+    $("btn-view-all-results").classList.add("hidden");
+    await refreshSubjects();
+    await switchStudentTab("exam");
+  } else {
+    $("student-shell").classList.add("hidden");
+    $("app-shell").classList.remove("hidden");
+    $("view-exam").appendChild($("exam-module-root"));
+    $("exam-student-picker-group").classList.remove("hidden");
+    $("btn-view-all-results").classList.remove("hidden");
+    await refreshSubjects();
+    await switchView("dashboard");
+  }
+}
+
+async function handleLogout() {
+  if (state.exam.timerId) {
+    clearInterval(state.exam.timerId);
+    state.exam.timerId = null;
+  }
+  try { await api("/api/logout", { method: "POST" }); } catch {}
+  state.token = "";
+  state.role = "";
+  state.studentUser = null;
+  sessionStorage.removeItem("dt_token");
+  sessionStorage.removeItem("dt_role");
+  sessionStorage.removeItem("dt_student");
+  $("app-shell").classList.add("hidden");
+  $("student-shell").classList.add("hidden");
+  const isAdminRoute = window.location.pathname === "/admin";
+  $("login-view").classList.toggle("hidden", isAdminRoute);
+  $("admin-gate-view").classList.toggle("hidden", !isAdminRoute);
+  $("login-password").value = "";
+  $("stu-login-password").value = "";
+  $("stu-login-pin").value = "";
+}
+
+/* ---------------- DASHBOARD ---------------- */
+async function loadDashboard() {
+  const data = await api("/api/dashboard");
+  state.settings = data.settings || {};
+
+  $("stat-students").textContent = data.students_count;
+  $("stat-questions").textContent = data.questions_count;
+  $("stat-subjects").textContent = data.subjects_count;
+  $("stat-results").textContent = data.results_count;
+  $("stat-passrate").textContent = `${data.pass_rate}% pass rate`;
+  $("dash-lan-url").textContent = data.lan_url;
+
+  applyGlobalBranding(state.settings);
+
+  const recentBox = $("dashboard-recent-results");
+  if (!data.recent_results.length) {
+    recentBox.innerHTML = `<div class="empty-state">No exams have been completed yet. Click <strong>Conduct Exam</strong> to run your first test.</div>`;
+    return;
+  }
+
+  recentBox.innerHTML = `
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Student</th><th>Roll No</th><th>Subject</th><th>Score</th><th>Status</th><th class="text-right">Review</th></tr>
+        </thead>
+        <tbody>
+          ${data.recent_results.map((r) => `
+            <tr>
+              <td><strong>${escapeHtml(r.student_name)}</strong></td>
+              <td><code>${escapeHtml(r.roll_no)}</code></td>
+              <td>${escapeHtml(r.subject)}</td>
+              <td>${r.percentage}% (${r.total_marks})</td>
+              <td><span class="badge ${r.result_status === "PASS" ? "badge-pass" : "badge-fail"}">${escapeHtml(r.result_status)}</span></td>
+              <td class="text-right"><button class="btn btn-sm btn-secondary" data-review-id="${r.id}">Review Answers</button></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+/* ---------------- STUDENTS ---------------- */
+async function loadStudents(query = "") {
+  const url = query ? `/api/students?q=${encodeURIComponent(query)}` : "/api/students";
+  state.students = await api(url);
+  const tbody = $("students-tbody");
+
+  if (!state.students.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No students found. Click <strong>+ Register Student</strong> to add one.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = state.students.map((s) => {
+    const initials = escapeHtml((s.student_name || "?").slice(0, 2).toUpperCase());
+    const hasDataImg = s.photo && s.photo.startsWith("data:image/");
+    const avatar = hasDataImg ? `<img src="${escapeHtml(s.photo)}" alt="" />` : initials;
+    const editBadge = s.edit_count > 0 ? `<span class="badge badge-info" title="Student edited their profile ${s.edit_count} time(s)">${s.edit_count} edit${s.edit_count === 1 ? "" : "s"}</span>` : "";
+    return `
+      <tr>
+        <td>
+          <div class="avatar-cell">
+            <div class="avatar-circle ${hasDataImg ? "clickable-photo" : ""}" ${hasDataImg ? `data-lightbox-src="${escapeHtml(s.photo)}" data-lightbox-cap="${escapeHtml(s.student_name)}"` : ""}>${avatar}</div>
+            <div>
+              <strong class="clickable-photo" data-view-student="${s.id}" style="cursor:pointer;">${escapeHtml(s.student_name)}</strong> ${editBadge}
+              ${s.batch ? `<div class="muted small">${escapeHtml(s.batch)}</div>` : ""}
+            </div>
+          </div>
+        </td>
+        <td><code>${escapeHtml(s.roll_no)}</code></td>
+        <td>${escapeHtml(s.father_name)}</td>
+        <td><span class="badge badge-info">${escapeHtml(s.course)}</span></td>
+        <td>${escapeHtml(s.mobile)}</td>
+        <td class="text-right">
+          <button class="btn btn-sm btn-secondary" data-view-student="${s.id}">Profile</button>
+          <button class="btn btn-sm btn-secondary" data-edit-student="${s.id}">Edit</button>
+          <button class="btn btn-sm btn-danger" data-del-student="${s.id}">Delete</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+async function openAdminStudentProfile(studentId) {
+  const data = await api(`/api/students/${studentId}/profile`);
+  const s = data.student;
+  const results = data.results || [];
+  const auditLogs = data.audit_logs || [];
+  const initials = escapeHtml((s.student_name || "?").slice(0, 2).toUpperCase());
+  const hasImg = s.photo && s.photo.startsWith("data:image/");
+  const avatarHtml = hasImg ? `<img src="${escapeHtml(s.photo)}" alt="" />` : initials;
+  const passedCount = results.filter((r) => r.result_status === "PASS").length;
+  const bestPct = results.length ? Math.max(...results.map((r) => r.percentage)) : 0;
+
+  $("admin-student-profile-body").innerHTML = `
+    <div class="profile-header">
+      <div class="avatar-circle lg ${hasImg ? "clickable-photo" : ""}" ${hasImg ? `data-lightbox-src="${escapeHtml(s.photo)}" data-lightbox-cap="${escapeHtml(s.student_name)}"` : ""}>${avatarHtml}</div>
+      <div>
+        <h2>${escapeHtml(s.student_name)}</h2>
+        <p class="muted">Roll No: <code>${escapeHtml(s.roll_no)}</code> &bull; ${escapeHtml(s.course)} &bull; Mobile: ${escapeHtml(s.mobile)}</p>
+        <p class="muted small">Father's Name: ${escapeHtml(s.father_name)} ${s.batch ? `&bull; Batch: ${escapeHtml(s.batch)}` : ""}</p>
+      </div>
+    </div>
+    <div class="result-stats-grid">
+      <div class="result-stat-box"><span>Exams Taken</span><strong>${results.length}</strong></div>
+      <div class="result-stat-box"><span>Passed</span><strong style="color:var(--success)">${passedCount}</strong></div>
+      <div class="result-stat-box"><span>Best Score</span><strong>${bestPct}%</strong></div>
+    </div>
+    ${results.length ? `
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Subject</th><th>Score</th><th>Percentage</th><th>Status</th><th>Date</th><th class="text-right">Review</th></tr></thead>
+          <tbody>
+            ${results.map((r) => `
+              <tr>
+                <td><strong>${escapeHtml(r.subject)}</strong></td>
+                <td>${r.total_marks} (${r.correct_answers}/${r.total_questions})</td>
+                <td><strong>${r.percentage}%</strong></td>
+                <td><span class="badge ${r.result_status === "PASS" ? "badge-pass" : "badge-fail"}">${escapeHtml(r.result_status)}</span></td>
+                <td class="muted small">${escapeHtml(r.created_at || "—")}</td>
+                <td class="text-right"><button class="btn btn-sm btn-secondary" data-review-id="${r.id}">Review</button></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    ` : `<div class="empty-state">No exams taken by this student yet.</div>`}
+    ${renderAuditLogsHtml(auditLogs)}
+  `;
+  openModal("student-profile-modal");
+}
+
+async function openStudentModal(student = null) {
+  $("student-form").reset();
+  await refreshCourses();
+  $("stu-id").value = student ? student.id : "";
+  $("stu-name").value = student ? student.student_name : "";
+  $("stu-father").value = student ? student.father_name : "";
+  $("stu-mobile").value = student ? student.mobile : "";
+  $("stu-roll").value = student ? student.roll_no : "";
+  if (student && student.course && !$("stu-course").querySelector(`option[value="${CSS.escape(student.course)}"]`)) {
+    const opt = document.createElement("option");
+    opt.value = student.course;
+    opt.textContent = student.course;
+    $("stu-course").appendChild(opt);
+  }
+  $("stu-course").value = student ? student.course : "";
+  $("stu-batch").value = student ? student.batch || "" : "";
+  $("stu-password").value = "";
+  const photo = student ? student.photo || "" : "";
+  $("stu-photo").value = photo;
+  const hasImg = photo.startsWith("data:image/");
+  $("stu-photo-preview").innerHTML = hasImg ? `<img src="${escapeHtml(photo)}" alt="" />` : "?";
+  $("stu-photo-preview").dataset.lightboxSrc = hasImg ? photo : "";
+  $("stu-photo-name").textContent = hasImg ? "Photo attached" : "No file selected";
+  $("stu-photo-clear").classList.toggle("hidden", !hasImg);
+  $("student-modal-title").textContent = student ? "Edit Student" : "Register Student";
+  openModal("student-modal");
+}
+
+/* ---------------- QUESTIONS ---------------- */
+function updateBulkDeleteButton() {
+  const checked = document.querySelectorAll(".q-row-chk:checked").length;
+  const btn = $("btn-bulk-del-q");
+  if (!btn) return;
+  btn.textContent = `Delete Selected (${checked})`;
+  btn.classList.toggle("hidden", checked === 0);
+}
+
+function renderSubjectCards() {
+  const wrap = $("subject-cards-wrap");
+  const list = state.subjects || [];
+  if (!list.length) {
+    wrap.innerHTML = `
+      <div class="card empty-state" style="grid-column:1/-1;">
+        No subjects yet. Click <strong>+ Add Subject</strong> or <strong>AI Generate / Extract</strong> to get started.
+      </div>
+    `;
+    return;
+  }
+
+  wrap.innerHTML = list.map((subj) => {
+    const cnt = state.subjectCounts[subj] || 0;
+    const totalMarks = state.subjectMarks[subj] || 0;
+    return `
+      <div class="subject-card" data-open-subject="${escapeHtml(subj)}">
+        <div>
+          <div class="subject-card-head">
+            <div class="subject-card-icon">
+              <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+            </div>
+            <div class="btn-group" style="gap:0.2rem;">
+              <button type="button" class="btn-icon small" data-rename-subject="${escapeHtml(subj)}" title="Rename subject" aria-label="Rename ${escapeHtml(subj)}">
+                <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              </button>
+              <button type="button" class="btn-icon small" data-delete-subject="${escapeHtml(subj)}" title="Delete subject" aria-label="Delete ${escapeHtml(subj)}" style="color:var(--danger);">
+                <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+              </button>
+            </div>
+          </div>
+          <h4 class="subject-card-title" style="margin-top:0.7rem;">${escapeHtml(subj)}</h4>
+          <div class="subject-card-stats" style="margin-top:0.45rem;">
+            <span class="badge ${cnt > 0 ? "badge-info" : ""}" style="${cnt === 0 ? "background:var(--surface-muted);color:var(--text-muted);" : ""}">${cnt} Question${cnt === 1 ? "" : "s"}</span>
+            ${cnt > 0 ? `<span class="muted small">${totalMarks} Total Marks</span>` : `<span class="muted small">Empty</span>`}
+          </div>
+        </div>
+        <div class="subject-card-actions">
+          <button type="button" class="btn btn-sm btn-secondary" data-card-add-q="${escapeHtml(subj)}">+ Add Q</button>
+          <button type="button" class="btn btn-sm btn-secondary" data-card-ai-q="${escapeHtml(subj)}">AI Generate</button>
+          <span class="muted small" style="font-weight:600;">Open &rarr;</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function loadQuestions() {
+  const subject = $("question-filter-subject").value || "ALL";
+  const q = $("question-search").value.trim();
+  const showCards = subject === "ALL" && !q && state.questionViewMode === "cards";
+
+  $("btn-toggle-q-view").textContent = state.questionViewMode === "cards" ? "All List View" : "Cards View";
+  $("subject-cards-wrap").classList.toggle("hidden", !showCards);
+  $("questions-list-wrap").classList.toggle("hidden", showCards);
+
+  if (showCards) {
+    renderSubjectCards();
+    return;
+  }
+
+  const params = new URLSearchParams();
+  if (subject && subject !== "ALL") params.set("subject", subject);
+  if (q) params.set("q", q);
+
+  state.questions = await api(`/api/questions?${params.toString()}`);
+
+  const totalMarks = state.questions.reduce((sum, item) => sum + (item.marks || 1), 0);
+  $("questions-drill-title").textContent = subject === "ALL" ? (q ? `Search Results for "${q}"` : "All Questions") : subject;
+  $("questions-drill-meta").textContent = `${state.questions.length} question(s) • ${totalMarks} total marks`;
+  $("btn-drill-add-q").classList.toggle("hidden", subject === "ALL");
+  if ($("chk-all-questions")) $("chk-all-questions").checked = false;
+  updateBulkDeleteButton();
+
+  const tbody = $("questions-tbody");
+  if (!state.questions.length) {
+    tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No questions found. Add one, import CSV, or use <strong>AI Generate</strong>.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = state.questions.map((item, idx) => `
+    <tr>
+      <td><input type="checkbox" class="q-row-chk" value="${item.id}" /></td>
+      <td>${idx + 1}</td>
+      <td><span class="badge badge-info">${escapeHtml(item.subject)}</span></td>
+      <td>
+        <strong>${escapeHtml(item.question)}</strong>
+        <div class="muted small">A: ${escapeHtml(item.option_a)} &bull; B: ${escapeHtml(item.option_b)} &bull; C: ${escapeHtml(item.option_c)} &bull; D: ${escapeHtml(item.option_d)}</div>
+      </td>
+      <td><span class="badge badge-pass">${escapeHtml(item.correct_answer)}</span></td>
+      <td>${item.marks}</td>
+      <td class="text-right">
+        <div class="btn-group" style="justify-content:flex-end;flex-wrap:nowrap;">
+          <button class="btn btn-sm btn-secondary" data-edit-q="${item.id}">Edit</button>
+          <button class="btn btn-sm btn-danger" data-del-q="${item.id}">Delete</button>
+        </div>
+      </td>
+    </tr>
+  `).join("");
+}
+
+function setQuickAnswerValue(val) {
+  $("q-correct").value = val || "";
+  document.querySelectorAll("#q-answer-pills .quick-answer-pill").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.pickAns === val);
+  });
+}
+
+function openQuestionModal(item = null, forcedSubject = "") {
+  $("question-form").reset();
+  const filterSubj = $("question-filter-subject").value;
+  const defaultSubj = item ? item.subject : (forcedSubject || (filterSubj && filterSubj !== "ALL" ? filterSubj : ""));
+
+  $("q-id").value = item ? item.id : "";
+  $("q-subject").value = defaultSubj;
+  $("q-marks").value = item ? item.marks : 1;
+  $("q-text").value = item ? item.question : "";
+  $("q-a").value = item ? item.option_a : "";
+  $("q-b").value = item ? item.option_b : "";
+  $("q-c").value = item ? item.option_c : "";
+  $("q-d").value = item ? item.option_d : "";
+  setQuickAnswerValue(item ? item.correct_answer : "");
+  $("question-modal-title").textContent = item ? "Edit Question" : "Add Question";
+  $("btn-save-next-q").classList.toggle("hidden", Boolean(item));
+  if (!item) {
+    state.qSessionAdded = 0;
+    $("q-session-count").textContent = "Added: 0";
+    $("q-session-count").classList.remove("hidden");
+  } else {
+    $("q-session-count").classList.add("hidden");
+  }
+  openModal("question-modal");
+  setTimeout(() => $("q-text").focus(), 50);
+}
+
+async function saveQuestionFromModal(keepOpenForNext = false) {
+  const id = $("q-id").value;
+  const subject = $("q-subject").value;
+  if (!$("q-correct").value) {
+    showToast("Please select the Correct Answer (A, B, C, or D).", "error");
+    return;
+  }
+  const payload = {
+    subject,
+    marks: Number($("q-marks").value),
+    question: $("q-text").value,
+    option_a: $("q-a").value,
+    option_b: $("q-b").value,
+    option_c: $("q-c").value,
+    option_d: $("q-d").value,
+    correct_answer: $("q-correct").value,
+  };
+  await api(id ? `/api/questions/${id}` : "/api/questions", {
+    method: id ? "PUT" : "POST",
+    body: JSON.stringify(payload),
+  });
+  showToast(id ? "Question updated!" : "Question saved!", "success");
+  await refreshSubjects();
+  await loadQuestions();
+
+  if (keepOpenForNext && !id) {
+    state.qSessionAdded += 1;
+    $("q-session-count").textContent = `Added: ${state.qSessionAdded}`;
+    const keepMarks = $("q-marks").value || 1;
+    $("question-form").reset();
+    $("q-subject").value = subject;
+    $("q-marks").value = keepMarks;
+    setQuickAnswerValue("");
+    $("q-text").focus();
+  } else {
+    closeModal("question-modal");
+  }
+}
+
+/* ---------------- EXAM FLOW ---------------- */
+function showExamPanel(panelId) {
+  ["exam-setup-panel", "exam-instructions-panel", "exam-runner-panel", "exam-result-panel"].forEach((id) => {
+    $(id).classList.toggle("hidden", id !== panelId);
+  });
+}
+
+async function initExamSetup() {
+  if (state.exam.timerId) return;
+  showExamPanel("exam-setup-panel");
+  await refreshSubjects();
+
+  if (state.role === "admin") {
+    state.students = await api("/api/students");
+    const stuSel = $("exam-student-select");
+    stuSel.innerHTML = state.students.length
+      ? state.students.map((s) => `<option value="${s.id}">${escapeHtml(s.student_name)} (Roll: ${escapeHtml(s.roll_no)} &bull; ${escapeHtml(s.course)})</option>`).join("")
+      : `<option value="">No registered students found</option>`;
+  }
+  await updateExamAvailability();
+}
+
+async function updateExamAvailability() {
+  const subject = $("exam-subject-select").value || "ALL";
+  const res = await api(`/api/exam/questions?subject=${encodeURIComponent(subject)}`);
+  state.exam.questions = res.questions || [];
+  state.exam.runtimeSettings = res.settings || {};
+
+  const note = $("exam-availability-note");
+  const btn = $("btn-to-instructions");
+  if (!state.exam.questions.length) {
+    note.className = "alert alert-warning";
+    note.textContent = "No questions available for this subject yet.";
+    btn.disabled = true;
+  } else {
+    note.className = "alert alert-info";
+    note.textContent = `${state.exam.questions.length} question(s) ready • Duration: ${res.settings.exam_duration_minutes} mins • Pass: ${res.settings.pass_percentage}%`;
+    btn.disabled = state.role === "admin" && !state.students.length;
+  }
+}
+
+function goToInstructions() {
+  let student = state.studentUser;
+  if (state.role === "admin") {
+    const stuId = Number($("exam-student-select").value);
+    student = state.students.find((s) => s.id === stuId);
+  }
+  if (!student) {
+    showToast("Please select a registered student first.", "error");
+    return;
+  }
+
+  state.exam.student = student;
+  state.exam.subject = $("exam-subject-select").value;
+  const rs = state.exam.runtimeSettings;
+  const totalMarks = state.exam.questions.reduce((sum, q) => sum + (q.marks || 1), 0);
+
+  $("inst-student-badge").textContent = `${student.student_name} (${student.roll_no})`;
+  $("inst-meta-grid").innerHTML = `
+    <div class="inst-meta-box"><span>Subject</span><strong>${escapeHtml(state.exam.subject === "ALL" ? "All Subjects" : state.exam.subject)}</strong></div>
+    <div class="inst-meta-box"><span>Questions</span><strong>${state.exam.questions.length}</strong></div>
+    <div class="inst-meta-box"><span>Total Marks</span><strong>${totalMarks}</strong></div>
+    <div class="inst-meta-box"><span>Duration</span><strong>${rs.exam_duration_minutes || 60} Mins</strong></div>
+    <div class="inst-meta-box"><span>Passing Score</span><strong>${rs.pass_percentage || 40}%</strong></div>
+  `;
+
+  const rules = [
+    rs.lock_previous_questions
+      ? "<strong>Strict Sequential Mode:</strong> You cannot go back to previous questions or jump ahead once you move forward."
+      : "Use <strong>Previous</strong>, <strong>Next</strong>, or the Question Palette to navigate.",
+    rs.require_answer_before_next
+      ? "<strong>Answer Required:</strong> You must select an option for the current question before moving to the next."
+      : "You may skip questions and return to them later.",
+    "Keyboard shortcuts: press <code>A</code>/<code>B</code>/<code>C</code>/<code>D</code> to select an option.",
+    "Switching browser tabs or windows during the test is monitored and recorded.",
+    "The exam auto-submits when the timer reaches <code>00:00</code>.",
+  ];
+  $("inst-rules-list").innerHTML = rules.map((r) => `<li>${r}</li>`).join("");
+
+  $("chk-agree-instructions").checked = false;
+  $("btn-start-exam").disabled = true;
+  showExamPanel("exam-instructions-panel");
+}
+
+function buildOptionMaps() {
+  const shuffleOpts = Boolean(state.exam.runtimeSettings?.shuffle_options);
+  state.exam.optionMaps = {};
+  const keys = ["A", "B", "C", "D"];
+
+  for (const q of state.exam.questions) {
+    const base = [
+      { origKey: "A", text: q.option_a },
+      { origKey: "B", text: q.option_b },
+      { origKey: "C", text: q.option_c },
+      { origKey: "D", text: q.option_d },
+    ];
+    if (shuffleOpts) {
+      for (let i = base.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [base[i], base[j]] = [base[j], base[i]];
+      }
+    }
+    state.exam.optionMaps[String(q.id)] = base.map((item, idx) => ({
+      displayKey: keys[idx],
+      origKey: item.origKey,
+      text: item.text,
+    }));
+  }
+}
+
+async function startExamRunner() {
+  const res = await api(`/api/exam/questions?subject=${encodeURIComponent(state.exam.subject || "ALL")}&issue=1`);
+  state.exam.attemptId = res.attempt_id;
+  state.exam.questions = res.questions || [];
+  state.exam.runtimeSettings = res.settings || {};
+
+  state.exam.currentIndex = 0;
+  state.exam.answers = {};
+  state.exam.tabSwitches = 0;
+  $("tab-warning-badge").classList.add("hidden");
+  buildOptionMaps();
+
+  const durationMins = Number(state.exam.runtimeSettings?.exam_duration_minutes || 60);
+  state.exam.secondsLeft = durationMins * 60;
+  $("runner-student-info").textContent = `${state.exam.student.student_name} • Roll ${state.exam.student.roll_no} • ${state.exam.student.course}`;
+
+  showExamPanel("exam-runner-panel");
+  renderCurrentQuestion();
+  startExamTimer();
+}
+
+function startExamTimer() {
+  if (state.exam.timerId) clearInterval(state.exam.timerId);
+  const renderClock = () => {
+    const mins = Math.floor(state.exam.secondsLeft / 60);
+    const secs = state.exam.secondsLeft % 60;
+    const badge = $("exam-timer");
+    badge.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    badge.classList.remove("warning", "danger");
+    if (state.exam.secondsLeft <= 60) badge.classList.add("danger");
+    else if (state.exam.secondsLeft <= 300) badge.classList.add("warning");
+  };
+
+  renderClock();
+  state.exam.timerId = setInterval(() => {
+    state.exam.secondsLeft -= 1;
+    renderClock();
+    if (state.exam.secondsLeft <= 0) {
+      clearInterval(state.exam.timerId);
+      state.exam.timerId = null;
+      showToast("Time is up! Submitting exam automatically.", "info");
+      submitExam(true);
+    }
+  }, 1000);
+}
+
+function renderCurrentQuestion() {
+  const qs = state.exam.questions;
+  const idx = state.exam.currentIndex;
+  const q = qs[idx];
+  const qid = String(q.id);
+  const selectedOrig = state.exam.answers[qid] || "";
+  const opts = state.exam.optionMaps[qid] || [];
+  const lockPrev = Boolean(state.exam.runtimeSettings?.lock_previous_questions);
+
+  $("runner-q-number").textContent = `Question ${idx + 1} of ${qs.length} (${q.marks} Mark${q.marks > 1 ? "s" : ""})`;
+  $("runner-q-text").textContent = q.question;
+
+  const answeredCount = Object.keys(state.exam.answers).length;
+  $("exam-progress-bar").style.width = `${Math.round((answeredCount / qs.length) * 100)}%`;
+
+  $("runner-options").innerHTML = opts.map((o) => `
+    <div class="option-card ${selectedOrig === o.origKey ? "selected" : ""}" data-orig="${o.origKey}">
+      <span class="option-key">${o.displayKey}</span>
+      <span>${escapeHtml(o.text)}</span>
+    </div>
+  `).join("");
+
+  $("btn-prev-q").classList.toggle("hidden", lockPrev);
+  $("btn-prev-q").disabled = idx === 0;
+  $("btn-next-q").disabled = idx === qs.length - 1;
+  $("palette-hint").textContent = lockPrev ? "Sequential mode: navigation locked" : "Click any number to jump";
+
+  $("question-palette").innerHTML = qs.map((item, i) => {
+    const isCurr = i === idx;
+    const isAns = Boolean(state.exam.answers[String(item.id)]);
+    return `<button type="button" class="palette-btn ${isCurr ? "current" : isAns ? "answered" : ""}" data-jump="${i}" ${lockPrev && !isCurr ? "disabled" : ""}>${i + 1}</button>`;
+  }).join("");
+}
+
+async function tryAdvanceQuestion() {
+  const qs = state.exam.questions;
+  if (state.exam.currentIndex >= qs.length - 1) return;
+  const currQ = qs[state.exam.currentIndex];
+  const hasAns = Boolean(state.exam.answers[String(currQ.id)]);
+  if (!hasAns) {
+    if (state.exam.runtimeSettings?.require_answer_before_next) {
+      showToast("Please select an answer before moving to the next question.", "error");
+      return;
+    }
+    const ok = await confirmDialog(t("skip_q_title"), t("skip_q_msg"));
+    if (!ok) return;
+  }
+  state.exam.currentIndex += 1;
+  renderCurrentQuestion();
+}
+
+function renderReviewHtml(reviewList) {
+  if (!reviewList || !reviewList.length) {
+    return `<div class="empty-state">Detailed question review is not available for this legacy record.</div>`;
+  }
+  return reviewList.map((item, idx) => {
+    const statusClass = !item.selected ? "skipped" : item.is_correct ? "correct" : "wrong";
+    const statusLabel = !item.selected ? "Skipped" : item.is_correct ? "Correct" : "Wrong";
+    const badgeClass = !item.selected ? "badge-info" : item.is_correct ? "badge-pass" : "badge-fail";
+    const yourText = item.selected ? `${item.selected}: ${item.options[item.selected] || ""}` : "Not Answered";
+    const corrText = `${item.correct_answer}: ${item.options[item.correct_answer] || ""}`;
+    return `
+      <div class="review-item ${statusClass}">
+        <div class="review-item-head">
+          <span>Q${idx + 1}. ${escapeHtml(item.question)}</span>
+          <span class="badge ${badgeClass}">${statusLabel}</span>
+        </div>
+        <div class="review-answers">
+          <span><strong>Your Answer:</strong> ${escapeHtml(yourText)}</span>
+          <span><strong>Correct Answer:</strong> ${escapeHtml(corrText)}</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function submitExam(skipConfirm = false) {
+  if (!skipConfirm) {
+    const answeredCount = Object.keys(state.exam.answers).length;
+    const ok = await confirmDialog(
+      "Submit Exam?",
+      `You have answered ${answeredCount} out of ${state.exam.questions.length} questions.`
+    );
+    if (!ok) return;
+  }
+
+  if (state.exam.timerId) {
+    clearInterval(state.exam.timerId);
+    state.exam.timerId = null;
+  }
+
+  const res = await api("/api/exam/submit", {
+    method: "POST",
+    body: JSON.stringify({
+      attempt_id: state.exam.attemptId,
+      student_name: state.exam.student.student_name,
+      roll_no: state.exam.student.roll_no,
+      course: state.exam.student.course,
+      subject: state.exam.subject === "ALL" ? "All Subjects" : state.exam.subject,
+      question_ids: state.exam.questions.map((q) => q.id),
+      answers: state.exam.answers,
+      tab_switches: state.exam.tabSwitches,
+    }),
+  });
+  state.exam.attemptId = null;
+
+  state.exam.lastResult = res;
+  const isPass = res.result_status === "PASS";
+  $("res-status-badge").className = `badge ${isPass ? "badge-pass" : "badge-fail"}`;
+  $("res-status-badge").textContent = res.result_status;
+  $("res-percentage").textContent = `${res.percentage}%`;
+  $("res-student-summary").textContent = `${res.student_name} (Roll: ${res.roll_no}) • ${res.course} • ${res.subject}`;
+
+  $("res-stats-grid").innerHTML = `
+    <div class="result-stat-box"><span>Questions</span><strong>${res.total_questions}</strong></div>
+    <div class="result-stat-box"><span>Correct</span><strong style="color:var(--success)">${res.correct_answers}</strong></div>
+    <div class="result-stat-box"><span>Wrong</span><strong style="color:var(--danger)">${res.wrong_answers}</strong></div>
+    <div class="result-stat-box"><span>Skipped</span><strong>${res.not_attempted}</strong></div>
+    <div class="result-stat-box"><span>Score</span><strong>${res.total_marks} / ${res.max_marks}</strong></div>
+    <div class="result-stat-box"><span>Tab Switches</span><strong>${res.tab_switches || 0}</strong></div>
+  `;
+
+  $("instant-review-list").innerHTML = renderReviewHtml(res.review);
+  $("btn-print-this-cert").classList.toggle("hidden", !isPass || state.role === "student");
+  showExamPanel("exam-result-panel");
+  showToast("Exam submitted and saved!", "success");
+}
+
+/* ---------------- RESULTS & REVIEW MODAL ---------------- */
+async function openReviewModal(resultId) {
+  const data = await api(`/api/results/${resultId}`);
+  $("review-modal-title").textContent = `${data.student_name} — ${data.percentage}% (${data.result_status})`;
+  $("review-modal-sub").textContent = `Roll: ${data.roll_no} • ${data.course} • ${data.subject} • Tab Switches: ${data.tab_switches || 0}`;
+  $("review-modal-body").innerHTML = renderReviewHtml(data.review);
+  openModal("review-modal");
+}
+
+async function loadResults(filter = "") {
+  state.results = await api("/api/results");
+  const tbody = $("results-tbody");
+  const q = filter.trim().toLowerCase();
+  const list = q
+    ? state.results.filter((r) =>
+        (r.student_name || "").toLowerCase().includes(q) ||
+        (r.roll_no || "").toLowerCase().includes(q) ||
+        (r.course || "").toLowerCase().includes(q) ||
+        (r.subject || "").toLowerCase().includes(q))
+    : state.results;
+
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No exam results found yet.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map((r) => `
+    <tr>
+      <td><strong>${escapeHtml(r.student_name)}</strong></td>
+      <td><code>${escapeHtml(r.roll_no)}</code></td>
+      <td>${escapeHtml(r.course)}</td>
+      <td>${escapeHtml(r.subject)}</td>
+      <td>${r.total_marks} (${r.correct_answers}/${r.total_questions})</td>
+      <td><strong>${r.percentage}%</strong></td>
+      <td><span class="badge ${r.result_status === "PASS" ? "badge-pass" : "badge-fail"}">${escapeHtml(r.result_status)}</span></td>
+      <td class="text-right">
+        <button class="btn btn-sm btn-secondary" data-review-id="${r.id}">Review</button>
+        ${r.result_status === "PASS" ? `<button class="btn btn-sm btn-primary" data-cert-id="${r.id}">Certificate</button>` : ""}
+        <button class="btn btn-sm btn-danger" data-del-result="${r.id}">Delete</button>
+      </td>
+    </tr>
+  `).join("");
+}
+
+/* ---------------- CERTIFICATES ---------------- */
+function getDivision(pct) {
+  if (pct >= 75) return "Distinction";
+  if (pct >= 60) return "First Division";
+  if (pct >= 45) return "Second Division";
+  return "Pass";
+}
+
+async function loadCertificates(preselectId = null) {
+  const results = await api("/api/results");
+  state.results = results;
+  const passed = results.filter((r) => r.result_status === "PASS");
+  const listEl = $("cert-eligible-list");
+
+  if (!passed.length) {
+    listEl.innerHTML = `<div class="empty-state">No passing exam results yet.</div>`;
+    $("cert-empty").classList.remove("hidden");
+    $("cert-content").classList.add("hidden");
+    $("btn-print-cert").disabled = true;
+    return;
+  }
+
+  listEl.innerHTML = passed.map((r) => `
+    <button type="button" class="cert-item" data-pick-cert="${r.id}">
+      <div>
+        <strong>${escapeHtml(r.student_name)}</strong>
+        <div class="muted small">${escapeHtml(r.course)} &bull; ${escapeHtml(r.subject)}</div>
+      </div>
+      <span class="badge badge-pass">${r.percentage}%</span>
+    </button>
+  `).join("");
+
+  const target = preselectId ? passed.find((r) => r.id === preselectId) : passed[0];
+  if (target) renderCertificate(target);
+}
+
+function renderCertificate(res) {
+  document.querySelectorAll(".cert-item").forEach((el) => {
+    el.classList.toggle("active", Number(el.dataset.pickCert) === res.id);
+  });
+
+  const prefix = state.settings.certificate_prefix || state.branding?.certificate_prefix || "CERT";
+  const dateStr = (res.created_at ? new Date(res.created_at) : new Date()).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  const instName = state.settings.institute_name || state.branding?.institute_name || "Examination Centre";
+  const tagline = state.settings.institute_tagline ?? state.branding?.institute_tagline ?? "";
+
+  $("cert-empty").classList.add("hidden");
+  $("cert-content").classList.remove("hidden");
+  $("btn-print-cert").disabled = false;
+
+  $("cert-serial").textContent = `CERT ID: ${prefix}-${String(res.id).padStart(4, "0")}`;
+  $("cert-date-top").textContent = `ISSUED: ${dateStr.toUpperCase()}`;
+  $("cert-institute").textContent = instName;
+  if ($("cert-tagline")) {
+    $("cert-tagline").textContent = tagline;
+    $("cert-tagline").classList.toggle("hidden", !tagline);
+  }
+  if ($("cert-sign-left-label")) {
+    $("cert-sign-left-label").textContent = state.settings.cert_sign_left || "Controller of Examinations";
+  }
+  if ($("cert-sign-right-label")) {
+    $("cert-sign-right-label").textContent = state.settings.cert_sign_right || "Director / Principal";
+  }
+  $("cert-student-name").textContent = res.student_name;
+  $("cert-details").textContent = `for successfully completing the ${res.course} examination in ${res.subject} and demonstrating proficiency in the subject assessment.`;
+  $("cert-roll").textContent = res.roll_no;
+  $("cert-score").textContent = `${res.percentage}% (${res.total_marks} Marks)`;
+  $("cert-grade").textContent = getDivision(res.percentage);
+  $("cert-date").textContent = dateStr;
+  applyLogoBranding(state.settings.institute_logo || "", instName);
+}
+
+/* ---------------- SETTINGS ---------------- */
+async function loadSettings() {
+  const s = await api("/api/settings");
+  state.settings = s;
+  await refreshCourses();
+  $("set-institute").value = s.institute_name || "";
+  $("set-title").value = s.software_title || "";
+  if ($("set-tagline")) $("set-tagline").value = s.institute_tagline || "";
+  $("set-logo-data").value = s.institute_logo || "";
+  const initials = escapeHtml(getBrandInitials(s.institute_name || s.software_title, "ES"));
+  $("set-logo-preview").innerHTML = s.institute_logo ? `<img src="${escapeHtml(s.institute_logo)}" alt="Logo" />` : initials;
+  $("set-duration").value = s.exam_duration_minutes || 60;
+  $("set-pass").value = s.pass_percentage || 40;
+  $("set-q-limit").value = s.questions_per_exam || 50;
+  $("set-neg").value = s.negative_marking || 0;
+  $("set-cert-prefix").value = s.certificate_prefix || "";
+  $("set-exam-pin").value = s.exam_pin || "";
+  if ($("set-sign-left")) $("set-sign-left").value = s.cert_sign_left || "Controller of Examinations";
+  if ($("set-sign-right")) $("set-sign-right").value = s.cert_sign_right || "Director / Principal";
+  $("set-shuffle-q").checked = s.shuffle_questions === "1";
+  $("set-shuffle-opt").checked = s.shuffle_options === "1";
+  $("set-lock-prev").checked = s.lock_previous_questions === "1";
+  $("set-req-ans").checked = s.require_answer_before_next === "1";
+  if ($("set-admin-host-only")) $("set-admin-host-only").checked = s.admin_host_only === "1";
+
+  $("gemini-key-status").textContent = s.has_gemini_key ? "Configured" : "Not set";
+  $("gemini-key-status").className = `badge ${s.has_gemini_key ? "badge-pass" : "badge-info"}`;
+  $("btn-copy-gemini").classList.toggle("hidden", !s.has_gemini_key);
+  $("btn-remove-gemini").classList.toggle("hidden", !s.has_gemini_key);
+
+  $("groq-key-status").textContent = s.has_groq_key ? "Configured" : "Not set";
+  $("groq-key-status").className = `badge ${s.has_groq_key ? "badge-pass" : "badge-info"}`;
+  $("btn-copy-groq").classList.toggle("hidden", !s.has_groq_key);
+  $("btn-remove-groq").classList.toggle("hidden", !s.has_groq_key);
+
+  $("set-gemini-key").value = "";
+  $("set-groq-key").value = "";
+  $("set-new-password").value = "";
+}
+
+/* ---------------- AI HELPERS ---------------- */
+async function loadAiModels(forceRefresh = false) {
+  try {
+    const res = await api(`/api/ai/models${forceRefresh ? "?refresh=1" : ""}`);
+    $("ai-light-gemini").className = `status-dot ${res.has_gemini_key ? "green" : "red"}`;
+    $("ai-light-groq").className = `status-dot ${res.has_groq_key ? "green" : "red"}`;
+    const sel = $("ai-groq-model");
+    const prev = sel.value;
+    const models = res.groq_models || [];
+    if (models.length) {
+      sel.innerHTML = models.map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`).join("");
+      if (models.some((m) => m.id === prev)) sel.value = prev;
+    }
+    if (forceRefresh) {
+      showToast(res.source === "live" ? `Synced ${models.length} live Groq model(s)!` : "Using verified free-tier Groq models.", "info");
+    }
+  } catch {}
+}
+
+function renderAiStagedList(statusLabel = "") {
+  const wrap = $("ai-preview-wrap");
+  const list = $("ai-preview-list");
+  if (!state.aiGenerated.length) {
+    wrap.classList.add("hidden");
+    list.innerHTML = "";
+    return;
+  }
+  wrap.classList.remove("hidden");
+  $("ai-preview-count").textContent = `${state.aiGenerated.length} Questions Staged${statusLabel ? ` (${statusLabel})` : ""}`;
+  list.innerHTML = state.aiGenerated.map((q, i) => `
+    <div class="review-item correct">
+      <div class="review-item-head">
+        <label class="checkbox-row" style="padding:0;border:none;background:none;margin:0;flex:1;">
+          <input type="checkbox" class="ai-pick-chk" data-ai-idx="${i}" ${q._selected !== false ? "checked" : ""} />
+          <span>Q${i + 1}. ${escapeHtml(q.question)}</span>
+        </label>
+        <div class="ai-staged-actions">
+          <span class="badge badge-pass">${escapeHtml(q.correct_answer)}</span>
+          <button type="button" class="btn-icon small" data-ai-remove="${i}" title="Remove from staged list" aria-label="Remove question">&times;</button>
+        </div>
+      </div>
+      <div class="muted small">A: ${escapeHtml(q.option_a)} &bull; B: ${escapeHtml(q.option_b)} &bull; C: ${escapeHtml(q.option_c)} &bull; D: ${escapeHtml(q.option_d)}</div>
+    </div>
+  `).join("");
+  const allChecked = state.aiGenerated.every((q) => q._selected !== false);
+  $("btn-ai-toggle-all").textContent = allChecked ? "Deselect All" : "Select All";
+}
+
+/* ---------------- EVENT WIRING ---------------- */
+document.addEventListener("DOMContentLoaded", async () => {
+  initTheme();
+  initLanguage();
+  startClock();
+
+  api("/api/branding").then((b) => {
+    applyGlobalBranding(b);
+  }).catch(() => {});
+  refreshCourses();
+
+  // Route /admin directly to protected Admin Gate (completely hidden from Student Portal)
+  function showAdminGate(pushUrl = false) {
+    $("login-view").classList.add("hidden");
+    $("admin-gate-view").classList.remove("hidden");
+    if (pushUrl && window.location.pathname !== "/admin") {
+      history.pushState({}, "", "/admin");
+    }
+    setTimeout(() => $("login-username").focus(), 50);
+  }
+  function showStudentPortal(pushUrl = false) {
+    $("admin-gate-view").classList.add("hidden");
+    $("login-view").classList.remove("hidden");
+    if (pushUrl && window.location.pathname === "/admin") {
+      history.pushState({}, "", "/");
+    }
+  }
+  if (window.location.pathname === "/admin") {
+    showAdminGate(false);
+  }
+  $("btn-back-student-portal").addEventListener("click", () => showStudentPortal(true));
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey && e.shiftKey && e.key.toUpperCase() === "A" && !state.token) {
+      e.preventDefault();
+      showAdminGate(true);
+    }
+  });
+
+  // Login role tabs (Student Login / Register Student)
+  document.querySelectorAll(".role-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".role-tab").forEach((t) => t.classList.toggle("active", t === tab));
+      const mode = tab.dataset.loginTab;
+      $("student-login-form").classList.toggle("hidden", mode !== "student");
+      $("student-register-form").classList.toggle("hidden", mode !== "register");
+      const card = document.querySelector("#login-view .login-card");
+      if (card) card.classList.toggle("wide-register", mode === "register");
+      if (mode === "register") refreshCourses();
+    });
+  });
+
+  $("btn-gen-setup-pwd").addEventListener("click", async () => {
+    const pwd = generateStudentPassword();
+    $("stu-setup-password").value = pwd;
+    try { await copyToClipboard(pwd); } catch {}
+    showToast(`Password generated & copied (${pwd}). Save it safely!`, "info");
+  });
+  $("btn-gen-reg-pwd").addEventListener("click", async () => {
+    const pwd = generateStudentPassword();
+    $("reg-stu-password").value = pwd;
+    try { await copyToClipboard(pwd); } catch {}
+    $("reg-pwd-generated-hint").textContent = "Strong password generated & copied to clipboard. Save it safely!";
+    $("reg-pwd-generated-hint").classList.remove("hidden");
+    showToast("Password generated & copied to clipboard!", "info");
+  });
+  $("btn-gen-admin-stu-pwd").addEventListener("click", () => {
+    $("stu-password").value = generateStudentPassword();
+  });
+  $("btn-gen-self-pwd").addEventListener("click", () => {
+    $("self-stu-password").value = generateStudentPassword();
+  });
+
+  $("reg-photo-file").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    $("reg-photo-name").textContent = file.name;
+    const dataUrl = await compressImageFile(file, 420);
+    $("reg-stu-photo").value = dataUrl;
+    $("reg-photo-preview").innerHTML = `<img src="${escapeHtml(dataUrl)}" alt="" />`;
+  });
+
+  $("student-login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("stu-login-error").classList.add("hidden");
+    try {
+      const payload = {
+        roll_no: $("stu-login-roll").value,
+        password: $("stu-login-password").value,
+        setup_password: $("stu-setup-password").value,
+        exam_pin: $("stu-login-pin").value,
+      };
+      const res = await fetch("/api/student-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.needs_password_setup) {
+          $("stu-setup-pwd-group").classList.remove("hidden");
+          $("stu-login-pwd-group").classList.add("hidden");
+          setTimeout(() => $("stu-setup-password").focus(), 50);
+        }
+        throw new Error(data.error || "Login failed");
+      }
+      $("stu-setup-pwd-group").classList.add("hidden");
+      $("stu-login-pwd-group").classList.remove("hidden");
+      $("stu-setup-password").value = "";
+      state.token = data.token;
+      state.role = "student";
+      state.studentUser = data.student;
+      sessionStorage.setItem("dt_token", data.token);
+      sessionStorage.setItem("dt_role", "student");
+      sessionStorage.setItem("dt_student", JSON.stringify(data.student));
+      await enterSession();
+    } catch (err) {
+      $("stu-login-error").textContent = err.message;
+      $("stu-login-error").classList.remove("hidden");
+    }
+  });
+
+  $("student-register-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("stu-reg-error").classList.add("hidden");
+    try {
+      const res = await api("/api/student-register", {
+        method: "POST",
+        body: JSON.stringify({
+          student_name: $("reg-stu-name").value,
+          father_name: $("reg-stu-father").value,
+          mobile: $("reg-stu-mobile").value,
+          roll_no: $("reg-stu-roll").value,
+          course: $("reg-stu-course").value,
+          batch: $("reg-stu-batch").value,
+          password: $("reg-stu-password").value,
+          photo: $("reg-stu-photo").value,
+          exam_pin: $("reg-stu-pin").value,
+        }),
+      });
+      $("student-register-form").reset();
+      $("reg-photo-preview").innerHTML = "?";
+      $("reg-photo-name").textContent = "No file selected";
+      $("reg-stu-photo").value = "";
+      state.token = res.token;
+      state.role = "student";
+      state.studentUser = res.student;
+      sessionStorage.setItem("dt_token", res.token);
+      sessionStorage.setItem("dt_role", "student");
+      sessionStorage.setItem("dt_student", JSON.stringify(res.student));
+      showToast("Registration successful! Welcome to the Exam Portal.", "success");
+      await enterSession();
+    } catch (err) {
+      $("stu-reg-error").textContent = err.message;
+      $("stu-reg-error").classList.remove("hidden");
+    }
+  });
+
+  $("admin-login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("login-error").classList.add("hidden");
+    try {
+      const res = await api("/api/login", {
+        method: "POST",
+        body: JSON.stringify({
+          username: $("login-username").value,
+          password: $("login-password").value,
+        }),
+      });
+      state.token = res.token;
+      state.role = "admin";
+      state.studentUser = null;
+      sessionStorage.setItem("dt_token", res.token);
+      sessionStorage.setItem("dt_role", "admin");
+      sessionStorage.removeItem("dt_student");
+      await enterSession();
+    } catch (err) {
+      $("login-error").textContent = err.message;
+      $("login-error").classList.remove("hidden");
+    }
+  });
+
+  $("btn-logout").addEventListener("click", handleLogout);
+  $("btn-stu-logout").addEventListener("click", handleLogout);
+
+  // Student Portal tabs
+  document.querySelectorAll(".stu-tab").forEach((btn) => {
+    btn.addEventListener("click", () => switchStudentTab(btn.dataset.stuTab));
+  });
+
+  $("btn-copy-lan").addEventListener("click", async () => {
+    await copyToClipboard($("dash-lan-url").textContent);
+    showToast("LAN URL copied to clipboard!", "success");
+  });
+
+  document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.view));
+  });
+
+  document.body.addEventListener("click", async (e) => {
+    const goto = e.target.closest("[data-goto]");
+    if (goto) switchView(goto.dataset.goto);
+
+    const closeBtn = e.target.closest("[data-close-modal]");
+    if (closeBtn) closeModal(closeBtn.dataset.closeModal);
+
+    const revBtn = e.target.closest("[data-review-id]");
+    if (revBtn) await openReviewModal(revBtn.dataset.reviewId);
+
+    const lbEl = e.target.closest("[data-lightbox-src]");
+    if (lbEl && lbEl.dataset.lightboxSrc) {
+      openLightbox(lbEl.dataset.lightboxSrc, lbEl.dataset.lightboxCap || "Photo Preview");
+    }
+
+    if (e.target.closest("#btn-open-self-edit") && state.studentUser) {
+      await refreshCourses();
+      const s = state.studentUser;
+      $("self-stu-name").value = s.student_name || "";
+      $("self-stu-father").value = s.father_name || "";
+      $("self-stu-mobile").value = s.mobile || "";
+      if (s.course && !$("self-stu-course").querySelector(`option[value="${CSS.escape(s.course)}"]`)) {
+        const opt = document.createElement("option");
+        opt.value = s.course;
+        opt.textContent = s.course;
+        $("self-stu-course").appendChild(opt);
+      }
+      $("self-stu-course").value = s.course || "";
+      $("self-stu-batch").value = s.batch || "";
+      $("self-stu-password").value = "";
+      const photo = s.photo || "";
+      $("self-stu-photo").value = photo;
+      const hasImg = photo.startsWith("data:image/");
+      $("self-photo-preview").innerHTML = hasImg ? `<img src="${escapeHtml(photo)}" alt="" />` : escapeHtml((s.student_name || "?").slice(0, 2).toUpperCase());
+      $("self-photo-name").textContent = hasImg ? "Current photo" : "No file selected";
+      openModal("student-self-edit-modal");
+    }
+  });
+
+  $("self-photo-file").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    $("self-photo-name").textContent = file.name;
+    const dataUrl = await compressImageFile(file, 420);
+    $("self-stu-photo").value = dataUrl;
+    $("self-photo-preview").innerHTML = `<img src="${escapeHtml(dataUrl)}" alt="" />`;
+  });
+
+  $("student-self-edit-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api("/api/student/profile", {
+        method: "PUT",
+        body: JSON.stringify({
+          student_name: $("self-stu-name").value,
+          father_name: $("self-stu-father").value,
+          mobile: $("self-stu-mobile").value,
+          course: $("self-stu-course").value,
+          batch: $("self-stu-batch").value,
+          photo: $("self-stu-photo").value,
+          new_password: $("self-stu-password").value,
+        }),
+      });
+      state.studentUser = res.student;
+      sessionStorage.setItem("dt_student", JSON.stringify(res.student));
+      closeModal("student-self-edit-modal");
+      showToast(res.changes_recorded ? `Profile updated (${res.changes_recorded} change(s) logged)!` : "Profile saved.", "success");
+      await loadStudentProfileAndHistory();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  // Students
+  $("student-search").addEventListener("input", debounce((e) => loadStudents(e.target.value), 180));
+  $("btn-add-student").addEventListener("click", () => openStudentModal());
+  $("stu-photo-file").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    $("stu-photo-name").textContent = file.name;
+    const dataUrl = await compressImageFile(file, 420);
+    $("stu-photo").value = dataUrl;
+    $("stu-photo-preview").innerHTML = `<img src="${escapeHtml(dataUrl)}" alt="" />`;
+    $("stu-photo-preview").dataset.lightboxSrc = dataUrl;
+    $("stu-photo-clear").classList.remove("hidden");
+  });
+  $("stu-photo-clear").addEventListener("click", () => {
+    $("stu-photo").value = "";
+    $("stu-photo-file").value = "";
+    $("stu-photo-preview").innerHTML = "?";
+    $("stu-photo-preview").dataset.lightboxSrc = "";
+    $("stu-photo-name").textContent = "No file selected";
+    $("stu-photo-clear").classList.add("hidden");
+  });
+
+  $("student-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = $("stu-id").value;
+    try {
+      await api(id ? `/api/students/${id}` : "/api/students", {
+        method: id ? "PUT" : "POST",
+        body: JSON.stringify({
+          student_name: $("stu-name").value,
+          father_name: $("stu-father").value,
+          mobile: $("stu-mobile").value,
+          roll_no: $("stu-roll").value,
+          course: $("stu-course").value,
+          batch: $("stu-batch").value,
+          photo: $("stu-photo").value,
+          password: $("stu-password").value,
+        }),
+      });
+      closeModal("student-modal");
+      showToast(id ? "Student updated!" : "Student registered!", "success");
+      await loadStudents($("student-search").value);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  $("students-tbody").addEventListener("click", async (e) => {
+    const viewEl = e.target.closest("[data-view-student]");
+    const editEl = e.target.closest("[data-edit-student]");
+    const delEl = e.target.closest("[data-del-student]");
+    if (viewEl) {
+      await openAdminStudentProfile(viewEl.dataset.viewStudent);
+    } else if (editEl) {
+      const stu = state.students.find((s) => s.id === Number(editEl.dataset.editStudent));
+      if (stu) openStudentModal(stu);
+    } else if (delEl) {
+      if (!(await confirmDialog("Delete Student", "Remove this student record?"))) return;
+      await api(`/api/students/${delEl.dataset.delStudent}`, { method: "DELETE" });
+      showToast("Student deleted.", "info");
+      await loadStudents($("student-search").value);
+    }
+  });
+
+  // Subjects & Questions
+  function openSubjectModal(oldName = "") {
+    $("subject-form").reset();
+    $("subject-old-name").value = oldName;
+    $("new-subject-name").value = oldName;
+    $("subject-modal-title").textContent = oldName ? "Rename Subject" : "Add New Subject";
+    $("subject-modal-submit").textContent = oldName ? "Save Name" : "Add Subject";
+    openModal("subject-modal");
+    setTimeout(() => $("new-subject-name").focus(), 50);
+  }
+
+  $("btn-add-subject").addEventListener("click", () => openSubjectModal(""));
+
+  $("subject-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const oldName = $("subject-old-name").value.trim();
+    const name = $("new-subject-name").value.trim();
+    try {
+      if (oldName) {
+        await api("/api/subjects", { method: "PUT", body: JSON.stringify({ old_name: oldName, new_name: name }) });
+        showToast(`Subject renamed to "${name}"!`, "success");
+      } else {
+        await api("/api/subjects", { method: "POST", body: JSON.stringify({ name }) });
+        showToast(`Subject "${name}" added!`, "success");
+      }
+      closeModal("subject-modal");
+      await refreshSubjects();
+      if ($("question-filter-subject").value === oldName) {
+        $("question-filter-subject").value = name;
+      }
+      await loadQuestions();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  $("subject-cards-wrap").addEventListener("click", async (e) => {
+    const renameBtn = e.target.closest("[data-rename-subject]");
+    const delBtn = e.target.closest("[data-delete-subject]");
+    const addBtn = e.target.closest("[data-card-add-q]");
+    const aiBtn = e.target.closest("[data-card-ai-q]");
+    const card = e.target.closest("[data-open-subject]");
+
+    if (renameBtn) {
+      e.stopPropagation();
+      openSubjectModal(renameBtn.dataset.renameSubject);
+      return;
+    }
+    if (delBtn) {
+      e.stopPropagation();
+      const subj = delBtn.dataset.deleteSubject;
+      const cnt = state.subjectCounts[subj] || 0;
+      const msg = cnt > 0
+        ? `Remove subject "${subj}" AND all ${cnt} question(s) inside it? This cannot be undone.`
+        : `Delete empty subject "${subj}"?`;
+      if (!(await confirmDialog("Delete Subject", msg))) return;
+      await api(`/api/subjects?name=${encodeURIComponent(subj)}&delete_questions=1`, { method: "DELETE" });
+      showToast(`Subject "${subj}" removed.`, "info");
+      await refreshSubjects();
+      await loadQuestions();
+      return;
+    }
+    if (addBtn) {
+      e.stopPropagation();
+      openQuestionModal(null, addBtn.dataset.cardAddQ);
+      return;
+    }
+    if (aiBtn) {
+      e.stopPropagation();
+      $("ai-subject").value = aiBtn.dataset.cardAiQ;
+      setAiStudioMode("generate");
+      openModal("ai-modal");
+      await loadAiModels(false);
+      renderAiStagedList();
+      return;
+    }
+    if (card) {
+      $("question-filter-subject").value = card.dataset.openSubject;
+      await loadQuestions();
+    }
+  });
+
+  $("btn-back-to-cards").addEventListener("click", async () => {
+    $("question-filter-subject").value = "ALL";
+    $("question-search").value = "";
+    state.questionViewMode = "cards";
+    await loadQuestions();
+  });
+
+  $("btn-toggle-q-view").addEventListener("click", async () => {
+    state.questionViewMode = state.questionViewMode === "cards" ? "list" : "cards";
+    if (state.questionViewMode === "cards") {
+      $("question-filter-subject").value = "ALL";
+    }
+    await loadQuestions();
+  });
+
+  $("btn-drill-add-q").addEventListener("click", () => {
+    const subj = $("question-filter-subject").value;
+    openQuestionModal(null, subj !== "ALL" ? subj : "");
+  });
+
+  $("question-filter-subject").addEventListener("change", loadQuestions);
+  $("question-search").addEventListener("input", debounce(loadQuestions, 180));
+  $("btn-add-question").addEventListener("click", () => openQuestionModal());
+  $("btn-open-ai").addEventListener("click", async () => {
+    const filterSubj = $("question-filter-subject").value;
+    if (filterSubj && filterSubj !== "ALL") $("ai-subject").value = filterSubj;
+    setAiStudioMode("generate");
+    openModal("ai-modal");
+    renderAiStagedList();
+    await loadAiModels(false);
+  });
+  $("btn-open-extract").addEventListener("click", async () => {
+    const filterSubj = $("question-filter-subject").value;
+    if (filterSubj && filterSubj !== "ALL") $("ai-subject").value = filterSubj;
+    setAiStudioMode("extract");
+    openModal("ai-modal");
+    renderAiStagedList();
+    await loadAiModels(false);
+  });
+
+  $("question-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try { await saveQuestionFromModal(false); } catch (err) { showToast(err.message, "error"); }
+  });
+  $("btn-save-next-q").addEventListener("click", async () => {
+    if (!$("question-form").reportValidity()) return;
+    try { await saveQuestionFromModal(true); } catch (err) { showToast(err.message, "error"); }
+  });
+
+  $("q-answer-pills").addEventListener("click", (e) => {
+    const pill = e.target.closest("[data-pick-ans]");
+    if (pill) setQuickAnswerValue(pill.dataset.pickAns);
+  });
+
+  $("question-modal").addEventListener("keydown", async (e) => {
+    if (e.ctrlKey && e.key === "Enter") {
+      e.preventDefault();
+      if ($("q-id").value) {
+        if ($("question-form").reportValidity()) {
+          try { await saveQuestionFromModal(false); } catch (err) { showToast(err.message, "error"); }
+        }
+      } else if ($("question-form").reportValidity()) {
+        try { await saveQuestionFromModal(true); } catch (err) { showToast(err.message, "error"); }
+      }
+      return;
+    }
+    if (e.ctrlKey && ["1", "2", "3", "4"].includes(e.key)) {
+      e.preventDefault();
+      const map = { "1": "Option A", "2": "Option B", "3": "Option C", "4": "Option D" };
+      setQuickAnswerValue(map[e.key]);
+    }
+  });
+
+  $("chk-all-questions").addEventListener("change", (e) => {
+    document.querySelectorAll(".q-row-chk").forEach((chk) => { chk.checked = e.target.checked; });
+    updateBulkDeleteButton();
+  });
+
+  $("btn-bulk-del-q").addEventListener("click", async () => {
+    const ids = Array.from(document.querySelectorAll(".q-row-chk:checked")).map((c) => Number(c.value));
+    if (!ids.length) return;
+    if (!(await confirmDialog("Delete Selected Questions", `Permanently delete ${ids.length} selected question(s)?`))) return;
+    await api("/api/questions/bulk-delete", { method: "POST", body: JSON.stringify({ ids }) });
+    showToast(`Deleted ${ids.length} question(s).`, "info");
+    await refreshSubjects();
+    await loadQuestions();
+  });
+
+  $("questions-tbody").addEventListener("click", async (e) => {
+    if (e.target.classList.contains("q-row-chk")) {
+      updateBulkDeleteButton();
+      return;
+    }
+    const editBtn = e.target.closest("[data-edit-q]");
+    const delBtn = e.target.closest("[data-del-q]");
+    if (editBtn) {
+      const item = state.questions.find((q) => q.id === Number(editBtn.dataset.editQ));
+      if (item) openQuestionModal(item);
+    } else if (delBtn) {
+      if (!(await confirmDialog("Delete Question", "Delete this question permanently?"))) return;
+      await api(`/api/questions/${delBtn.dataset.delQ}`, { method: "DELETE" });
+      showToast("Question deleted.", "info");
+      await refreshSubjects();
+      await loadQuestions();
+    }
+  });
+
+  // AI Question Studio (Generate vs Extract Modes)
+  let aiStudioMode = "generate";
+  let aiAutoCount = false;
+
+  function updateAutoCountUi() {
+    const autoBtn = $("btn-ai-auto-count");
+    const countInput = $("ai-count");
+    autoBtn.classList.toggle("active", aiAutoCount);
+    autoBtn.classList.toggle("btn-primary", aiAutoCount);
+    autoBtn.classList.toggle("btn-secondary", !aiAutoCount);
+    countInput.disabled = aiAutoCount;
+    if (aiAutoCount) {
+      countInput.placeholder = "Auto (All)";
+      countInput.value = "";
+    } else if (!countInput.value) {
+      countInput.value = "10";
+    }
+  }
+
+  function setAiStudioMode(mode) {
+    aiStudioMode = mode === "extract" ? "extract" : "generate";
+    const isExtract = aiStudioMode === "extract";
+    $("ai-mode-generate").classList.toggle("active", !isExtract);
+    $("ai-mode-extract").classList.toggle("active", isExtract);
+    $("ai-extract-box").classList.toggle("hidden", !isExtract);
+    $("btn-ai-auto-count").classList.toggle("hidden", !isExtract);
+    $("ai-groq-model-group").classList.toggle("hidden", isExtract);
+    $("ai-provider-group").classList.toggle("hidden", isExtract);
+    if (isExtract) {
+      $("ai-provider").value = "gemini";
+      $("ai-count-label").textContent = "Questions";
+      $("ai-prompt-label").textContent = "Extraction Instructions (Optional)";
+      $("ai-prompt-hint").textContent = "Options are auto-created if your file only has Q&A or notes";
+      $("ai-prompt").placeholder = "e.g. Extract all questions cleanly; create 4 options where missing (optional)";
+      $("btn-ai-generate").textContent = "Extract & Append Questions";
+      aiAutoCount = true;
+    } else {
+      $("ai-provider").value = "auto";
+      $("ai-count-label").textContent = "Questions (1–30)";
+      $("ai-prompt-label").textContent = "Topic or Instructions";
+      $("ai-prompt-hint").textContent = "Auto-structured into a curriculum-grade prompt for the selected subject";
+      $("ai-prompt").placeholder = "e.g. Beginner to advanced MCQs on formulas, shortcuts, and practical scenarios (or leave blank for full syllabus coverage)";
+      $("btn-ai-generate").textContent = "Generate & Append Questions";
+      aiAutoCount = false;
+    }
+    updateAutoCountUi();
+  }
+
+  $("ai-mode-generate").addEventListener("click", () => setAiStudioMode("generate"));
+  $("ai-mode-extract").addEventListener("click", () => setAiStudioMode("extract"));
+  $("btn-ai-auto-count").addEventListener("click", () => {
+    aiAutoCount = !aiAutoCount;
+    updateAutoCountUi();
+  });
+
+  $("btn-refresh-groq-models").addEventListener("click", () => loadAiModels(true));
+
+  $("ai-count").addEventListener("input", () => {
+    if (aiAutoCount) return;
+    const raw = $("ai-count").value;
+    if (raw === "") return;
+    const n = Number(raw);
+    if (Number.isNaN(n)) { $("ai-count").value = 10; return; }
+    if (n > 30) {
+      $("ai-count").value = 30;
+      showToast("Maximum 30 questions per generation batch.", "info");
+    } else if (n < 1) {
+      $("ai-count").value = 1;
+    }
+  });
+  $("ai-count").addEventListener("blur", () => {
+    if (aiAutoCount) return;
+    const n = Math.trunc(Number($("ai-count").value) || 1);
+    $("ai-count").value = Math.min(30, Math.max(1, n));
+  });
+
+  $("ai-file").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    $("ai-file-name").textContent = file ? file.name : "No file selected";
+    $("ai-file-clear").classList.toggle("hidden", !file);
+  });
+  $("ai-file-clear").addEventListener("click", () => {
+    $("ai-file").value = "";
+    $("ai-file-name").textContent = "No file selected";
+    $("ai-file-clear").classList.add("hidden");
+  });
+
+  $("btn-ai-generate").addEventListener("click", async () => {
+    const btn = $("btn-ai-generate");
+    const isExtract = aiStudioMode === "extract";
+    const subject = $("ai-subject").value;
+    const provider = isExtract ? "gemini" : $("ai-provider").value;
+    const groq_model = $("ai-groq-model").value;
+    const count = aiAutoCount ? 35 : Math.min(30, Math.max(1, Math.trunc(Number($("ai-count").value) || 10)));
+    if (!aiAutoCount) $("ai-count").value = count;
+    const difficulty = $("ai-difficulty").value;
+    const language = $("ai-language").value;
+    const prompt = $("ai-prompt").value.trim();
+    const file = isExtract ? $("ai-file").files[0] : null;
+
+    if (isExtract && !file) {
+      showToast("Please upload an Image, PDF, or TXT file first.", "error");
+      return;
+    }
+
+    let file_b64 = null;
+    let file_mime = null;
+    if (file) {
+      file_mime = file.type || "text/plain";
+      file_b64 = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    let elapsed = 0;
+    $("ai-loading-bar").classList.remove("hidden");
+    $("ai-loading-text").textContent = isExtract ? "Extracting with Gemini... 0s" : "Generating with AI... 0s";
+    const loadingTimer = setInterval(() => {
+      elapsed += 1;
+      $("ai-loading-text").textContent = `${isExtract ? "Extracting with Gemini" : "Generating with AI"}... ${elapsed}s`;
+    }, 1000);
+
+    btn.disabled = true;
+    btn.textContent = isExtract ? "Extracting..." : "Generating...";
+    try {
+      const existing_questions = state.aiGenerated.map((q) => q.question);
+      const res = await api("/api/ai/generate", {
+        method: "POST",
+        body: JSON.stringify({
+          subject, provider, groq_model, count, difficulty, language, prompt,
+          file_b64, file_mime, existing_questions, auto_count: aiAutoCount,
+        }),
+      });
+
+      const norm = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      const seen = new Set(state.aiGenerated.map((q) => norm(q.question)));
+      let addedCount = 0;
+      for (const q of (res.questions || [])) {
+        const key = norm(q.question);
+        if (key && !seen.has(key)) {
+          seen.add(key);
+          state.aiGenerated.push({ ...q, _selected: true });
+          addedCount += 1;
+        }
+      }
+      renderAiStagedList(`+${addedCount} added via ${res.provider_used || "AI"}`);
+      if (addedCount > 0) {
+        showToast(`Added ${addedCount} unique question(s) (${state.aiGenerated.length} total staged).`, "success");
+      } else {
+        showToast("No new unique questions were returned; try adjusting the topic.", "info");
+      }
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      clearInterval(loadingTimer);
+      $("ai-loading-bar").classList.add("hidden");
+      btn.disabled = false;
+      btn.textContent = isExtract ? "Extract & Append Questions" : "Generate & Append Questions";
+    }
+  });
+
+  $("ai-preview-list").addEventListener("click", (e) => {
+    const remBtn = e.target.closest("[data-ai-remove]");
+    if (remBtn) {
+      state.aiGenerated.splice(Number(remBtn.dataset.aiRemove), 1);
+      renderAiStagedList();
+      return;
+    }
+    if (e.target.classList.contains("ai-pick-chk")) {
+      const idx = Number(e.target.dataset.aiIdx);
+      if (state.aiGenerated[idx]) state.aiGenerated[idx]._selected = e.target.checked;
+      const allChecked = state.aiGenerated.length && state.aiGenerated.every((q) => q._selected !== false);
+      $("btn-ai-toggle-all").textContent = allChecked ? "Deselect All" : "Select All";
+    }
+  });
+
+  $("btn-ai-toggle-all").addEventListener("click", () => {
+    const allChecked = state.aiGenerated.every((q) => q._selected !== false);
+    state.aiGenerated.forEach((q) => { q._selected = !allChecked; });
+    renderAiStagedList();
+  });
+
+  $("btn-ai-clear").addEventListener("click", async () => {
+    if (!state.aiGenerated.length) return;
+    if (!(await confirmDialog("Clear Staged Questions", `Remove all ${state.aiGenerated.length} staged question(s)?`))) return;
+    state.aiGenerated = [];
+    renderAiStagedList();
+  });
+
+  $("btn-ai-save-all").addEventListener("click", async () => {
+    const picked = state.aiGenerated.filter((q) => q._selected !== false);
+    if (!picked.length) { showToast("Select at least one question.", "error"); return; }
+    try {
+      const res = await api("/api/questions/bulk", {
+        method: "POST",
+        body: JSON.stringify({ questions: picked }),
+      });
+      state.aiGenerated = state.aiGenerated.filter((q) => q._selected === false);
+      renderAiStagedList();
+      if (!state.aiGenerated.length) closeModal("ai-modal");
+      showToast(`Saved ${res.inserted} unique question(s) to Question Bank${res.skipped ? ` (${res.skipped} duplicate skipped)` : ""}!`, "success");
+      await refreshSubjects();
+      await loadQuestions();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  // Exam flow + Lock + Anti-Cheat + Keyboard Shortcuts
+  $("exam-subject-select").addEventListener("change", updateExamAvailability);
+  $("btn-to-instructions").addEventListener("click", goToInstructions);
+  $("btn-back-setup").addEventListener("click", () => showExamPanel("exam-setup-panel"));
+  $("chk-agree-instructions").addEventListener("change", (e) => { $("btn-start-exam").disabled = !e.target.checked; });
+  $("btn-start-exam").addEventListener("click", startExamRunner);
+
+  $("runner-options").addEventListener("click", (e) => {
+    const card = e.target.closest("[data-orig]");
+    if (!card) return;
+    const q = state.exam.questions[state.exam.currentIndex];
+    state.exam.answers[String(q.id)] = card.dataset.orig;
+    renderCurrentQuestion();
+  });
+
+  $("question-palette").addEventListener("click", (e) => {
+    if (state.exam.runtimeSettings?.lock_previous_questions) return;
+    if (e.target.dataset.jump !== undefined) {
+      state.exam.currentIndex = Number(e.target.dataset.jump);
+      renderCurrentQuestion();
+    }
+  });
+
+  $("btn-prev-q").addEventListener("click", () => {
+    if (state.exam.runtimeSettings?.lock_previous_questions) return;
+    if (state.exam.currentIndex > 0) { state.exam.currentIndex -= 1; renderCurrentQuestion(); }
+  });
+  $("btn-next-q").addEventListener("click", tryAdvanceQuestion);
+  $("btn-clear-q").addEventListener("click", () => {
+    const q = state.exam.questions[state.exam.currentIndex];
+    delete state.exam.answers[String(q.id)];
+    renderCurrentQuestion();
+  });
+  $("btn-submit-exam").addEventListener("click", () => submitExam(false));
+  $("btn-new-exam").addEventListener("click", initExamSetup);
+  $("btn-view-all-results").addEventListener("click", () => switchView("results"));
+  $("btn-print-this-cert").addEventListener("click", async () => {
+    await switchView("certificates");
+    if (state.exam.lastResult) await loadCertificates(state.exam.lastResult.id);
+  });
+
+  $("exam-runner-panel").addEventListener("contextmenu", (e) => {
+    if (state.exam.timerId) e.preventDefault();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && state.exam.timerId) {
+      state.exam.tabSwitches += 1;
+      const badge = $("tab-warning-badge");
+      badge.textContent = `Tab Switches: ${state.exam.tabSwitches}`;
+      badge.classList.remove("hidden");
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (!state.exam.timerId) return;
+    if (!$("confirm-modal").classList.contains("hidden")) return;
+    if (e.key === "ArrowLeft" && !state.exam.runtimeSettings?.lock_previous_questions && state.exam.currentIndex > 0) {
+      state.exam.currentIndex -= 1;
+      renderCurrentQuestion();
+    } else if (e.key === "ArrowRight" || e.key === "Enter") {
+      e.preventDefault();
+      tryAdvanceQuestion();
+    } else {
+      const upper = e.key.toUpperCase();
+      if (["A", "B", "C", "D"].includes(upper)) {
+        const q = state.exam.questions[state.exam.currentIndex];
+        const opts = state.exam.optionMaps[String(q.id)] || [];
+        const match = opts.find((o) => o.displayKey === upper);
+        if (match) {
+          state.exam.answers[String(q.id)] = match.origKey;
+          renderCurrentQuestion();
+        }
+      }
+    }
+  });
+
+  // Results
+  $("result-search").addEventListener("input", debounce((e) => loadResults(e.target.value), 180));
+  $("btn-export-results").addEventListener("click", () => downloadWithAuth("/api/results/export", "exam_results.csv"));
+  $("results-tbody").addEventListener("click", async (e) => {
+    const certBtn = e.target.closest("[data-cert-id]");
+    const delBtn = e.target.closest("[data-del-result]");
+    if (certBtn) {
+      await switchView("certificates");
+      await loadCertificates(Number(certBtn.dataset.certId));
+    } else if (delBtn) {
+      if (!(await confirmDialog("Delete Result", "Remove this exam result?"))) return;
+      await api(`/api/results/${delBtn.dataset.delResult}`, { method: "DELETE" });
+      showToast("Result deleted.", "info");
+      await loadResults($("result-search").value);
+    }
+  });
+
+  // Certificates
+  const savedTpl = localStorage.getItem("dt_cert_template") || "classic-gold";
+  $("cert-template-select").value = savedTpl;
+  $("certificate-sheet").className = `certificate-sheet cert-theme-${savedTpl}`;
+  $("cert-template-select").addEventListener("change", (e) => {
+    const tpl = e.target.value;
+    localStorage.setItem("dt_cert_template", tpl);
+    $("certificate-sheet").className = `certificate-sheet cert-theme-${tpl}`;
+    if (state.role === "admin") {
+      api("/api/settings", { method: "PUT", body: JSON.stringify({ certificate_template: tpl }) }).catch(() => {});
+    }
+  });
+
+  $("cert-eligible-list").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-pick-cert]");
+    if (!btn) return;
+    const res = state.results.find((r) => r.id === Number(btn.dataset.pickCert));
+    if (res) renderCertificate(res);
+  });
+  $("btn-print-cert").addEventListener("click", () => window.print());
+
+  // Settings & Logo Upload & Backup
+  $("set-logo-file").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    $("set-logo-name").textContent = file.name;
+    const dataUrl = await compressImageFile(file, 320);
+    $("set-logo-data").value = dataUrl;
+    $("set-logo-preview").innerHTML = `<img src="${escapeHtml(dataUrl)}" alt="Logo" />`;
+    $("set-logo-preview").dataset.lightboxSrc = dataUrl;
+  });
+  $("btn-clear-logo").addEventListener("click", () => {
+    $("set-logo-data").value = "";
+    $("set-logo-file").value = "";
+    $("set-logo-name").textContent = "";
+    $("set-logo-preview").innerHTML = escapeHtml(getBrandInitials($("set-institute").value || $("set-title").value, "ES"));
+    $("set-logo-preview").dataset.lightboxSrc = "";
+  });
+  $("btn-backup-db").addEventListener("click", () => downloadWithAuth("/api/backup", "exam_backup.db"));
+
+  $("btn-add-course").addEventListener("click", async () => {
+    const name = $("set-new-course").value.trim();
+    if (!name) { showToast("Enter a course or class name first.", "error"); return; }
+    try {
+      await api("/api/courses", { method: "POST", body: JSON.stringify({ name }) });
+      $("set-new-course").value = "";
+      showToast(`Course "${name}" added!`, "success");
+      await refreshCourses();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  $("settings-courses-list").addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-del-course]");
+    if (!btn) return;
+    const name = btn.dataset.delCourse;
+    if (!(await confirmDialog("Remove Course / Class", `Remove "${name}" from selectable courses? Existing student records will keep their text.`))) return;
+    try {
+      await api(`/api/courses?name=${encodeURIComponent(name)}`, { method: "DELETE" });
+      showToast(`Course "${name}" removed.`, "info");
+      await refreshCourses();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  async function copyApiKeyProtected(keyType, label) {
+    const creds = await promptAdminCredentials(`Copy ${label} API Key`, "Admin username and password required to reveal and copy key");
+    if (!creds) return;
+    try {
+      const res = await api("/api/ai-keys/reveal", {
+        method: "POST",
+        body: JSON.stringify({ username: creds.username, password: creds.password, key_type: keyType }),
+      });
+      await copyToClipboard(res.key);
+      showToast(`${label} API key copied to clipboard!`, "success");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function removeApiKeyProtected(field, label) {
+    const creds = await promptAdminCredentials(`Remove ${label} API Key`, "Admin username and password required to remove key");
+    if (!creds) return;
+    try {
+      await api("/api/settings", {
+        method: "PUT",
+        body: JSON.stringify({
+          [field]: true,
+          admin_username: creds.username,
+          admin_password: creds.password,
+        }),
+      });
+      showToast(`${label} API key removed.`, "info");
+      await loadSettings();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  $("btn-get-gemini").addEventListener("click", () => {
+    showToast("Create & copy your Gemini key in the new tab, then click Paste here!", "info");
+  });
+  $("btn-get-groq").addEventListener("click", () => {
+    showToast("Create & copy your Groq key in the new tab, then click Paste here!", "info");
+  });
+  $("btn-paste-gemini").addEventListener("click", async () => {
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) { showToast("Clipboard is empty.", "error"); return; }
+      $("set-gemini-key").value = text;
+      showToast("Gemini key pasted! Click Save Settings to apply.", "success");
+    } catch {
+      showToast("Please paste using Ctrl+V into the Gemini box.", "info");
+    }
+  });
+  $("btn-paste-groq").addEventListener("click", async () => {
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) { showToast("Clipboard is empty.", "error"); return; }
+      $("set-groq-key").value = text;
+      showToast("Groq key pasted! Click Save Settings to apply.", "success");
+    } catch {
+      showToast("Please paste using Ctrl+V into the Groq box.", "info");
+    }
+  });
+
+  $("btn-copy-gemini").addEventListener("click", () => copyApiKeyProtected("gemini", "Gemini"));
+  $("btn-copy-groq").addEventListener("click", () => copyApiKeyProtected("groq", "Groq"));
+  $("btn-remove-gemini").addEventListener("click", () => removeApiKeyProtected("remove_gemini_key", "Gemini"));
+  $("btn-remove-groq").addEventListener("click", () => removeApiKeyProtected("remove_groq_key", "Groq"));
+
+  $("settings-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const gemKey = $("set-gemini-key").value.trim();
+    const groqKey = $("set-groq-key").value.trim();
+    let adminCreds = {};
+    if (gemKey || groqKey) {
+      const creds = await promptAdminCredentials("Confirm API Key Update", "Enter admin username and password to save API key changes");
+      if (!creds) return;
+      adminCreds = { admin_username: creds.username, admin_password: creds.password };
+    }
+    try {
+      await api("/api/settings", {
+        method: "PUT",
+        body: JSON.stringify({
+          ...adminCreds,
+          institute_name: $("set-institute").value,
+          software_title: $("set-title").value,
+          institute_tagline: $("set-tagline") ? $("set-tagline").value : "",
+          institute_logo: $("set-logo-data").value,
+          exam_duration_minutes: $("set-duration").value,
+          pass_percentage: $("set-pass").value,
+          questions_per_exam: $("set-q-limit").value,
+          negative_marking: $("set-neg").value,
+          certificate_prefix: $("set-cert-prefix").value,
+          exam_pin: $("set-exam-pin").value,
+          cert_sign_left: $("set-sign-left") ? $("set-sign-left").value : "Controller of Examinations",
+          cert_sign_right: $("set-sign-right") ? $("set-sign-right").value : "Director / Principal",
+          shuffle_questions: $("set-shuffle-q").checked ? "1" : "0",
+          shuffle_options: $("set-shuffle-opt").checked ? "1" : "0",
+          lock_previous_questions: $("set-lock-prev").checked ? "1" : "0",
+          require_answer_before_next: $("set-req-ans").checked ? "1" : "0",
+          admin_host_only: $("set-admin-host-only") && $("set-admin-host-only").checked ? "1" : "0",
+          gemini_api_key: gemKey,
+          groq_api_key: groqKey,
+          new_password: $("set-new-password").value,
+        }),
+      });
+      $("set-new-password").value = "";
+      $("set-gemini-key").value = "";
+      $("set-groq-key").value = "";
+      showToast("Settings saved!", "success");
+      await loadSettings();
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  if (state.token && state.role) {
+    await enterSession();
+  }
+});

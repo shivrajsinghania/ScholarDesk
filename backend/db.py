@@ -1,0 +1,252 @@
+import hashlib
+import os
+import re
+import secrets
+import sqlite3
+import threading
+import time
+
+import backend.config as cfg
+
+LOGIN_ATTEMPTS = {}  # ip -> [timestamps]
+LOGIN_LOCK = threading.Lock()
+
+
+def check_rate_limit(ip, max_attempts=12, window_sec=60):
+    now = time.time()
+    with LOGIN_LOCK:
+        if len(LOGIN_ATTEMPTS) > 500:
+            stale = [k for k, v in LOGIN_ATTEMPTS.items() if not v or now - v[-1] >= window_sec]
+            for k in stale:
+                LOGIN_ATTEMPTS.pop(k, None)
+        recent = [t for t in LOGIN_ATTEMPTS.get(ip, []) if now - t < window_sec]
+        if len(recent) >= max_attempts:
+            LOGIN_ATTEMPTS[ip] = recent
+            return False
+        recent.append(now)
+        LOGIN_ATTEMPTS[ip] = recent
+        return True
+
+
+def clear_rate_limit(ip):
+    with LOGIN_LOCK:
+        LOGIN_ATTEMPTS.pop(ip, None)
+
+
+def hash_password(password):
+    salt = secrets.token_hex(8)
+    digest = hashlib.sha256(f"{salt}:{password}".encode("utf-8")).hexdigest()
+    return f"sha256${salt}${digest}"
+
+
+def verify_password(stored, provided):
+    if stored.startswith("sha256$"):
+        _, salt, digest = stored.split("$", 2)
+        check = hashlib.sha256(f"{salt}:{provided}".encode("utf-8")).hexdigest()
+        return secrets.compare_digest(digest, check)
+    return secrets.compare_digest(stored, provided)
+
+
+def normalize_q_key(text):
+    return re.sub(r"[^\w]+", " ", (text or "").lower(), flags=re.UNICODE).strip()
+
+
+def sanitize_student(row):
+    d = dict(row)
+    pwd = d.pop("password", "") or ""
+    d["has_password"] = bool(pwd.strip())
+    return d
+
+
+def get_db():
+    conn = sqlite3.connect(cfg.DB_PATH, timeout=10.0)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+
+def _ensure_column(cur, table, column, col_def):
+    existing = {row["name"] for row in cur.execute(f"PRAGMA table_info({table})").fetchall()}
+    if column not in existing:
+        cur.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}")
+
+
+def init_db():
+    """Ensure all required tables, indexes, and columns exist without wiping existing data."""
+    os.makedirs(os.path.dirname(cfg.DB_PATH), exist_ok=True)
+    conn = get_db()
+    cur = conn.cursor()
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS admin (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE,
+        password TEXT
+    )
+    """)
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS students (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_name TEXT,
+        father_name TEXT,
+        mobile TEXT,
+        course TEXT,
+        batch TEXT,
+        roll_no TEXT,
+        photo TEXT
+    )
+    """)
+    _ensure_column(cur, "students", "password", "TEXT DEFAULT ''")
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS courses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT UNIQUE NOT NULL
+    )
+    """)
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS student_audit_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_id INTEGER NOT NULL,
+        roll_no TEXT NOT NULL,
+        changed_by TEXT NOT NULL,
+        changes_json TEXT NOT NULL,
+        changed_at TEXT NOT NULL
+    )
+    """)
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS subjects (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT UNIQUE NOT NULL
+    )
+    """)
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS questions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        subject TEXT NOT NULL,
+        question TEXT NOT NULL,
+        option_a TEXT NOT NULL,
+        option_b TEXT NOT NULL,
+        option_c TEXT NOT NULL,
+        option_d TEXT NOT NULL,
+        correct_answer TEXT NOT NULL,
+        marks INTEGER DEFAULT 1
+    )
+    """)
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS results (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_name TEXT,
+        roll_no TEXT,
+        course TEXT,
+        subject TEXT,
+        total_questions INTEGER,
+        correct_answers INTEGER,
+        wrong_answers INTEGER,
+        not_attempted INTEGER,
+        total_marks INTEGER,
+        percentage REAL,
+        result_status TEXT
+    )
+    """)
+
+    _ensure_column(cur, "results", "answers_json", "TEXT")
+    _ensure_column(cur, "results", "tab_switches", "INTEGER DEFAULT 0")
+    _ensure_column(cur, "results", "created_at", "TEXT")
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    )
+    """)
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS sessions (
+        token TEXT PRIMARY KEY,
+        role TEXT NOT NULL,
+        user_json TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+    )
+    """)
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS exam_attempts (
+        attempt_id TEXT PRIMARY KEY,
+        session_token TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        question_ids_json TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        submitted INTEGER DEFAULT 0
+    )
+    """)
+
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_results_roll ON results(roll_no)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_questions_subject ON questions(subject)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_audit_student ON student_audit_logs(student_id)")
+
+    cur.execute(
+        "INSERT OR IGNORE INTO admin (username, password) VALUES (?, ?)",
+        ("admin", hash_password("1234")),
+    )
+
+    course_count = cur.execute("SELECT COUNT(*) FROM courses").fetchone()[0]
+    if course_count == 0:
+        for crs in cfg.DEFAULT_COURSES:
+            cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (crs,))
+    for r in cur.execute("SELECT DISTINCT course FROM students").fetchall():
+        if r["course"] and str(r["course"]).strip():
+            cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (str(r["course"]).strip(),))
+
+    subj_count = cur.execute("SELECT COUNT(*) FROM subjects").fetchone()[0]
+    q_count = cur.execute("SELECT COUNT(*) FROM questions").fetchone()[0]
+    if subj_count == 0 and q_count == 0:
+        for subj in cfg.DEFAULT_SUBJECTS:
+            cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (subj,))
+
+    for r in cur.execute("SELECT DISTINCT subject FROM questions").fetchall():
+        if r["subject"]:
+            cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (r["subject"],))
+
+    # Migrate legacy gemini_api_key out of exam.db if present so DB backups never leak keys
+    legacy_key_row = cur.execute("SELECT value FROM settings WHERE key = 'gemini_api_key'").fetchone()
+    if legacy_key_row:
+        if legacy_key_row["value"].strip():
+            keys = cfg.load_ai_keys()
+            if not keys["gemini_api_key"]:
+                keys["gemini_api_key"] = legacy_key_row["value"].strip()
+                cfg.save_ai_keys(keys)
+        cur.execute("DELETE FROM settings WHERE key = 'gemini_api_key'")
+
+    default_settings = {
+        "institute_name": cfg.DEFAULT_INSTITUTE_NAME,
+        "software_title": cfg.DEFAULT_SOFTWARE_TITLE,
+        "institute_tagline": "",
+        "institute_logo": "",
+        "exam_duration_minutes": "60",
+        "pass_percentage": "40",
+        "questions_per_exam": "50",
+        "negative_marking": "0",
+        "shuffle_questions": "1",
+        "shuffle_options": "1",
+        "lock_previous_questions": "1",
+        "require_answer_before_next": "1",
+        "exam_pin": "",
+        "certificate_prefix": cfg.DEFAULT_CERT_PREFIX,
+        "certificate_template": "classic-gold",
+        "cert_sign_left": "Controller of Examinations",
+        "cert_sign_right": "Director / Principal",
+        "admin_host_only": "0",
+    }
+    for k, v in default_settings.items():
+        cur.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))
+
+    conn.commit()
+    conn.close()

@@ -1,0 +1,1231 @@
+import csv
+import http.server
+import io
+import json
+import mimetypes
+import os
+import re
+import secrets
+import threading
+import urllib.error
+import urllib.parse
+import webbrowser
+from datetime import datetime, timedelta
+
+import backend.ai_engine as ai_engine
+import backend.config as cfg
+import backend.db as db
+
+
+class AppHandler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+    def _create_session(self, conn, role, user_dict):
+        token = secrets.token_urlsafe(24)
+        expires = (datetime.now() + timedelta(hours=12)).strftime("%Y-%m-%d %H:%M:%S")
+        cur = conn.cursor()
+        cur.execute("DELETE FROM sessions WHERE expires_at < ?", (datetime.now().strftime("%Y-%m-%d %H:%M:%S"),))
+        cur.execute(
+            "INSERT INTO sessions (token, role, user_json, expires_at) VALUES (?, ?, ?, ?)",
+            (token, role, json.dumps(user_dict), expires),
+        )
+        conn.commit()
+        return token
+
+    def _get_session(self, conn):
+        auth = self.headers.get("Authorization", "")
+        if not auth.startswith("Bearer "):
+            return None
+        token = auth[7:].strip()
+        row = conn.execute("SELECT * FROM sessions WHERE token = ?", (token,)).fetchone()
+        if not row:
+            return None
+        if row["expires_at"] < datetime.now().strftime("%Y-%m-%d %H:%M:%S"):
+            conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+            conn.commit()
+            return None
+        return {"token": token, "role": row["role"], "user": json.loads(row["user_json"])}
+
+    def _require_role(self, conn, *allowed_roles):
+        sess = self._get_session(conn)
+        if not sess or sess["role"] not in allowed_roles:
+            self._send_json(401, {"error": "Session expired or unauthorized. Please sign in again."})
+            return None
+        return sess
+
+    def _send_json(self, status, payload):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_json(self):
+        length = int(self.headers.get("Content-Length", 0))
+        if length == 0:
+            return {}
+        if length > 15_000_000:
+            raise ValueError("Payload too large (max 15 MB)")
+        return json.loads(self.rfile.read(length).decode("utf-8"))
+
+    def do_GET(self):
+        try:
+            parsed = urllib.parse.urlparse(self.path)
+            if parsed.path.startswith("/api/"):
+                self._handle_api_get(parsed.path, urllib.parse.parse_qs(parsed.query))
+            else:
+                self._serve_static(parsed.path)
+        except Exception as e:
+            self._send_json(500, {"error": f"Server error: {str(e)}"})
+
+    def do_POST(self):
+        try:
+            self._handle_api_post(urllib.parse.urlparse(self.path).path)
+        except Exception as e:
+            self._send_json(500, {"error": f"Server error: {str(e)}"})
+
+    def do_PUT(self):
+        try:
+            self._handle_api_put(urllib.parse.urlparse(self.path).path)
+        except Exception as e:
+            self._send_json(500, {"error": f"Server error: {str(e)}"})
+
+    def do_DELETE(self):
+        try:
+            parsed = urllib.parse.urlparse(self.path)
+            self._handle_api_delete(parsed.path, urllib.parse.parse_qs(parsed.query))
+        except Exception as e:
+            self._send_json(500, {"error": f"Server error: {str(e)}"})
+
+    def _serve_static(self, path):
+        rel_path = "index.html" if path in ("", "/", "/admin") else path.lstrip("/")
+        safe_path = os.path.normpath(os.path.join(cfg.WEB_DIR, rel_path))
+        if os.path.commonpath([cfg.WEB_DIR, safe_path]) != cfg.WEB_DIR or not os.path.isfile(safe_path):
+            self.send_error(404, "File not found")
+            return
+        mime_type, _ = mimetypes.guess_type(safe_path)
+        mime_type = mime_type or "application/octet-stream"
+        with open(safe_path, "rb") as f:
+            data = f.read()
+        self.send_response(200)
+        ct = f"{mime_type}; charset=utf-8" if mime_type.startswith("text/") or mime_type == "application/javascript" else mime_type
+        self.send_header("Content-Type", ct)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    # ---------------- API GET ----------------
+    def _handle_api_get(self, path, query):
+        conn = db.get_db()
+        try:
+            cur = conn.cursor()
+
+            if path == "/api/branding":
+                settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()}
+                adm_row = cur.execute("SELECT password FROM admin WHERE username = 'admin'").fetchone()
+                is_default_admin = bool(adm_row and db.verify_password(adm_row["password"], "1234"))
+                self._send_json(200, {
+                    "institute_name": settings.get("institute_name", cfg.DEFAULT_INSTITUTE_NAME),
+                    "software_title": settings.get("software_title", cfg.DEFAULT_SOFTWARE_TITLE),
+                    "institute_tagline": settings.get("institute_tagline", ""),
+                    "institute_logo": settings.get("institute_logo", ""),
+                    "certificate_prefix": settings.get("certificate_prefix", cfg.DEFAULT_CERT_PREFIX),
+                    "certificate_template": settings.get("certificate_template", "classic-gold"),
+                    "cert_sign_left": settings.get("cert_sign_left", "Controller of Examinations"),
+                    "cert_sign_right": settings.get("cert_sign_right", "Director / Principal"),
+                    "requires_exam_pin": bool(settings.get("exam_pin", "").strip()),
+                    "admin_host_only": settings.get("admin_host_only", "0") == "1",
+                    "is_default_admin": is_default_admin,
+                    "lan_url": f"http://{cfg.get_lan_ip()}:{cfg.ACTIVE_PORT}",
+                })
+                return
+
+            if path == "/api/courses":
+                courses = [r["name"] for r in cur.execute("SELECT name FROM courses ORDER BY name").fetchall()]
+                self._send_json(200, {"courses": courses})
+                return
+
+            if path == "/api/subjects":
+                if not self._require_role(conn, "admin", "student"):
+                    return
+                subjects = [r["name"] for r in cur.execute("SELECT name FROM subjects ORDER BY name").fetchall()]
+                stats_rows = cur.execute(
+                    "SELECT subject, COUNT(*) AS cnt, COALESCE(SUM(marks), COUNT(*)) AS total_marks FROM questions GROUP BY subject"
+                ).fetchall()
+                counts = {r["subject"]: r["cnt"] for r in stats_rows}
+                marks_map = {r["subject"]: r["total_marks"] for r in stats_rows}
+                for s in counts:
+                    if s not in subjects:
+                        subjects.append(s)
+                self._send_json(200, {"subjects": sorted(subjects), "counts": counts, "marks": marks_map})
+                return
+
+            if path == "/api/dashboard":
+                if not self._require_role(conn, "admin"):
+                    return
+                students_count = cur.execute("SELECT COUNT(*) FROM students").fetchone()[0]
+                questions_count = cur.execute("SELECT COUNT(*) FROM questions").fetchone()[0]
+                subjects_count = cur.execute("SELECT COUNT(DISTINCT subject) FROM questions").fetchone()[0]
+                results_count = cur.execute("SELECT COUNT(*) FROM results").fetchone()[0]
+                pass_count = cur.execute("SELECT COUNT(*) FROM results WHERE result_status = 'PASS'").fetchone()[0]
+                recent_results = [dict(r) for r in cur.execute("SELECT * FROM results ORDER BY id DESC LIMIT 6").fetchall()]
+                settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()}
+                self._send_json(200, {
+                    "students_count": students_count,
+                    "questions_count": questions_count,
+                    "subjects_count": subjects_count,
+                    "results_count": results_count,
+                    "pass_rate": round((pass_count / results_count) * 100, 1) if results_count else 0,
+                    "recent_results": recent_results,
+                    "settings": settings,
+                    "lan_url": f"http://{cfg.get_lan_ip()}:{cfg.ACTIVE_PORT}",
+                })
+
+            elif path == "/api/student/profile":
+                sess = self._require_role(conn, "student")
+                if not sess:
+                    return
+                stu = cur.execute("SELECT * FROM students WHERE id = ?", (sess["user"]["id"],)).fetchone()
+                results = [dict(r) for r in cur.execute("SELECT * FROM results WHERE roll_no = ? ORDER BY id DESC", (sess["user"]["roll_no"],)).fetchall()]
+                audit_rows = cur.execute(
+                    "SELECT id, changed_by, changes_json, changed_at FROM student_audit_logs WHERE student_id = ? ORDER BY id DESC",
+                    (sess["user"]["id"],),
+                ).fetchall()
+                audit_logs = [{**dict(r), "changes": json.loads(r["changes_json"])} for r in audit_rows]
+                settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()}
+                self._send_json(200, {
+                    "student": db.sanitize_student(stu) if stu else db.sanitize_student(sess["user"]),
+                    "results": results,
+                    "audit_logs": audit_logs,
+                    "institute_name": settings.get("institute_name", cfg.DEFAULT_INSTITUTE_NAME),
+                    "institute_logo": settings.get("institute_logo", ""),
+                    "certificate_prefix": settings.get("certificate_prefix", cfg.DEFAULT_CERT_PREFIX),
+                })
+
+            elif path.startswith("/api/students/") and path.endswith("/profile"):
+                if not self._require_role(conn, "admin"):
+                    return
+                stu_id = path.split("/")[-2]
+                stu = cur.execute("SELECT * FROM students WHERE id = ?", (stu_id,)).fetchone()
+                if not stu:
+                    self._send_json(404, {"error": "Student not found"})
+                    return
+                stu_dict = db.sanitize_student(stu)
+                results = [dict(r) for r in cur.execute("SELECT * FROM results WHERE roll_no = ? ORDER BY id DESC", (stu_dict["roll_no"],)).fetchall()]
+                audit_rows = cur.execute(
+                    "SELECT id, changed_by, changes_json, changed_at FROM student_audit_logs WHERE student_id = ? ORDER BY id DESC",
+                    (stu_id,),
+                ).fetchall()
+                audit_logs = [{**dict(r), "changes": json.loads(r["changes_json"])} for r in audit_rows]
+                self._send_json(200, {"student": stu_dict, "results": results, "audit_logs": audit_logs})
+
+            elif path == "/api/students":
+                if not self._require_role(conn, "admin"):
+                    return
+                search = query.get("q", [""])[0].strip()
+                if search:
+                    like = f"%{search}%"
+                    rows = cur.execute(
+                        "SELECT * FROM students WHERE student_name LIKE ? OR roll_no LIKE ? OR course LIKE ? OR mobile LIKE ? ORDER BY id DESC",
+                        (like, like, like, like),
+                    ).fetchall()
+                else:
+                    rows = cur.execute("SELECT * FROM students ORDER BY id DESC").fetchall()
+                edit_counts = {
+                    r["student_id"]: r["cnt"]
+                    for r in cur.execute("SELECT student_id, COUNT(*) AS cnt FROM student_audit_logs GROUP BY student_id").fetchall()
+                }
+                out = []
+                for r in rows:
+                    sd = db.sanitize_student(r)
+                    sd["edit_count"] = edit_counts.get(sd["id"], 0)
+                    out.append(sd)
+                self._send_json(200, out)
+
+            elif path == "/api/questions/export":
+                if not self._require_role(conn, "admin"):
+                    return
+                subject = query.get("subject", [""])[0].strip()
+                if subject and subject != "ALL":
+                    rows = cur.execute("SELECT * FROM questions WHERE subject = ? ORDER BY id ASC", (subject,)).fetchall()
+                    fname = f"questions_{re.sub(r'[^a-zA-Z0-9_-]+', '_', subject)}.csv"
+                else:
+                    rows = cur.execute("SELECT * FROM questions ORDER BY subject ASC, id ASC").fetchall()
+                    fname = "question_bank.csv"
+                buf = io.StringIO()
+                writer = csv.writer(buf)
+                writer.writerow(["subject", "question", "option_a", "option_b", "option_c", "option_d", "correct_answer", "marks"])
+                for r in rows:
+                    writer.writerow([
+                        r["subject"], r["question"], r["option_a"], r["option_b"],
+                        r["option_c"], r["option_d"], r["correct_answer"], r["marks"] or 1,
+                    ])
+                csv_bytes = buf.getvalue().encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+                self.send_header("Content-Length", str(len(csv_bytes)))
+                self.end_headers()
+                self.wfile.write(csv_bytes)
+
+            elif path == "/api/questions":
+                if not self._require_role(conn, "admin"):
+                    return
+                subject = query.get("subject", [""])[0].strip()
+                search = query.get("q", [""])[0].strip()
+                sql = "SELECT * FROM questions WHERE 1=1"
+                params = []
+                if subject and subject != "ALL":
+                    sql += " AND subject = ?"
+                    params.append(subject)
+                if search:
+                    sql += " AND (question LIKE ? OR option_a LIKE ? OR option_b LIKE ? OR option_c LIKE ? OR option_d LIKE ?)"
+                    like = f"%{search}%"
+                    params.extend([like, like, like, like, like])
+                sql += " ORDER BY id DESC"
+                rows = cur.execute(sql, params).fetchall()
+                self._send_json(200, [dict(r) for r in rows])
+
+            elif path == "/api/exam/questions":
+                sess = self._require_role(conn, "admin", "student")
+                if not sess:
+                    return
+                subject = query.get("subject", [""])[0].strip()
+                issue = query.get("issue", ["0"])[0] == "1"
+                settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()}
+                limit = int(settings.get("questions_per_exam", 50))
+                shuffle_q = settings.get("shuffle_questions", "1") == "1"
+                order_clause = "ORDER BY RANDOM()" if shuffle_q else "ORDER BY id ASC"
+
+                if subject and subject != "ALL":
+                    rows = cur.execute(
+                        f"SELECT id, subject, question, option_a, option_b, option_c, option_d, marks FROM questions WHERE subject = ? {order_clause} LIMIT ?",
+                        (subject, limit),
+                    ).fetchall()
+                else:
+                    rows = cur.execute(
+                        f"SELECT id, subject, question, option_a, option_b, option_c, option_d, marks FROM questions {order_clause} LIMIT ?",
+                        (limit,),
+                    ).fetchall()
+
+                q_list = [dict(r) for r in rows]
+                attempt_id = None
+                if issue and q_list:
+                    attempt_id = secrets.token_urlsafe(16)
+                    cur.execute(
+                        "INSERT INTO exam_attempts (attempt_id, session_token, subject, question_ids_json, started_at) VALUES (?, ?, ?, ?, ?)",
+                        (attempt_id, sess["token"], subject or "ALL", json.dumps([q["id"] for q in q_list]), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+                    )
+                    conn.commit()
+
+                self._send_json(200, {
+                    "attempt_id": attempt_id,
+                    "questions": q_list,
+                    "settings": {
+                        "exam_duration_minutes": int(settings.get("exam_duration_minutes", 60)),
+                        "pass_percentage": float(settings.get("pass_percentage", 40)),
+                        "negative_marking": float(settings.get("negative_marking", 0)),
+                        "shuffle_options": settings.get("shuffle_options", "1") == "1",
+                        "lock_previous_questions": settings.get("lock_previous_questions", "1") == "1",
+                        "require_answer_before_next": settings.get("require_answer_before_next", "1") == "1",
+                    },
+                })
+
+            elif path == "/api/results":
+                sess = self._require_role(conn, "admin", "student")
+                if not sess:
+                    return
+                if sess["role"] == "student":
+                    rows = cur.execute("SELECT * FROM results WHERE roll_no = ? ORDER BY id DESC", (sess["user"]["roll_no"],)).fetchall()
+                else:
+                    rows = cur.execute("SELECT * FROM results ORDER BY id DESC").fetchall()
+                self._send_json(200, [dict(r) for r in rows])
+
+            elif path == "/api/results/export":
+                if not self._require_role(conn, "admin"):
+                    return
+                rows = cur.execute("SELECT * FROM results ORDER BY id DESC").fetchall()
+                buf = io.StringIO()
+                writer = csv.writer(buf)
+                writer.writerow(["ID", "Student Name", "Roll No", "Course", "Subject", "Total Questions", "Correct", "Wrong", "Skipped", "Marks", "Percentage", "Status", "Tab Switches", "Date"])
+                for r in rows:
+                    writer.writerow([
+                        r["id"], r["student_name"], r["roll_no"], r["course"], r["subject"],
+                        r["total_questions"], r["correct_answers"], r["wrong_answers"], r["not_attempted"],
+                        r["total_marks"], r["percentage"], r["result_status"], r["tab_switches"] or 0, r["created_at"] or "",
+                    ])
+                csv_bytes = buf.getvalue().encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", 'attachment; filename="exam_results.csv"')
+                self.send_header("Content-Length", str(len(csv_bytes)))
+                self.end_headers()
+                self.wfile.write(csv_bytes)
+
+            elif path.startswith("/api/results/"):
+                sess = self._require_role(conn, "admin", "student")
+                if not sess:
+                    return
+                r_id = path.split("/")[-1]
+                row = cur.execute("SELECT * FROM results WHERE id = ?", (r_id,)).fetchone()
+                if not row:
+                    self._send_json(404, {"error": "Result not found"})
+                    return
+                if sess["role"] == "student" and row["roll_no"] != sess["user"]["roll_no"]:
+                    self._send_json(403, {"error": "Access denied"})
+                    return
+                data = dict(row)
+                data["review"] = json.loads(data["answers_json"]) if data.get("answers_json") else []
+                self._send_json(200, data)
+
+            elif path == "/api/settings":
+                if not self._require_role(conn, "admin"):
+                    return
+                settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()}
+                keys = cfg.load_ai_keys()
+                settings["lan_url"] = f"http://{cfg.get_lan_ip()}:{cfg.ACTIVE_PORT}"
+                settings["has_gemini_key"] = bool(keys["gemini_api_key"])
+                settings["has_groq_key"] = bool(keys["groq_api_key"])
+                self._send_json(200, settings)
+
+            elif path == "/api/ai/status":
+                if not self._require_role(conn, "admin"):
+                    return
+                keys = cfg.load_ai_keys()
+                self._send_json(200, {
+                    "has_gemini_key": bool(keys["gemini_api_key"]),
+                    "has_groq_key": bool(keys["groq_api_key"]),
+                })
+
+            elif path == "/api/ai/models":
+                if not self._require_role(conn, "admin"):
+                    return
+                keys = cfg.load_ai_keys()
+                refresh = query.get("refresh", ["0"])[0] == "1"
+                models, source = ai_engine.fetch_live_groq_models(keys["groq_api_key"], force_refresh=refresh)
+                self._send_json(200, {
+                    "groq_models": models,
+                    "source": source,
+                    "has_gemini_key": bool(keys["gemini_api_key"]),
+                    "has_groq_key": bool(keys["groq_api_key"]),
+                })
+
+            elif path == "/api/backup":
+                if not self._require_role(conn, "admin"):
+                    return
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                with open(cfg.DB_PATH, "rb") as f:
+                    raw = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Disposition", 'attachment; filename="exam_backup.db"')
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            else:
+                self._send_json(404, {"error": "Endpoint not found"})
+        finally:
+            conn.close()
+
+    # ---------------- API POST ----------------
+    def _handle_api_post(self, path):
+        try:
+            data = self._read_json()
+        except ValueError as ve:
+            self._send_json(413, {"error": str(ve)})
+            return
+        except json.JSONDecodeError:
+            self._send_json(400, {"error": "Invalid JSON body"})
+            return
+
+        client_ip = self.client_address[0]
+        conn = db.get_db()
+        try:
+            cur = conn.cursor()
+
+            if path == "/api/login":
+                if not db.check_rate_limit(client_ip, max_attempts=8, window_sec=60):
+                    self._send_json(429, {"error": "Too many login attempts. Please wait 60 seconds."})
+                    return
+                host_only_row = cur.execute("SELECT value FROM settings WHERE key = 'admin_host_only'").fetchone()
+                if host_only_row and host_only_row["value"] == "1" and client_ip not in ("127.0.0.1", "::1"):
+                    self._send_json(403, {"error": "Admin access is restricted to the Host PC only."})
+                    return
+                username = str(data.get("username", "")).strip()
+                password = str(data.get("password", "")).strip()
+                user = cur.execute("SELECT id, username, password FROM admin WHERE username = ?", (username,)).fetchone()
+                if user and db.verify_password(user["password"], password):
+                    db.clear_rate_limit(client_ip)
+                    if not user["password"].startswith("sha256$"):
+                        cur.execute("UPDATE admin SET password = ? WHERE id = ?", (db.hash_password(password), user["id"]))
+                        conn.commit()
+                    token = self._create_session(conn, "admin", {"username": user["username"]})
+                    self._send_json(200, {"ok": True, "token": token, "role": "admin", "username": user["username"]})
+                else:
+                    self._send_json(401, {"error": "Invalid admin username or password"})
+
+            elif path == "/api/student-login":
+                if not db.check_rate_limit(client_ip):
+                    self._send_json(429, {"error": "Too many login attempts. Please wait 60 seconds."})
+                    return
+                roll_no = str(data.get("roll_no", "")).strip()
+                password = str(data.get("password", "")).strip()
+                setup_password = str(data.get("setup_password", "")).strip()
+                pin = str(data.get("exam_pin", "")).strip()
+                pin_row = cur.execute("SELECT value FROM settings WHERE key = 'exam_pin'").fetchone()
+                required_pin = pin_row["value"].strip() if pin_row else ""
+
+                if required_pin and not secrets.compare_digest(required_pin, pin):
+                    self._send_json(401, {"error": "Invalid Exam Access PIN"})
+                    return
+
+                stu = cur.execute("SELECT * FROM students WHERE roll_no = ?", (roll_no,)).fetchone()
+                if not stu:
+                    self._send_json(404, {"error": f"No student registered with Roll No '{roll_no}'"})
+                    return
+
+                stored_pwd = (stu["password"] or "").strip()
+                if not stored_pwd:
+                    if len(setup_password) < 4:
+                        self._send_json(403, {
+                            "error": "Please set a personal password (min 4 characters) to secure your account.",
+                            "needs_password_setup": True,
+                        })
+                        return
+                    cur.execute("UPDATE students SET password = ? WHERE id = ?", (db.hash_password(setup_password), stu["id"]))
+                    conn.commit()
+                    stu = cur.execute("SELECT * FROM students WHERE id = ?", (stu["id"],)).fetchone()
+                else:
+                    if not password or not db.verify_password(stored_pwd, password):
+                        self._send_json(401, {"error": "Invalid Roll Number or Password"})
+                        return
+
+                db.clear_rate_limit(client_ip)
+                stu_dict = db.sanitize_student(stu)
+                token = self._create_session(conn, "student", stu_dict)
+                self._send_json(200, {"ok": True, "token": token, "role": "student", "student": stu_dict})
+
+            elif path == "/api/student-register":
+                if not db.check_rate_limit(client_ip):
+                    self._send_json(429, {"error": "Too many attempts. Please wait 60 seconds."})
+                    return
+                name = str(data.get("student_name", "")).strip()
+                father = str(data.get("father_name", "")).strip()
+                mobile = str(data.get("mobile", "")).strip()
+                course = str(data.get("course", "")).strip()
+                batch = str(data.get("batch", "")).strip()
+                roll_no = str(data.get("roll_no", "")).strip()
+                password = str(data.get("password", "")).strip()
+                photo = str(data.get("photo", "")).strip()
+                pin = str(data.get("exam_pin", "")).strip()
+
+                pin_row = cur.execute("SELECT value FROM settings WHERE key = 'exam_pin'").fetchone()
+                required_pin = pin_row["value"].strip() if pin_row else ""
+                if required_pin and not secrets.compare_digest(required_pin, pin):
+                    self._send_json(401, {"error": "Invalid Exam Access PIN"})
+                    return
+                if len(photo) > 2_000_000:
+                    self._send_json(400, {"error": "Photo is too large (max ~1.5 MB)."})
+                    return
+                if not all([name, father, mobile, course, roll_no, password]):
+                    self._send_json(400, {"error": "Please fill all required fields including password."})
+                    return
+                if len(password) < 4:
+                    self._send_json(400, {"error": "Password must be at least 4 characters."})
+                    return
+                if cur.execute("SELECT id FROM students WHERE roll_no = ?", (roll_no,)).fetchone():
+                    self._send_json(409, {"error": f"Roll Number '{roll_no}' is already registered. Please sign in instead."})
+                    return
+
+                cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
+                cur.execute(
+                    "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, photo, password) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (name, father, mobile, course, batch, roll_no, photo, db.hash_password(password)),
+                )
+                conn.commit()
+                stu = cur.execute("SELECT * FROM students WHERE id = ?", (cur.lastrowid,)).fetchone()
+                stu_dict = db.sanitize_student(stu)
+                token = self._create_session(conn, "student", stu_dict)
+                db.clear_rate_limit(client_ip)
+                self._send_json(201, {"ok": True, "token": token, "role": "student", "student": stu_dict})
+
+            elif path == "/api/courses":
+                if not self._require_role(conn, "admin"):
+                    return
+                name = str(data.get("name", "")).strip()
+                if not name:
+                    self._send_json(400, {"error": "Course / class name is required."})
+                    return
+                cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (name,))
+                conn.commit()
+                self._send_json(201, {"ok": True, "name": name})
+
+            elif path == "/api/logout":
+                auth = self.headers.get("Authorization", "")
+                if auth.startswith("Bearer "):
+                    cur.execute("DELETE FROM sessions WHERE token = ?", (auth[7:].strip(),))
+                    conn.commit()
+                self._send_json(200, {"ok": True})
+
+            elif path == "/api/subjects":
+                if not self._require_role(conn, "admin"):
+                    return
+                name = str(data.get("name", "")).strip()
+                if not name:
+                    self._send_json(400, {"error": "Subject name is required."})
+                    return
+                cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (name,))
+                conn.commit()
+                self._send_json(201, {"ok": True, "name": name})
+
+            elif path == "/api/students":
+                if not self._require_role(conn, "admin"):
+                    return
+                name = str(data.get("student_name", "")).strip()
+                father = str(data.get("father_name", "")).strip()
+                mobile = str(data.get("mobile", "")).strip()
+                course = str(data.get("course", "")).strip()
+                batch = str(data.get("batch", "")).strip()
+                roll_no = str(data.get("roll_no", "")).strip()
+                photo = str(data.get("photo", "")).strip()
+                password = str(data.get("password", "")).strip()
+                if len(photo) > 2_000_000:
+                    self._send_json(400, {"error": "Photo is too large (max ~1.5 MB)."})
+                    return
+                if not all([name, father, mobile, course, roll_no]):
+                    self._send_json(400, {"error": "Please fill all required fields."})
+                    return
+                if cur.execute("SELECT id FROM students WHERE roll_no = ?", (roll_no,)).fetchone():
+                    self._send_json(409, {"error": f"Roll Number '{roll_no}' already exists."})
+                    return
+
+                pwd_hash = db.hash_password(password) if password else ""
+                cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
+                cur.execute(
+                    "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, photo, password) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (name, father, mobile, course, batch, roll_no, photo, pwd_hash),
+                )
+                conn.commit()
+                self._send_json(201, {"ok": True, "id": cur.lastrowid})
+
+            elif path == "/api/questions/bulk":
+                if not self._require_role(conn, "admin"):
+                    return
+                items = data.get("questions") or []
+                if not isinstance(items, list) or not items:
+                    self._send_json(400, {"error": "No questions provided."})
+                    return
+                inserted, skipped = 0, 0
+                existing_keys = {
+                    (r["subject"], db.normalize_q_key(r["question"]))
+                    for r in cur.execute("SELECT subject, question FROM questions").fetchall()
+                }
+                for item in items:
+                    subj = str(item.get("subject", "")).strip()
+                    q_txt = str(item.get("question", "")).strip()
+                    oa = str(item.get("option_a", "")).strip()
+                    ob = str(item.get("option_b", "")).strip()
+                    oc = str(item.get("option_c", "")).strip()
+                    od = str(item.get("option_d", "")).strip()
+                    ans = str(item.get("correct_answer", "")).strip()
+                    if ans in ("A", "B", "C", "D"):
+                        ans = f"Option {ans}"
+                    try:
+                        mks = max(1, int(item.get("marks") or 1))
+                    except (TypeError, ValueError):
+                        mks = 1
+                    q_key = (subj, db.normalize_q_key(q_txt))
+                    if all([subj, q_txt, oa, ob, oc, od, ans]) and q_key not in existing_keys:
+                        existing_keys.add(q_key)
+                        cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (subj,))
+                        cur.execute(
+                            "INSERT INTO questions (subject, question, option_a, option_b, option_c, option_d, correct_answer, marks) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                            (subj, q_txt, oa, ob, oc, od, ans, mks),
+                        )
+                        inserted += 1
+                    else:
+                        skipped += 1
+                conn.commit()
+                self._send_json(201, {"ok": True, "inserted": inserted, "skipped": skipped})
+
+            elif path == "/api/questions/bulk-delete":
+                if not self._require_role(conn, "admin"):
+                    return
+                ids = [int(i) for i in (data.get("ids") or []) if str(i).isdigit()]
+                if not ids:
+                    self._send_json(400, {"error": "No question IDs selected."})
+                    return
+                placeholders = ",".join("?" for _ in ids)
+                cur.execute(f"DELETE FROM questions WHERE id IN ({placeholders})", ids)
+                deleted = cur.rowcount
+                conn.commit()
+                self._send_json(200, {"ok": True, "deleted": deleted})
+
+            elif path == "/api/questions":
+                if not self._require_role(conn, "admin"):
+                    return
+                subject = str(data.get("subject", "")).strip()
+                question = str(data.get("question", "")).strip()
+                option_a = str(data.get("option_a", "")).strip()
+                option_b = str(data.get("option_b", "")).strip()
+                option_c = str(data.get("option_c", "")).strip()
+                option_d = str(data.get("option_d", "")).strip()
+                correct_answer = str(data.get("correct_answer", "")).strip()
+                marks = max(1, int(data.get("marks") or 1))
+                if not all([subject, question, option_a, option_b, option_c, option_d, correct_answer]):
+                    self._send_json(400, {"error": "All question fields are required."})
+                    return
+                cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (subject,))
+                cur.execute(
+                    "INSERT INTO questions (subject, question, option_a, option_b, option_c, option_d, correct_answer, marks) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (subject, question, option_a, option_b, option_c, option_d, correct_answer, marks),
+                )
+                conn.commit()
+                self._send_json(201, {"ok": True, "id": cur.lastrowid})
+
+            elif path == "/api/questions/import":
+                if not self._require_role(conn, "admin"):
+                    return
+                csv_text = str(data.get("csv_text", "")).strip()
+                if not csv_text:
+                    self._send_json(400, {"error": "CSV content is empty."})
+                    return
+                reader = csv.DictReader(io.StringIO(csv_text))
+                inserted, skipped = 0, 0
+                for row in reader:
+                    norm = {k.strip().lower(): (v or "").strip() for k, v in row.items() if k}
+                    subj, q_txt = norm.get("subject", ""), norm.get("question", "")
+                    a, b, c, d = norm.get("option_a", ""), norm.get("option_b", ""), norm.get("option_c", ""), norm.get("option_d", "")
+                    ans = norm.get("correct_answer", "")
+                    if ans in ("A", "B", "C", "D"):
+                        ans = f"Option {ans}"
+                    try:
+                        mks = max(1, int(norm.get("marks") or 1))
+                    except ValueError:
+                        mks = 1
+                    if all([subj, q_txt, a, b, c, d, ans]):
+                        cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (subj,))
+                        cur.execute(
+                            "INSERT INTO questions (subject, question, option_a, option_b, option_c, option_d, correct_answer, marks) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                            (subj, q_txt, a, b, c, d, ans, mks),
+                        )
+                        inserted += 1
+                    else:
+                        skipped += 1
+                conn.commit()
+                self._send_json(201, {"ok": True, "inserted": inserted, "skipped": skipped})
+
+            elif path == "/api/ai-keys/reveal":
+                if not self._require_role(conn, "admin"):
+                    return
+                username = str(data.get("username", "")).strip()
+                password = str(data.get("password", "")).strip()
+                key_type = str(data.get("key_type", "")).strip()
+                user = cur.execute("SELECT password FROM admin WHERE username = ?", (username,)).fetchone()
+                if not user or not db.verify_password(user["password"], password):
+                    self._send_json(401, {"error": "Invalid admin username or password."})
+                    return
+
+                keys = cfg.load_ai_keys()
+                val = keys.get("gemini_api_key" if key_type == "gemini" else "groq_api_key", "")
+                if not val:
+                    self._send_json(404, {"error": "No key configured."})
+                    return
+                self._send_json(200, {"key": val})
+
+            elif path == "/api/ai/generate":
+                if not self._require_role(conn, "admin"):
+                    return
+
+                keys = cfg.load_ai_keys()
+                gem_key = keys["gemini_api_key"]
+                groq_key = keys["groq_api_key"]
+                provider = str(data.get("provider", "auto")).strip().lower()
+                groq_model = str(data.get("groq_model", "qwen/qwen3.8-27b")).strip()
+                subject = str(data.get("subject", "Computer Fundamentals")).strip()
+                auto_count = bool(data.get("auto_count"))
+                count = 35 if auto_count else min(30, max(1, int(data.get("count") or 5)))
+                difficulty = str(data.get("difficulty", "Medium")).strip()
+                language = str(data.get("language", "en")).strip().lower()
+                prompt_text = str(data.get("prompt", "")).strip()
+                file_b64 = data.get("file_b64")
+                file_mime = data.get("file_mime")
+                client_existing = data.get("existing_questions") or []
+                if not isinstance(client_existing, list):
+                    client_existing = []
+
+                db_existing = [
+                    r["question"]
+                    for r in cur.execute("SELECT question FROM questions WHERE subject = ?", (subject,)).fetchall()
+                    if r["question"]
+                ]
+                combined_existing = [str(q) for q in client_existing if q] + db_existing
+
+                is_binary_file = bool(
+                    file_b64 and file_mime and not (file_mime.startswith("text/") or file_mime == "application/csv")
+                )
+                effective_provider = provider
+                if provider == "auto":
+                    if is_binary_file:
+                        effective_provider = "gemini"
+                    elif groq_key:
+                        effective_provider = "groq"
+                    else:
+                        effective_provider = "gemini"
+
+                try:
+                    if effective_provider == "groq" and not groq_key:
+                        self._send_json(400, {"error": "Groq API Key is not configured in Exam Settings."})
+                        return
+                    if effective_provider == "gemini" and not gem_key:
+                        self._send_json(400, {"error": "Gemini API Key is not configured in Exam Settings."})
+                        return
+
+                    questions, used_label = ai_engine.generate_mcqs_reliable(
+                        provider=provider if provider != "auto" else "auto",
+                        groq_model=groq_model,
+                        gem_key=gem_key,
+                        groq_key=groq_key,
+                        subject=subject,
+                        count=count,
+                        difficulty=difficulty,
+                        prompt_text=prompt_text,
+                        file_b64=file_b64,
+                        file_mime=file_mime,
+                        existing_questions=combined_existing,
+                        language=language,
+                        auto_count=auto_count,
+                    )
+                    self._send_json(200, {"questions": questions, "provider_used": used_label})
+                except ValueError as ve:
+                    self._send_json(400, {"error": str(ve)})
+                except urllib.error.HTTPError as e:
+                    err_body = e.read().decode("utf-8", errors="ignore")
+                    self._send_json(502, {"error": f"AI API Error ({e.code}): {err_body[:240]}"})
+                except Exception as e:
+                    self._send_json(500, {"error": f"AI Generation failed: {str(e)}"})
+
+            elif path == "/api/exam/submit":
+                sess = self._require_role(conn, "admin", "student")
+                if not sess:
+                    return
+                if sess["role"] == "student":
+                    student_name = sess["user"]["student_name"]
+                    roll_no = sess["user"]["roll_no"]
+                    course = sess["user"]["course"]
+                else:
+                    student_name = str(data.get("student_name", "")).strip()
+                    roll_no = str(data.get("roll_no", "")).strip()
+                    course = str(data.get("course", "")).strip()
+
+                subject = str(data.get("subject", "")).strip()
+                answers = data.get("answers", {})
+                attempt_id = str(data.get("attempt_id", "")).strip()
+                tab_switches = int(data.get("tab_switches") or 0)
+
+                if attempt_id:
+                    att = cur.execute("SELECT * FROM exam_attempts WHERE attempt_id = ?", (attempt_id,)).fetchone()
+                    if not att or att["session_token"] != sess["token"]:
+                        self._send_json(400, {"error": "Invalid exam attempt."})
+                        return
+                    if att["submitted"]:
+                        self._send_json(409, {"error": "This exam attempt has already been submitted."})
+                        return
+                    question_ids = json.loads(att["question_ids_json"])
+                    cur.execute("UPDATE exam_attempts SET submitted = 1 WHERE attempt_id = ?", (attempt_id,))
+                elif sess["role"] == "student":
+                    self._send_json(400, {"error": "Missing exam attempt token."})
+                    return
+                else:
+                    question_ids = data.get("question_ids", [])
+
+                if not question_ids:
+                    self._send_json(400, {"error": "No questions in exam submission."})
+                    return
+
+                placeholders = ",".join("?" for _ in question_ids)
+                rows = cur.execute(f"SELECT * FROM questions WHERE id IN ({placeholders})", question_ids).fetchall()
+                row_map = {r["id"]: r for r in rows}
+
+                pass_pct_row = cur.execute("SELECT value FROM settings WHERE key = 'pass_percentage'").fetchone()
+                pass_pct = float(pass_pct_row["value"]) if pass_pct_row else 40.0
+                neg_row = cur.execute("SELECT value FROM settings WHERE key = 'negative_marking'").fetchone()
+                neg_marking = float(neg_row["value"]) if neg_row else 0.0
+
+                correct_count, wrong_count, not_attempted = 0, 0, 0
+                total_marks, max_marks = 0.0, 0
+                review = []
+
+                for qid_raw in question_ids:
+                    q = row_map.get(int(qid_raw))
+                    if not q:
+                        continue
+                    qid = str(q["id"])
+                    q_marks = q["marks"] or 1
+                    max_marks += q_marks
+                    picked = str(answers.get(qid, "")).strip()
+                    correct_opt = q["correct_answer"]
+                    is_correct = False
+
+                    if not picked:
+                        not_attempted += 1
+                    elif f"Option {picked}" == correct_opt:
+                        correct_count += 1
+                        total_marks += q_marks
+                        is_correct = True
+                    else:
+                        wrong_count += 1
+                        if neg_marking > 0:
+                            total_marks -= neg_marking
+
+                    review.append({
+                        "id": q["id"],
+                        "question": q["question"],
+                        "options": {"A": q["option_a"], "B": q["option_b"], "C": q["option_c"], "D": q["option_d"]},
+                        "selected": picked,
+                        "correct_answer": correct_opt.replace("Option ", ""),
+                        "is_correct": is_correct,
+                        "marks": q_marks,
+                    })
+
+                total_marks = max(0, round(total_marks, 2))
+                percentage = round((total_marks / max_marks) * 100, 2) if max_marks > 0 else 0.0
+                result_status = "PASS" if percentage >= pass_pct else "FAIL"
+                created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+                cur.execute(
+                    """INSERT INTO results (
+                           student_name, roll_no, course, subject,
+                           total_questions, correct_answers, wrong_answers,
+                           not_attempted, total_marks, percentage, result_status,
+                           answers_json, tab_switches, created_at
+                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        student_name, roll_no, course, subject,
+                        len(review), correct_count, wrong_count, not_attempted,
+                        total_marks, percentage, result_status,
+                        json.dumps(review), tab_switches, created_at,
+                    ),
+                )
+                conn.commit()
+                self._send_json(201, {
+                    "id": cur.lastrowid,
+                    "student_name": student_name,
+                    "roll_no": roll_no,
+                    "course": course,
+                    "subject": subject,
+                    "total_questions": len(review),
+                    "correct_answers": correct_count,
+                    "wrong_answers": wrong_count,
+                    "not_attempted": not_attempted,
+                    "total_marks": total_marks,
+                    "max_marks": max_marks,
+                    "percentage": percentage,
+                    "result_status": result_status,
+                    "tab_switches": tab_switches,
+                    "created_at": created_at,
+                    "review": review,
+                })
+
+            else:
+                self._send_json(404, {"error": "Endpoint not found"})
+        finally:
+            conn.close()
+
+    # ---------------- API PUT ----------------
+    def _handle_api_put(self, path):
+        conn = db.get_db()
+        try:
+            if path == "/api/student/profile":
+                sess = self._require_role(conn, "student")
+                if not sess:
+                    return
+                try:
+                    data = self._read_json()
+                except ValueError as ve:
+                    self._send_json(413, {"error": str(ve)})
+                    return
+                except Exception:
+                    self._send_json(400, {"error": "Invalid JSON body"})
+                    return
+                cur = conn.cursor()
+                stu_id = sess["user"]["id"]
+                existing = cur.execute("SELECT * FROM students WHERE id = ?", (stu_id,)).fetchone()
+                if not existing:
+                    self._send_json(404, {"error": "Student record not found."})
+                    return
+
+                name = str(data.get("student_name", "")).strip()
+                father = str(data.get("father_name", "")).strip()
+                mobile = str(data.get("mobile", "")).strip()
+                course = str(data.get("course", "")).strip()
+                batch = str(data.get("batch", "")).strip()
+                photo = str(data.get("photo", existing["photo"] or "")).strip()
+                new_pwd = str(data.get("new_password", "")).strip()
+
+                if len(photo) > 2_000_000:
+                    self._send_json(400, {"error": "Photo is too large (max ~1.5 MB)."})
+                    return
+                if not all([name, father, mobile, course]):
+                    self._send_json(400, {"error": "Name, Father's Name, Mobile, and Course are required."})
+                    return
+                if new_pwd and len(new_pwd) < 4:
+                    self._send_json(400, {"error": "New password must be at least 4 characters."})
+                    return
+
+                changes = []
+                field_map = [
+                    ("Student Name", "student_name", name),
+                    ("Father's Name", "father_name", father),
+                    ("Mobile", "mobile", mobile),
+                    ("Course / Class", "course", course),
+                    ("Batch", "batch", batch),
+                ]
+                for label, col, new_val in field_map:
+                    old_val = str(existing[col] or "").strip()
+                    if old_val != new_val:
+                        changes.append({"field": label, "old": old_val or "—", "new": new_val or "—"})
+
+                if photo != str(existing["photo"] or "").strip():
+                    changes.append({"field": "Photo", "old": "Previous photo" if existing["photo"] else "None", "new": "Updated photo" if photo else "Removed"})
+
+                pwd_hash = existing["password"] or ""
+                if new_pwd:
+                    pwd_hash = db.hash_password(new_pwd)
+                    changes.append({"field": "Password", "old": "****", "new": "Updated"})
+
+                cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
+                cur.execute(
+                    "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, photo=?, password=? WHERE id=?",
+                    (name, father, mobile, course, batch, photo, pwd_hash, stu_id),
+                )
+                if changes:
+                    cur.execute(
+                        "INSERT INTO student_audit_logs (student_id, roll_no, changed_by, changes_json, changed_at) VALUES (?, ?, ?, ?, ?)",
+                        (stu_id, existing["roll_no"], "Student", json.dumps(changes), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+                    )
+                updated_stu = db.sanitize_student(cur.execute("SELECT * FROM students WHERE id = ?", (stu_id,)).fetchone())
+                cur.execute("UPDATE sessions SET user_json = ? WHERE token = ?", (json.dumps(updated_stu), sess["token"]))
+                conn.commit()
+                self._send_json(200, {"ok": True, "student": updated_stu, "changes_recorded": len(changes)})
+                return
+
+            sess = self._require_role(conn, "admin")
+            if not sess:
+                return
+            try:
+                data = self._read_json()
+            except ValueError as ve:
+                self._send_json(413, {"error": str(ve)})
+                return
+            except Exception:
+                self._send_json(400, {"error": "Invalid JSON body"})
+                return
+            cur = conn.cursor()
+
+            if path.startswith("/api/students/"):
+                student_id = path.split("/")[-1]
+                name = str(data.get("student_name", "")).strip()
+                father = str(data.get("father_name", "")).strip()
+                mobile = str(data.get("mobile", "")).strip()
+                course = str(data.get("course", "")).strip()
+                batch = str(data.get("batch", "")).strip()
+                roll_no = str(data.get("roll_no", "")).strip()
+                photo = str(data.get("photo", "")).strip()
+                password = str(data.get("password", "")).strip()
+                if len(photo) > 2_000_000:
+                    self._send_json(400, {"error": "Photo is too large (max ~1.5 MB)."})
+                    return
+                if not all([name, father, mobile, course, roll_no]):
+                    self._send_json(400, {"error": "Please fill all required fields."})
+                    return
+                if cur.execute("SELECT id FROM students WHERE roll_no = ? AND id != ?", (roll_no, student_id)).fetchone():
+                    self._send_json(409, {"error": f"Roll Number '{roll_no}' already belongs to another student."})
+                    return
+                cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
+                if password:
+                    cur.execute(
+                        "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, photo=?, password=? WHERE id=?",
+                        (name, father, mobile, course, batch, roll_no, photo, db.hash_password(password), student_id),
+                    )
+                else:
+                    cur.execute(
+                        "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, photo=? WHERE id=?",
+                        (name, father, mobile, course, batch, roll_no, photo, student_id),
+                    )
+                conn.commit()
+                self._send_json(200, {"ok": True})
+
+            elif path == "/api/subjects":
+                old_name = str(data.get("old_name", "")).strip()
+                new_name = str(data.get("new_name", "")).strip()
+                if not old_name or not new_name:
+                    self._send_json(400, {"error": "Both old_name and new_name are required."})
+                    return
+                if old_name != new_name:
+                    cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (new_name,))
+                    cur.execute("DELETE FROM subjects WHERE name = ?", (old_name,))
+                    cur.execute("UPDATE questions SET subject = ? WHERE subject = ?", (new_name, old_name))
+                    cur.execute("UPDATE results SET subject = ? WHERE subject = ?", (new_name, old_name))
+                    conn.commit()
+                self._send_json(200, {"ok": True, "name": new_name})
+
+            elif path.startswith("/api/questions/"):
+                q_id = path.split("/")[-1]
+                subject = str(data.get("subject", "")).strip()
+                question = str(data.get("question", "")).strip()
+                option_a = str(data.get("option_a", "")).strip()
+                option_b = str(data.get("option_b", "")).strip()
+                option_c = str(data.get("option_c", "")).strip()
+                option_d = str(data.get("option_d", "")).strip()
+                correct_answer = str(data.get("correct_answer", "")).strip()
+                marks = max(1, int(data.get("marks") or 1))
+                if not all([subject, question, option_a, option_b, option_c, option_d, correct_answer]):
+                    self._send_json(400, {"error": "All question fields are required."})
+                    return
+                cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (subject,))
+                cur.execute(
+                    "UPDATE questions SET subject=?, question=?, option_a=?, option_b=?, option_c=?, option_d=?, correct_answer=?, marks=? WHERE id=?",
+                    (subject, question, option_a, option_b, option_c, option_d, correct_answer, marks, q_id),
+                )
+                conn.commit()
+                self._send_json(200, {"ok": True})
+
+            elif path == "/api/settings":
+                changing_ai_keys = any([
+                    data.get("remove_gemini_key"),
+                    data.get("remove_groq_key"),
+                    str(data.get("gemini_api_key", "")).strip(),
+                    str(data.get("groq_api_key", "")).strip(),
+                ])
+                if changing_ai_keys:
+                    adm_user = str(data.get("admin_username", "")).strip()
+                    adm_pass = str(data.get("admin_password", "")).strip()
+                    user_row = cur.execute("SELECT password FROM admin WHERE username = ?", (adm_user,)).fetchone()
+                    if not user_row or not db.verify_password(user_row["password"], adm_pass):
+                        self._send_json(401, {"error": "Admin username and password required to change or remove API keys."})
+                        return
+
+                if "exam_duration_minutes" in data:
+                    data["exam_duration_minutes"] = str(min(300, max(1, int(data["exam_duration_minutes"]))))
+                if "pass_percentage" in data:
+                    data["pass_percentage"] = str(min(100, max(1, int(float(data["pass_percentage"])))))
+                if "questions_per_exam" in data:
+                    data["questions_per_exam"] = str(min(500, max(1, int(data["questions_per_exam"]))))
+                if "negative_marking" in data:
+                    data["negative_marking"] = str(min(10.0, max(0.0, float(data["negative_marking"]))))
+                if "institute_logo" in data and len(str(data["institute_logo"])) > 2_000_000:
+                    self._send_json(400, {"error": "Logo image is too large (max ~1.5 MB)."})
+                    return
+
+                allowed_keys = [
+                    "institute_name", "software_title", "institute_tagline", "institute_logo",
+                    "exam_duration_minutes", "pass_percentage", "questions_per_exam",
+                    "negative_marking", "shuffle_questions", "shuffle_options",
+                    "lock_previous_questions", "require_answer_before_next",
+                    "exam_pin", "certificate_prefix", "certificate_template",
+                    "cert_sign_left", "cert_sign_right", "admin_host_only",
+                ]
+                for key in allowed_keys:
+                    if key in data:
+                        cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (key, str(data[key]).strip()))
+
+                keys = cfg.load_ai_keys()
+                if data.get("remove_gemini_key"):
+                    keys["gemini_api_key"] = ""
+                elif str(data.get("gemini_api_key", "")).strip():
+                    keys["gemini_api_key"] = str(data["gemini_api_key"]).strip()
+
+                if data.get("remove_groq_key"):
+                    keys["groq_api_key"] = ""
+                elif str(data.get("groq_api_key", "")).strip():
+                    keys["groq_api_key"] = str(data["groq_api_key"]).strip()
+                cfg.save_ai_keys(keys)
+
+                new_password = str(data.get("new_password", "")).strip()
+                if new_password:
+                    cur.execute("UPDATE admin SET password = ? WHERE username = ?", (db.hash_password(new_password), sess["user"]["username"]))
+
+                conn.commit()
+                self._send_json(200, {"ok": True})
+
+            else:
+                self._send_json(404, {"error": "Endpoint not found"})
+        finally:
+            conn.close()
+
+    # ---------------- API DELETE ----------------
+    def _handle_api_delete(self, path, query=None):
+        query = query or {}
+        conn = db.get_db()
+        try:
+            if not self._require_role(conn, "admin"):
+                return
+            cur = conn.cursor()
+            if path == "/api/courses":
+                course_name = query.get("name", [""])[0].strip()
+                if not course_name:
+                    self._send_json(400, {"error": "Course name is required."})
+                    return
+                cur.execute("DELETE FROM courses WHERE name = ?", (course_name,))
+            elif path == "/api/subjects":
+                subj_name = query.get("name", [""])[0].strip()
+                delete_q = query.get("delete_questions", ["0"])[0] == "1"
+                if not subj_name:
+                    self._send_json(400, {"error": "Subject name is required."})
+                    return
+                cur.execute("DELETE FROM subjects WHERE name = ?", (subj_name,))
+                if delete_q:
+                    cur.execute("DELETE FROM questions WHERE subject = ?", (subj_name,))
+            elif path.startswith("/api/students/"):
+                cur.execute("DELETE FROM students WHERE id = ?", (path.split("/")[-1],))
+            elif path.startswith("/api/questions/"):
+                cur.execute("DELETE FROM questions WHERE id = ?", (path.split("/")[-1],))
+            elif path.startswith("/api/results/"):
+                cur.execute("DELETE FROM results WHERE id = ?", (path.split("/")[-1],))
+            else:
+                self._send_json(404, {"error": "Endpoint not found"})
+                return
+            conn.commit()
+            self._send_json(200, {"ok": True})
+        finally:
+            conn.close()
+
+
+class ReuseAddrThreadingHTTPServer(http.server.ThreadingHTTPServer):
+    allow_reuse_address = True
+
+
+def start_http_server():
+    db.init_db()
+    srv = None
+    for candidate_port in range(cfg.PORT, cfg.PORT + 11):
+        try:
+            srv = ReuseAddrThreadingHTTPServer((cfg.HOST, candidate_port), AppHandler)
+            cfg.ACTIVE_PORT = candidate_port
+            break
+        except OSError:
+            continue
+    if srv is None:
+        raise RuntimeError(f"Could not bind to any port in {cfg.PORT}-{cfg.PORT + 10}")
+    return srv
+
+
+def run_server(open_browser=True):
+    server = start_http_server()
+    local_url = f"http://127.0.0.1:{cfg.ACTIVE_PORT}"
+    lan_url = f"http://{cfg.get_lan_ip()}:{cfg.ACTIVE_PORT}"
+    print(f"Local URL : {local_url}")
+    print(f"LAN URL   : {lan_url}")
+    print("Press Ctrl+C to stop.")
+    if open_browser:
+        threading.Timer(0.6, lambda: webbrowser.open(local_url)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down...")
+        server.server_close()
