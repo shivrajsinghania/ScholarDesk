@@ -361,7 +361,7 @@ def _call_gemini_once(api_key, subject, count, difficulty, prompt_text, file_b64
 
     body = None
     last_err = None
-    for gem_model in ("gemini-3.5-flash-lite", "gemini-2.5-flash"):
+    for gem_model in ("gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"):
         try:
             body = _do_post(gem_model, payload)
             break
@@ -505,19 +505,13 @@ def generate_mcqs_reliable(
         if not gem_key:
             raise ValueError("Gemini API Key is required for Image/PDF extraction or Gemini generation.")
         if auto_count and has_file:
-            rounds = 2
-            for _round in range(rounds):
-                batch = _call_gemini_once(
-                    gem_key, subject, 35, difficulty, prompt_text,
-                    file_b64=file_b64, file_mime=file_mime, exclude_questions=exclude_list,
-                    language=language, auto_count=True,
-                )
-                added = _add_unique(batch)
-                if "Gemini 3.5 Flash-Lite" not in used_providers:
-                    used_providers.append("Gemini 3.5 Flash-Lite")
-                if added == 0 or len(batch) < 18:
-                    break
-            return collected, " + ".join(used_providers) or "Gemini 3.5 Flash-Lite"
+            batch = _call_gemini_once(
+                gem_key, subject, 40, difficulty, prompt_text,
+                file_b64=file_b64, file_mime=file_mime, exclude_questions=exclude_list,
+                language=language, auto_count=True,
+            )
+            _add_unique(batch)
+            return collected, "Gemini Flash-Lite"
 
         rounds = 1 if is_binary_file else 3
         for _ in range(rounds):

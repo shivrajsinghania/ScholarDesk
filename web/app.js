@@ -1636,12 +1636,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     let file_b64 = null;
     let file_mime = null;
     if (file) {
-      file_mime = file.type || "text/plain";
-      file_b64 = await new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(",")[1]);
-        reader.readAsDataURL(file);
-      });
+      if (file.type && file.type.startsWith("image/") && file.type !== "image/svg+xml") {
+        const compressedUrl = await compressImageFile(file, 1600);
+        const [meta, b64] = String(compressedUrl).split(",");
+        const m = /data:([^;]+);/.exec(meta || "");
+        file_mime = m ? m[1] : "image/jpeg";
+        file_b64 = b64;
+      } else {
+        file_mime = file.type || "text/plain";
+        file_b64 = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(",")[1]);
+          reader.readAsDataURL(file);
+        });
+      }
     }
 
     let elapsed = 0;

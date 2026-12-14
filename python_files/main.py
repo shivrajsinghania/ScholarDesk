@@ -18,14 +18,14 @@ def main():
 
     admin_url = f"http://127.0.0.1:{cfg.ACTIVE_PORT}/admin"
     lan_url = f"http://{cfg.get_lan_ip()}:{cfg.ACTIVE_PORT}/"
-    print(f"ExamForge Admin URL  : {admin_url}")
-    print(f"ExamForge Student LAN: {lan_url}")
+    print(f"ScholarDesk Admin URL  : {admin_url}")
+    print(f"ScholarDesk Student LAN: {lan_url}")
 
     try:
         import webview
 
         webview.create_window(
-            title=cfg.DEFAULT_SOFTWARE_TITLE,
+            title="ScholarDesk",
             url=admin_url,
             width=1280,
             height=820,
