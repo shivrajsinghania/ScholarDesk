@@ -2,22 +2,12 @@ import json
 import os
 import socket
 import ssl
-import sys
 
-if getattr(sys, "frozen", False):
-    BUNDLE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(sys.executable)))
-    DATA_DIR = os.path.join(
-        os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA") or os.path.expanduser("~"),
-        "EduExamSuite",
-    )
-else:
-    BUNDLE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    DATA_DIR = BUNDLE_DIR
-
-BASE_DIR = BUNDLE_DIR
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = BASE_DIR
 DB_PATH = os.environ.get("DB_PATH") or os.path.join(DATA_DIR, "database", "exam.db")
 AI_KEYS_PATH = os.path.join(DATA_DIR, "config", "ai_keys.json")
-WEB_DIR = os.path.join(BUNDLE_DIR, "web")
+WEB_DIR = os.path.join(BASE_DIR, "web")
 HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "5000"))
 ACTIVE_PORT = PORT

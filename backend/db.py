@@ -12,6 +12,8 @@ LOGIN_ATTEMPTS = {}  # ip -> [timestamps]
 LOGIN_LOCK = threading.Lock()
 _INIT_LOCK = threading.Lock()
 _PG_INIT_DONE = False
+_PG_CONN_LOCK = threading.Lock()
+_WARM_PG_CONN = None
 
 
 def get_postgres_url():
@@ -183,16 +185,47 @@ class PgConnWrapper:
         self._conn.rollback()
 
     def close(self):
-        self._conn.close()
+        global _WARM_PG_CONN
+        if not self._conn or self._conn.closed:
+            return
+        try:
+            self._conn.rollback()
+        except Exception:
+            try:
+                self._conn.close()
+            except Exception:
+                pass
+            return
+        with _PG_CONN_LOCK:
+            if _WARM_PG_CONN is None or _WARM_PG_CONN.closed:
+                _WARM_PG_CONN = self._conn
+                return
+        try:
+            self._conn.close()
+        except Exception:
+            pass
 
 
 def get_db():
+    global _WARM_PG_CONN
     url = get_postgres_url()
     if url or IS_VERCEL:
         if not url:
             raise RuntimeError(
                 "DATABASE_URL / POSTGRES_URL environment variable is required on Vercel (SQLite fallback disabled)."
             )
+        with _PG_CONN_LOCK:
+            raw = _WARM_PG_CONN
+            _WARM_PG_CONN = None
+        if raw is not None and not raw.closed:
+            try:
+                raw.execute("SELECT 1")
+                return PgConnWrapper(raw)
+            except Exception:
+                try:
+                    raw.close()
+                except Exception:
+                    pass
         import psycopg
 
         raw = psycopg.connect(url, connect_timeout=10)
@@ -234,6 +267,14 @@ def init_db():
 
         conn = get_db()
         try:
+            if IS_POSTGRES:
+                try:
+                    if conn.execute("SELECT 1 FROM settings WHERE key = 'institute_name' LIMIT 1").fetchone():
+                        _PG_INIT_DONE = True
+                        return
+                except Exception:
+                    conn.rollback()
+
             cur = conn.cursor()
             pk = "SERIAL PRIMARY KEY" if IS_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
             real_t = "DOUBLE PRECISION" if IS_POSTGRES else "REAL"

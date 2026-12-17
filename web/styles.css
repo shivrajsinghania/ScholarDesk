@@ -2497,9 +2497,72 @@ td.empty-state { border-width: 0 0 1px; }
 
 /* Fast lightweight transitions (Zero lag on old hardware) */
 @keyframes fadeFast { from { opacity: 0; } to { opacity: 1; } }
+@keyframes btnSpin { to { transform: rotate(360deg); } }
+@keyframes shimmerSlide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
 .view.active { animation: fadeFast 0.14s ease-out; }
 .modal-card { animation: fadeFast 0.14s ease-out; }
 .hero-edu-svg, .login-edu-svg { filter: none; }
+
+/* Smooth Loading Feedback (Top Progress Bar, Button Spinner, Busy Card Shimmer) */
+.top-loading-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  overflow: hidden;
+  background: rgba(29, 78, 216, 0.14);
+  transition: opacity 0.16s ease;
+}
+.top-loading-bar.active { opacity: 1; }
+.top-loading-bar::after {
+  content: "";
+  display: block;
+  width: 42%;
+  height: 100%;
+  background: linear-gradient(90deg, #1d4ed8, #0ea5e9, #10b981);
+  border-radius: 999px;
+  animation: shimmerSlide 1.05s ease-in-out infinite;
+}
+.btn.is-loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  opacity: 0.92;
+  cursor: progress;
+}
+.btn-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2.2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 999px;
+  animation: btnSpin 0.68s linear infinite;
+  flex-shrink: 0;
+}
+.login-card.is-busy {
+  position: relative;
+  overflow: hidden;
+}
+.login-card.is-busy::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 40%;
+  height: 3.5px;
+  background: linear-gradient(90deg, #1d4ed8, #0ea5e9, #10b981);
+  border-radius: 999px;
+  animation: shimmerSlide 1s ease-in-out infinite;
+  z-index: 5;
+}
 
 /* Celebration when a student passes */
 .result-banner { position: relative; overflow: hidden; }

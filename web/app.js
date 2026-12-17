@@ -171,6 +171,33 @@ async function loadStudentProfileAndHistory() {
   `;
 }
 
+function setTopLoading(active) {
+  const bar = $("top-loading-bar");
+  if (bar) bar.classList.toggle("active", Boolean(active));
+}
+
+function setBtnLoading(btn, isLoading, busyLabel = "Please wait...") {
+  if (!btn) return;
+  const card = btn.closest(".login-card, .modal-card");
+  if (isLoading) {
+    if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.classList.add("is-loading");
+    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(busyLabel)}</span>`;
+    if (card) card.classList.add("is-busy");
+    setTopLoading(true);
+  } else {
+    btn.disabled = false;
+    btn.classList.remove("is-loading");
+    if (btn.dataset.origHtml) {
+      btn.innerHTML = btn.dataset.origHtml;
+      delete btn.dataset.origHtml;
+    }
+    if (card) card.classList.remove("is-busy");
+    setTopLoading(false);
+  }
+}
+
 async function enterSession() {
   $("login-view").classList.add("hidden");
   $("admin-gate-view").classList.add("hidden");
@@ -183,16 +210,14 @@ async function enterSession() {
     $("student-main-host").prepend($("exam-module-root"));
     $("exam-student-picker-group").classList.add("hidden");
     $("btn-view-all-results").classList.add("hidden");
-    await refreshSubjects();
-    await switchStudentTab("exam");
+    await Promise.all([refreshSubjects(), switchStudentTab("exam")]);
   } else {
     $("student-shell").classList.add("hidden");
     $("app-shell").classList.remove("hidden");
     $("view-exam").appendChild($("exam-module-root"));
     $("exam-student-picker-group").classList.remove("hidden");
     $("btn-view-all-results").classList.remove("hidden");
-    await refreshSubjects();
-    await switchView("dashboard");
+    await Promise.all([refreshSubjects(), switchView("dashboard")]);
   }
 }
 
@@ -1522,6 +1547,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("student-login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     $("stu-login-error").classList.add("hidden");
+    const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+    setBtnLoading(submitBtn, true, "Signing In...");
     try {
       const payload = {
         roll_no: $("stu-login-roll").value,
@@ -1556,12 +1583,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (err) {
       $("stu-login-error").textContent = err.message;
       $("stu-login-error").classList.remove("hidden");
+    } finally {
+      setBtnLoading(submitBtn, false);
     }
   });
 
   $("student-register-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     $("stu-reg-error").classList.add("hidden");
+    const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+    setBtnLoading(submitBtn, true, "Creating Account...");
     try {
       const res = await api("/api/student-register", {
         method: "POST",
@@ -1592,12 +1623,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (err) {
       $("stu-reg-error").textContent = err.message;
       $("stu-reg-error").classList.remove("hidden");
+    } finally {
+      setBtnLoading(submitBtn, false);
     }
   });
 
   $("admin-login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     $("login-error").classList.add("hidden");
+    const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+    setBtnLoading(submitBtn, true, "Signing In...");
     try {
       const res = await api("/api/login", {
         method: "POST",
@@ -1616,6 +1651,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (err) {
       $("login-error").textContent = err.message;
       $("login-error").classList.remove("hidden");
+    } finally {
+      setBtnLoading(submitBtn, false);
     }
   });
 

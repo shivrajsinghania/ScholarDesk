@@ -3,7 +3,7 @@
   "outputDirectory": "web",
   "functions": {
     "api/index.py": {
-      "excludeFiles": "{build/**,dist/**,installer/**,database/**,reports/**,certificates/**,images/**}"
+      "excludeFiles": "{database/**,reports/**,certificates/**,images/**}"
     }
   },
   "rewrites": [
