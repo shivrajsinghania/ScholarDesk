@@ -10,6 +10,24 @@ import backend.config as cfg
 
 LOGIN_ATTEMPTS = {}  # ip -> [timestamps]
 LOGIN_LOCK = threading.Lock()
+_INIT_LOCK = threading.Lock()
+_PG_INIT_DONE = False
+
+
+def get_postgres_url():
+    return (
+        os.environ.get("DATABASE_URL_POOLED")
+        or os.environ.get("POSTGRES_URL")
+        or os.environ.get("DATABASE_URL")
+        or os.environ.get("POSTGRES_PRISMA_URL")
+        or os.environ.get("DATABASE_URL_UNPOOLED")
+        or ""
+    ).strip()
+
+
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+PG_URL = get_postgres_url()
+IS_POSTGRES = bool(PG_URL or IS_VERCEL)
 
 
 def check_rate_limit(ip, max_attempts=12, window_sec=60):
@@ -58,7 +76,128 @@ def sanitize_student(row):
     return d
 
 
+class HybridRow(dict):
+    """Dict-like row that also supports integer positional indexing like sqlite3.Row."""
+
+    def __init__(self, cols, vals):
+        super().__init__(zip(cols, vals))
+        self._vals = vals
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._vals[key]
+        return super().__getitem__(key)
+
+
+def _replace_qmarks_outside_quotes(sql):
+    out = []
+    in_quote = False
+    i = 0
+    while i < len(sql):
+        ch = sql[i]
+        if ch == "'":
+            out.append(ch)
+            if in_quote and i + 1 < len(sql) and sql[i + 1] == "'":
+                out.append("'")
+                i += 2
+                continue
+            in_quote = not in_quote
+        elif ch == "?" and not in_quote:
+            out.append("%s")
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _translate_sql_pg(sql):
+    s = _replace_qmarks_outside_quotes(sql.strip())
+    upper = s.upper()
+    needs_returning_id = False
+
+    if upper.startswith("INSERT OR REPLACE INTO SETTINGS"):
+        s = re.sub(r"(?i)^INSERT\s+OR\s+REPLACE\s+INTO\s+", "INSERT INTO ", s, count=1)
+        s = f"{s} ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
+    elif upper.startswith("INSERT OR IGNORE INTO "):
+        s = re.sub(r"(?i)^INSERT\s+OR\s+IGNORE\s+INTO\s+", "INSERT INTO ", s, count=1)
+        s = f"{s} ON CONFLICT DO NOTHING"
+    elif re.match(r"(?i)^INSERT\s+INTO\s+(students|questions|results|student_audit_logs)\b", s) and "RETURNING" not in upper:
+        s = f"{s} RETURNING id"
+        needs_returning_id = True
+
+    s = re.sub(r"(?i)\bLIKE\b", "ILIKE", s)
+    return s, needs_returning_id
+
+
+class PgCursorWrapper:
+    def __init__(self, raw_cur):
+        self._cur = raw_cur
+        self.lastrowid = None
+
+    def execute(self, sql, params=None):
+        pg_sql, needs_id = _translate_sql_pg(sql)
+        if params is not None:
+            self._cur.execute(pg_sql, tuple(params))
+        else:
+            self._cur.execute(pg_sql)
+        if needs_id:
+            row = self._cur.fetchone()
+            self.lastrowid = row[0] if row else None
+        return self
+
+    def fetchone(self):
+        row = self._cur.fetchone()
+        if row is None:
+            return None
+        cols = [d.name for d in self._cur.description]
+        return HybridRow(cols, list(row))
+
+    def fetchall(self):
+        rows = self._cur.fetchall()
+        if not rows:
+            return []
+        cols = [d.name for d in self._cur.description]
+        return [HybridRow(cols, list(r)) for r in rows]
+
+    @property
+    def rowcount(self):
+        return self._cur.rowcount
+
+
+class PgConnWrapper:
+    def __init__(self, raw_conn):
+        self._conn = raw_conn
+
+    def cursor(self):
+        return PgCursorWrapper(self._conn.cursor())
+
+    def execute(self, sql, params=None):
+        cur = self.cursor()
+        cur.execute(sql, params)
+        return cur
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
+
+
 def get_db():
+    url = get_postgres_url()
+    if url or IS_VERCEL:
+        if not url:
+            raise RuntimeError(
+                "DATABASE_URL / POSTGRES_URL environment variable is required on Vercel (SQLite fallback disabled)."
+            )
+        import psycopg
+
+        raw = psycopg.connect(url, connect_timeout=10)
+        return PgConnWrapper(raw)
+
     conn = sqlite3.connect(cfg.DB_PATH, timeout=10.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
@@ -68,6 +207,14 @@ def get_db():
 
 
 def _ensure_column(cur, table, column, col_def):
+    if IS_POSTGRES:
+        row = cur.execute(
+            "SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ? AND column_name = ?",
+            (table, column),
+        ).fetchone()
+        if not row:
+            cur.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}")
+        return
     existing = {row["name"] for row in cur.execute(f"PRAGMA table_info({table})").fetchall()}
     if column not in existing:
         cur.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}")
@@ -75,183 +222,199 @@ def _ensure_column(cur, table, column, col_def):
 
 def init_db():
     """Ensure all required tables, indexes, and columns exist without wiping existing data."""
-    os.makedirs(os.path.dirname(cfg.DB_PATH), exist_ok=True)
-    conn = get_db()
-    cur = conn.cursor()
+    global _PG_INIT_DONE
+    if IS_POSTGRES and _PG_INIT_DONE:
+        return
 
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS admin (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT UNIQUE,
-        password TEXT
-    )
-    """)
+    with _INIT_LOCK:
+        if IS_POSTGRES and _PG_INIT_DONE:
+            return
+        if not IS_POSTGRES:
+            os.makedirs(os.path.dirname(cfg.DB_PATH), exist_ok=True)
 
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS students (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        student_name TEXT,
-        father_name TEXT,
-        mobile TEXT,
-        course TEXT,
-        batch TEXT,
-        roll_no TEXT,
-        photo TEXT
-    )
-    """)
-    _ensure_column(cur, "students", "password", "TEXT DEFAULT ''")
+        conn = get_db()
+        try:
+            cur = conn.cursor()
+            pk = "SERIAL PRIMARY KEY" if IS_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
+            real_t = "DOUBLE PRECISION" if IS_POSTGRES else "REAL"
 
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS courses (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT UNIQUE NOT NULL
-    )
-    """)
+            cur.execute(f"""
+            CREATE TABLE IF NOT EXISTS admin (
+                id {pk},
+                username TEXT UNIQUE,
+                password TEXT
+            )
+            """)
 
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS student_audit_logs (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        student_id INTEGER NOT NULL,
-        roll_no TEXT NOT NULL,
-        changed_by TEXT NOT NULL,
-        changes_json TEXT NOT NULL,
-        changed_at TEXT NOT NULL
-    )
-    """)
+            cur.execute(f"""
+            CREATE TABLE IF NOT EXISTS students (
+                id {pk},
+                student_name TEXT,
+                father_name TEXT,
+                mobile TEXT,
+                course TEXT,
+                batch TEXT,
+                roll_no TEXT,
+                photo TEXT
+            )
+            """)
+            _ensure_column(cur, "students", "password", "TEXT DEFAULT ''")
 
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS subjects (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT UNIQUE NOT NULL
-    )
-    """)
+            cur.execute(f"""
+            CREATE TABLE IF NOT EXISTS courses (
+                id {pk},
+                name TEXT UNIQUE NOT NULL
+            )
+            """)
 
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS questions (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        subject TEXT NOT NULL,
-        question TEXT NOT NULL,
-        option_a TEXT NOT NULL,
-        option_b TEXT NOT NULL,
-        option_c TEXT NOT NULL,
-        option_d TEXT NOT NULL,
-        correct_answer TEXT NOT NULL,
-        marks INTEGER DEFAULT 1
-    )
-    """)
+            cur.execute(f"""
+            CREATE TABLE IF NOT EXISTS student_audit_logs (
+                id {pk},
+                student_id INTEGER NOT NULL,
+                roll_no TEXT NOT NULL,
+                changed_by TEXT NOT NULL,
+                changes_json TEXT NOT NULL,
+                changed_at TEXT NOT NULL
+            )
+            """)
 
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS results (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        student_name TEXT,
-        roll_no TEXT,
-        course TEXT,
-        subject TEXT,
-        total_questions INTEGER,
-        correct_answers INTEGER,
-        wrong_answers INTEGER,
-        not_attempted INTEGER,
-        total_marks INTEGER,
-        percentage REAL,
-        result_status TEXT
-    )
-    """)
+            cur.execute(f"""
+            CREATE TABLE IF NOT EXISTS subjects (
+                id {pk},
+                name TEXT UNIQUE NOT NULL
+            )
+            """)
 
-    _ensure_column(cur, "results", "answers_json", "TEXT")
-    _ensure_column(cur, "results", "tab_switches", "INTEGER DEFAULT 0")
-    _ensure_column(cur, "results", "created_at", "TEXT")
+            cur.execute(f"""
+            CREATE TABLE IF NOT EXISTS questions (
+                id {pk},
+                subject TEXT NOT NULL,
+                question TEXT NOT NULL,
+                option_a TEXT NOT NULL,
+                option_b TEXT NOT NULL,
+                option_c TEXT NOT NULL,
+                option_d TEXT NOT NULL,
+                correct_answer TEXT NOT NULL,
+                marks INTEGER DEFAULT 1
+            )
+            """)
 
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS settings (
-        key TEXT PRIMARY KEY,
-        value TEXT NOT NULL
-    )
-    """)
+            cur.execute(f"""
+            CREATE TABLE IF NOT EXISTS results (
+                id {pk},
+                student_name TEXT,
+                roll_no TEXT,
+                course TEXT,
+                subject TEXT,
+                total_questions INTEGER,
+                correct_answers INTEGER,
+                wrong_answers INTEGER,
+                not_attempted INTEGER,
+                total_marks INTEGER,
+                percentage {real_t},
+                result_status TEXT
+            )
+            """)
 
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS sessions (
-        token TEXT PRIMARY KEY,
-        role TEXT NOT NULL,
-        user_json TEXT NOT NULL,
-        expires_at TEXT NOT NULL
-    )
-    """)
+            _ensure_column(cur, "results", "answers_json", "TEXT")
+            _ensure_column(cur, "results", "tab_switches", "INTEGER DEFAULT 0")
+            _ensure_column(cur, "results", "created_at", "TEXT")
 
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS exam_attempts (
-        attempt_id TEXT PRIMARY KEY,
-        session_token TEXT NOT NULL,
-        subject TEXT NOT NULL,
-        question_ids_json TEXT NOT NULL,
-        started_at TEXT NOT NULL,
-        submitted INTEGER DEFAULT 0
-    )
-    """)
+            cur.execute("""
+            CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+            """)
 
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_results_roll ON results(roll_no)")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_questions_subject ON questions(subject)")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_audit_student ON student_audit_logs(student_id)")
+            cur.execute("""
+            CREATE TABLE IF NOT EXISTS sessions (
+                token TEXT PRIMARY KEY,
+                role TEXT NOT NULL,
+                user_json TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            )
+            """)
 
-    cur.execute(
-        "INSERT OR IGNORE INTO admin (username, password) VALUES (?, ?)",
-        ("admin", hash_password("1234")),
-    )
+            cur.execute("""
+            CREATE TABLE IF NOT EXISTS exam_attempts (
+                attempt_id TEXT PRIMARY KEY,
+                session_token TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                question_ids_json TEXT NOT NULL,
+                started_at TEXT NOT NULL,
+                submitted INTEGER DEFAULT 0
+            )
+            """)
 
-    course_count = cur.execute("SELECT COUNT(*) FROM courses").fetchone()[0]
-    if course_count == 0:
-        for crs in cfg.DEFAULT_COURSES:
-            cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (crs,))
-    for r in cur.execute("SELECT DISTINCT course FROM students").fetchall():
-        if r["course"] and str(r["course"]).strip():
-            cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (str(r["course"]).strip(),))
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_results_roll ON results(roll_no)")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_questions_subject ON questions(subject)")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_audit_student ON student_audit_logs(student_id)")
 
-    subj_count = cur.execute("SELECT COUNT(*) FROM subjects").fetchone()[0]
-    q_count = cur.execute("SELECT COUNT(*) FROM questions").fetchone()[0]
-    if subj_count == 0 and q_count == 0:
-        for subj in cfg.DEFAULT_SUBJECTS:
-            cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (subj,))
+            cur.execute(
+                "INSERT OR IGNORE INTO admin (username, password) VALUES (?, ?)",
+                ("admin", hash_password("1234")),
+            )
 
-    for r in cur.execute("SELECT DISTINCT subject FROM questions").fetchall():
-        if r["subject"]:
-            cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (r["subject"],))
+            course_count = cur.execute("SELECT COUNT(*) FROM courses").fetchone()[0]
+            if course_count == 0:
+                for crs in cfg.DEFAULT_COURSES:
+                    cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (crs,))
+            for r in cur.execute("SELECT DISTINCT course FROM students").fetchall():
+                if r["course"] and str(r["course"]).strip():
+                    cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (str(r["course"]).strip(),))
 
-    # Migrate legacy gemini_api_key out of exam.db if present so DB backups never leak keys
-    legacy_key_row = cur.execute("SELECT value FROM settings WHERE key = 'gemini_api_key'").fetchone()
-    if legacy_key_row:
-        if legacy_key_row["value"].strip():
-            keys = cfg.load_ai_keys()
-            if not keys["gemini_api_key"]:
-                keys["gemini_api_key"] = legacy_key_row["value"].strip()
-                cfg.save_ai_keys(keys)
-        cur.execute("DELETE FROM settings WHERE key = 'gemini_api_key'")
+            subj_count = cur.execute("SELECT COUNT(*) FROM subjects").fetchone()[0]
+            q_count = cur.execute("SELECT COUNT(*) FROM questions").fetchone()[0]
+            if subj_count == 0 and q_count == 0:
+                for subj in cfg.DEFAULT_SUBJECTS:
+                    cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (subj,))
 
-    default_settings = {
-        "institute_name": cfg.DEFAULT_INSTITUTE_NAME,
-        "software_title": cfg.DEFAULT_SOFTWARE_TITLE,
-        "institute_tagline": "",
-        "institute_logo": "",
-        "exam_duration_minutes": "60",
-        "pass_percentage": "40",
-        "questions_per_exam": "50",
-        "negative_marking": "0",
-        "shuffle_questions": "1",
-        "shuffle_options": "1",
-        "lock_previous_questions": "1",
-        "require_answer_before_next": "1",
-        "exam_pin": "",
-        "certificate_prefix": cfg.DEFAULT_CERT_PREFIX,
-        "certificate_template": "classic-gold",
-        "cert_sign_left": "Controller of Examinations",
-        "cert_sign_right": "Director / Principal",
-        "auth_signature": "",
-        "admin_host_only": "0",
-    }
-    for k, v in default_settings.items():
-        cur.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))
-    cur.execute(
-        "UPDATE settings SET value = ? WHERE key = 'institute_name' AND value = 'My Educational Institute'",
-        (cfg.DEFAULT_INSTITUTE_NAME,),
-    )
+            for r in cur.execute("SELECT DISTINCT subject FROM questions").fetchall():
+                if r["subject"]:
+                    cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (r["subject"],))
 
-    conn.commit()
-    conn.close()
+            # Migrate legacy gemini_api_key out of local exam.db if present so DB backups never leak keys
+            if not IS_POSTGRES:
+                legacy_key_row = cur.execute("SELECT value FROM settings WHERE key = 'gemini_api_key'").fetchone()
+                if legacy_key_row:
+                    if legacy_key_row["value"].strip():
+                        keys = cfg.load_ai_keys()
+                        if not keys["gemini_api_key"]:
+                            keys["gemini_api_key"] = legacy_key_row["value"].strip()
+                            cfg.save_ai_keys(keys)
+                    cur.execute("DELETE FROM settings WHERE key = 'gemini_api_key'")
+
+            default_settings = {
+                "institute_name": cfg.DEFAULT_INSTITUTE_NAME,
+                "software_title": cfg.DEFAULT_SOFTWARE_TITLE,
+                "institute_tagline": "",
+                "institute_logo": "",
+                "exam_duration_minutes": "60",
+                "pass_percentage": "40",
+                "questions_per_exam": "50",
+                "negative_marking": "0",
+                "shuffle_questions": "1",
+                "shuffle_options": "1",
+                "lock_previous_questions": "1",
+                "require_answer_before_next": "1",
+                "exam_pin": "",
+                "certificate_prefix": cfg.DEFAULT_CERT_PREFIX,
+                "certificate_template": "classic-gold",
+                "cert_sign_left": "Controller of Examinations",
+                "cert_sign_right": "Director / Principal",
+                "auth_signature": "",
+                "admin_host_only": "0",
+            }
+            for k, v in default_settings.items():
+                cur.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))
+            cur.execute(
+                "UPDATE settings SET value = ? WHERE key = 'institute_name' AND value = 'My Educational Institute'",
+                (cfg.DEFAULT_INSTITUTE_NAME,),
+            )
+
+            conn.commit()
+            if IS_POSTGRES:
+                _PG_INIT_DONE = True
+        finally:
+            conn.close()

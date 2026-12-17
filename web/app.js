@@ -214,9 +214,15 @@ async function handleLogout() {
   sessionStorage.removeItem("dt_student");
   $("app-shell").classList.add("hidden");
   $("student-shell").classList.add("hidden");
-  const isAdminRoute = window.location.pathname === "/admin";
-  $("login-view").classList.toggle("hidden", isAdminRoute);
-  $("admin-gate-view").classList.toggle("hidden", !isAdminRoute);
+  $("admin-gate-view").classList.add("hidden");
+  $("login-view").classList.remove("hidden");
+  if ($("portal-chooser-panel")) $("portal-chooser-panel").classList.remove("hidden");
+  if ($("student-auth-panel")) $("student-auth-panel").classList.add("hidden");
+  const card = document.querySelector("#login-view .login-card");
+  if (card) card.classList.remove("wide-register");
+  if (window.location.pathname !== "/") {
+    history.replaceState({}, "", "/");
+  }
   $("login-password").value = "";
   $("stu-login-password").value = "";
   $("stu-login-pin").value = "";
@@ -1409,7 +1415,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   }).catch(() => {});
   refreshCourses();
 
-  // Route /admin directly to protected Admin Gate (completely hidden from Student Portal)
+  // Portal routing: "/" shows Digital Tech portal chooser (Institute Login / Student Login)
+  function showPortalChooser(pushUrl = false) {
+    $("admin-gate-view").classList.add("hidden");
+    $("login-view").classList.remove("hidden");
+    if ($("portal-chooser-panel")) $("portal-chooser-panel").classList.remove("hidden");
+    if ($("student-auth-panel")) $("student-auth-panel").classList.add("hidden");
+    const card = document.querySelector("#login-view .login-card");
+    if (card) card.classList.remove("wide-register");
+    if (pushUrl && window.location.pathname !== "/") {
+      history.pushState({}, "", "/");
+    }
+  }
   function showAdminGate(pushUrl = false) {
     $("login-view").classList.add("hidden");
     $("admin-gate-view").classList.remove("hidden");
@@ -1421,14 +1438,34 @@ document.addEventListener("DOMContentLoaded", async () => {
   function showStudentPortal(pushUrl = false) {
     $("admin-gate-view").classList.add("hidden");
     $("login-view").classList.remove("hidden");
-    if (pushUrl && window.location.pathname === "/admin") {
-      history.pushState({}, "", "/");
+    if ($("portal-chooser-panel")) $("portal-chooser-panel").classList.add("hidden");
+    if ($("student-auth-panel")) $("student-auth-panel").classList.remove("hidden");
+    if (pushUrl && window.location.pathname !== "/student") {
+      history.pushState({}, "", "/student");
+    }
+    setTimeout(() => $("stu-login-roll").focus(), 50);
+  }
+
+  function syncPortalFromPath() {
+    if (state.token) return;
+    const p = window.location.pathname.replace(/\/+$/, "") || "/";
+    if (p === "/admin" || p === "/institute") {
+      showAdminGate(false);
+    } else if (p === "/student") {
+      showStudentPortal(false);
+    } else {
+      showPortalChooser(false);
     }
   }
-  if (window.location.pathname === "/admin") {
-    showAdminGate(false);
-  }
-  $("btn-back-student-portal").addEventListener("click", () => showStudentPortal(true));
+  syncPortalFromPath();
+  window.addEventListener("popstate", syncPortalFromPath);
+
+  if ($("btn-choose-institute")) $("btn-choose-institute").addEventListener("click", () => showAdminGate(true));
+  if ($("btn-choose-student")) $("btn-choose-student").addEventListener("click", () => showStudentPortal(true));
+  if ($("btn-stu-back-portal")) $("btn-stu-back-portal").addEventListener("click", () => showPortalChooser(true));
+  if ($("btn-switch-institute")) $("btn-switch-institute").addEventListener("click", () => showAdminGate(true));
+  if ($("btn-switch-student")) $("btn-switch-student").addEventListener("click", () => showStudentPortal(true));
+  $("btn-back-student-portal").addEventListener("click", () => showPortalChooser(true));
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey && e.shiftKey && e.key.toUpperCase() === "A" && !state.token) {
       e.preventDefault();

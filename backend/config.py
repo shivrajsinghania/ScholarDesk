@@ -15,17 +15,18 @@ else:
     DATA_DIR = BUNDLE_DIR
 
 BASE_DIR = BUNDLE_DIR
-DB_PATH = os.path.join(DATA_DIR, "database", "exam.db")
+DB_PATH = os.environ.get("DB_PATH") or os.path.join(DATA_DIR, "database", "exam.db")
 AI_KEYS_PATH = os.path.join(DATA_DIR, "config", "ai_keys.json")
 WEB_DIR = os.path.join(BUNDLE_DIR, "web")
-HOST = "0.0.0.0"
-PORT = 5000
+HOST = os.environ.get("HOST", "0.0.0.0")
+PORT = int(os.environ.get("PORT", "5000"))
 ACTIVE_PORT = PORT
+IS_CLOUD_ENV = bool(os.environ.get("PORT") or os.environ.get("HEADLESS") or os.environ.get("VERCEL"))
 
 DEFAULT_INSTITUTE_NAME = "DIGITAL TECH"
 DEFAULT_SOFTWARE_TITLE = "DIGITAL TECH"
 DEFAULT_CERT_PREFIX = "CERT-2026"
-USER_AGENT = "EduExamSuite/1.0"
+USER_AGENT = "DigitalTechPortal/1.0"
 
 DEFAULT_SUBJECTS = [
     "Computer Fundamentals",
@@ -71,23 +72,29 @@ def get_ssl_context():
 
 
 def load_ai_keys():
+    env_gem = os.environ.get("GEMINI_API_KEY", "").strip()
+    env_groq = os.environ.get("GROQ_API_KEY", "").strip()
     if not os.path.isfile(AI_KEYS_PATH):
-        return {"gemini_api_key": "", "groq_api_key": ""}
+        return {"gemini_api_key": env_gem, "groq_api_key": env_groq}
     try:
         with open(AI_KEYS_PATH, "r", encoding="utf-8") as f:
             data = json.load(f)
         return {
-            "gemini_api_key": str(data.get("gemini_api_key", "")).strip(),
-            "groq_api_key": str(data.get("groq_api_key", "")).strip(),
+            "gemini_api_key": str(data.get("gemini_api_key", "")).strip() or env_gem,
+            "groq_api_key": str(data.get("groq_api_key", "")).strip() or env_groq,
         }
     except Exception:
-        return {"gemini_api_key": "", "groq_api_key": ""}
+        return {"gemini_api_key": env_gem, "groq_api_key": env_groq}
 
 
 def save_ai_keys(keys):
-    os.makedirs(os.path.dirname(AI_KEYS_PATH), exist_ok=True)
-    with open(AI_KEYS_PATH, "w", encoding="utf-8") as f:
-        json.dump(keys, f, indent=2)
+    try:
+        os.makedirs(os.path.dirname(AI_KEYS_PATH), exist_ok=True)
+        with open(AI_KEYS_PATH, "w", encoding="utf-8") as f:
+            json.dump(keys, f, indent=2)
+    except OSError:
+        # Serverless hosts (e.g. Vercel) have a read-only filesystem; keys come from env vars there.
+        pass
 
 
 def get_lan_ip():

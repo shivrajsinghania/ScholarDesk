@@ -16,17 +16,17 @@ def main():
     server_thread = threading.Thread(target=srv.serve_forever, daemon=True)
     server_thread.start()
 
-    admin_url = f"http://127.0.0.1:{cfg.ACTIVE_PORT}/admin"
+    portal_url = f"http://127.0.0.1:{cfg.ACTIVE_PORT}/"
     lan_url = f"http://{cfg.get_lan_ip()}:{cfg.ACTIVE_PORT}/"
-    print(f"ScholarDesk Admin URL  : {admin_url}")
-    print(f"ScholarDesk Student LAN: {lan_url}") 
+    print(f"DIGITAL TECH Portal URL : {portal_url}")
+    print(f"DIGITAL TECH LAN URL    : {lan_url}")
 
     try:
         import webview
 
         webview.create_window(
-            title="ScholarDesk",
-            url=admin_url,
+            title="DIGITAL TECH — Computer Training Centre",
+            url=portal_url,
             width=1280,
             height=820,
             min_size=(980, 640),
@@ -34,7 +34,7 @@ def main():
         webview.start()
     except Exception as exc:
         print(f"PyWebView unavailable ({exc}); opening default browser instead.")
-        webbrowser.open(admin_url)
+        webbrowser.open(portal_url)
         try:
             server_thread.join()
         except KeyboardInterrupt:

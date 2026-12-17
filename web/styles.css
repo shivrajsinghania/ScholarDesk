@@ -1260,26 +1260,29 @@ input.search-input { border-radius: 999px; padding-inline: 1.1rem; }
 [data-theme="dark"] .nav-item .nav-svg { color: #93c5fd; }
 .nav-item:hover .nav-svg { transform: scale(1.1); }
 .nav-logout {
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-  color: #ffffff;
-  border-color: #b91c1c;
-  box-shadow: 0 5px 14px rgba(220, 38, 38, 0.28);
+  background: rgba(255, 255, 255, 0.88);
+  color: #9f1239;
+  border-color: rgba(225, 29, 72, 0.22);
+  box-shadow: 0 2px 8px rgba(15, 35, 85, 0.06);
 }
-.nav-logout .nav-svg { color: #ffffff; }
+.nav-logout .nav-svg { color: #e11d48; }
 .nav-logout:hover {
-  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
-  color: #ffffff;
-  border-color: #991b1b;
-  box-shadow: 0 7px 18px rgba(185, 28, 28, 0.36);
+  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+  color: #881337;
+  border-color: rgba(225, 29, 72, 0.45);
+  box-shadow: 0 6px 14px rgba(225, 29, 72, 0.14);
 }
 [data-theme="dark"] .nav-logout {
-  background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
-  color: #ffffff;
-  border-color: rgba(248, 113, 113, 0.38);
+  background: rgba(244, 63, 94, 0.12);
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.26);
+  box-shadow: none;
 }
+[data-theme="dark"] .nav-logout .nav-svg { color: #fb7185; }
 [data-theme="dark"] .nav-logout:hover {
-  background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
-  color: #ffffff;
+  background: rgba(244, 63, 94, 0.22);
+  color: #ffe4e6;
+  border-color: rgba(251, 113, 133, 0.42);
 }
 body {
   transition: opacity 0.22s ease, transform 0.22s ease;
@@ -1428,6 +1431,118 @@ body.signing-out {
 .showcase-feat-dot { width: 7px; height: 7px; border-radius: 999px; background: #34d399; flex-shrink: 0; }
 
 .showcase-courses { display: flex; flex-wrap: wrap; gap: 0.4rem; position: relative; z-index: 1; }
+.showcase-addr-strip {
+  position: relative;
+  z-index: 1;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #dbeafe;
+  background: rgba(15, 23, 42, 0.28);
+  border: 1px solid rgba(147, 197, 253, 0.24);
+  border-radius: 10px;
+  padding: 0.5rem 0.75rem;
+  text-align: center;
+}
+
+/* First-Screen Two-Portal Chooser (Institute Login & Student Login) */
+.portal-chooser { padding-top: 0.25rem; }
+.portal-chooser-head h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.28rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.portal-chooser-head p { margin: 0; }
+.portal-choice-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1rem 1.05rem;
+  border-radius: 16px;
+  border: 1.5px solid var(--border);
+  background: linear-gradient(145deg, #ffffff 0%, #f1f6ff 100%);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(15, 35, 85, 0.06);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+.portal-choice-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(29, 99, 237, 0.14);
+}
+.portal-choice-btn.institute {
+  border-color: #93c5fd;
+  background: linear-gradient(145deg, #eff6ff 0%, #dbeafe 100%);
+}
+.portal-choice-btn.institute:hover { border-color: #2563eb; }
+.portal-choice-btn.student {
+  border-color: #99f6e4;
+  background: linear-gradient(145deg, #f0fdfa 0%, #dcfce7 100%);
+}
+.portal-choice-btn.student:hover { border-color: #0d9488; }
+[data-theme="dark"] .portal-choice-btn.institute {
+  background: rgba(37, 99, 235, 0.16);
+  border-color: rgba(96, 165, 250, 0.35);
+}
+[data-theme="dark"] .portal-choice-btn.student {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: rgba(52, 211, 153, 0.32);
+}
+.portal-choice-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #ffffff;
+}
+.portal-choice-icon svg { width: 23px; height: 23px; }
+.portal-choice-btn.institute .portal-choice-icon {
+  background: linear-gradient(135deg, #1d4ed8, #2563eb);
+  box-shadow: 0 6px 14px rgba(29, 78, 216, 0.28);
+}
+.portal-choice-btn.student .portal-choice-icon {
+  background: linear-gradient(135deg, #047857, #0d9488);
+  box-shadow: 0 6px 14px rgba(4, 120, 87, 0.26);
+}
+.portal-choice-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 0;
+  flex: 1;
+}
+.portal-choice-copy strong { font-size: 1.04rem; font-weight: 800; color: var(--text); }
+.portal-choice-copy small { font-size: 0.78rem; color: var(--text-muted); line-height: 1.35; }
+.portal-choice-arrow {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+.portal-choice-btn:hover .portal-choice-arrow {
+  transform: translateX(3px);
+  color: var(--accent);
+}
+.portal-chooser-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding-top: 0.35rem;
+}
+.portal-back-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
 .showcase-course-pill {
   font-size: 0.75rem;
   font-weight: 600;

@@ -21,6 +21,18 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
+    def _client_ip(self):
+        fwd = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        return fwd or self.client_address[0]
+
+    def _public_url(self):
+        proto = self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip()
+        host = self.headers.get("Host", "").strip()
+        if cfg.IS_CLOUD_ENV and host:
+            scheme = proto or "https"
+            return f"{scheme}://{host}"
+        return f"http://{cfg.get_lan_ip()}:{cfg.ACTIVE_PORT}"
+
     def _create_session(self, conn, role, user_dict):
         token = secrets.token_urlsafe(24)
         expires = (datetime.now() + timedelta(hours=12)).strftime("%Y-%m-%d %H:%M:%S")
@@ -101,7 +113,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(500, {"error": f"Server error: {str(e)}"})
 
     def _serve_static(self, path):
-        rel_path = "index.html" if path in ("", "/", "/admin") else path.lstrip("/")
+        clean = path.rstrip("/") or "/"
+        rel_path = "index.html" if clean in ("/", "/admin", "/student", "/institute", "/login") else path.lstrip("/")
         safe_path = os.path.normpath(os.path.join(cfg.WEB_DIR, rel_path))
         if os.path.commonpath([cfg.WEB_DIR, safe_path]) != cfg.WEB_DIR or not os.path.isfile(safe_path):
             self.send_error(404, "File not found")
@@ -119,6 +132,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
 
     # ---------------- API GET ----------------
     def _handle_api_get(self, path, query):
+        if path == "/api/health":
+            self._send_json(200, {"ok": True, "service": "digital-tech"})
+            return
         conn = db.get_db()
         try:
             cur = conn.cursor()
@@ -140,7 +156,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "requires_exam_pin": bool(settings.get("exam_pin", "").strip()),
                     "admin_host_only": settings.get("admin_host_only", "0") == "1",
                     "is_default_admin": is_default_admin,
-                    "lan_url": f"http://{cfg.get_lan_ip()}:{cfg.ACTIVE_PORT}",
+                    "lan_url": self._public_url(),
                 })
                 return
 
@@ -229,7 +245,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "subject_stats": subject_stats,
                     "recent_results": recent_results,
                     "settings": settings,
-                    "lan_url": f"http://{cfg.get_lan_ip()}:{cfg.ACTIVE_PORT}",
+                    "lan_url": self._public_url(),
                 })
 
             elif path == "/api/student/profile":
@@ -437,7 +453,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     return
                 settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()}
                 keys = cfg.load_ai_keys()
-                settings["lan_url"] = f"http://{cfg.get_lan_ip()}:{cfg.ACTIVE_PORT}"
+                settings["lan_url"] = self._public_url()
                 settings["has_gemini_key"] = bool(keys["gemini_api_key"])
                 settings["has_groq_key"] = bool(keys["groq_api_key"])
                 self._send_json(200, settings)
@@ -467,6 +483,24 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             elif path == "/api/backup":
                 if not self._require_role(conn, "admin"):
                     return
+                if db.IS_POSTGRES:
+                    snapshot = {
+                        "exported_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        "courses": [r["name"] for r in cur.execute("SELECT name FROM courses ORDER BY name").fetchall()],
+                        "subjects": [r["name"] for r in cur.execute("SELECT name FROM subjects ORDER BY name").fetchall()],
+                        "students": [db.sanitize_student(r) for r in cur.execute("SELECT * FROM students ORDER BY id DESC").fetchall()],
+                        "questions": [dict(r) for r in cur.execute("SELECT * FROM questions ORDER BY id DESC").fetchall()],
+                        "results": [dict(r) for r in cur.execute("SELECT * FROM results ORDER BY id DESC").fetchall()],
+                        "settings": {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()},
+                    }
+                    raw = json.dumps(snapshot, indent=2).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Content-Disposition", 'attachment; filename="digital_tech_backup.json"')
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+                    return
                 conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
                 with open(cfg.DB_PATH, "rb") as f:
                     raw = f.read()
@@ -493,7 +527,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(400, {"error": "Invalid JSON body"})
             return
 
-        client_ip = self.client_address[0]
+        client_ip = self._client_ip()
+        raw_ip = self.client_address[0]
+        is_proxied = bool(self.headers.get("X-Forwarded-Proto") or self.headers.get("X-Forwarded-For"))
         conn = db.get_db()
         try:
             cur = conn.cursor()
@@ -503,7 +539,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     self._send_json(429, {"error": "Too many login attempts. Please wait 60 seconds."})
                     return
                 host_only_row = cur.execute("SELECT value FROM settings WHERE key = 'admin_host_only'").fetchone()
-                if host_only_row and host_only_row["value"] == "1" and client_ip not in ("127.0.0.1", "::1"):
+                if not is_proxied and host_only_row and host_only_row["value"] == "1" and raw_ip not in ("127.0.0.1", "::1"):
                     self._send_json(403, {"error": "Admin access is restricted to the Host PC only."})
                     return
                 username = str(data.get("username", "")).strip()
@@ -1257,7 +1293,8 @@ class ReuseAddrThreadingHTTPServer(http.server.ThreadingHTTPServer):
 def start_http_server():
     db.init_db()
     srv = None
-    for candidate_port in range(cfg.PORT, cfg.PORT + 11):
+    ports = [cfg.PORT] if os.environ.get("PORT") else range(cfg.PORT, cfg.PORT + 11)
+    for candidate_port in ports:
         try:
             srv = ReuseAddrThreadingHTTPServer((cfg.HOST, candidate_port), AppHandler)
             cfg.ACTIVE_PORT = candidate_port
@@ -1265,7 +1302,7 @@ def start_http_server():
         except OSError:
             continue
     if srv is None:
-        raise RuntimeError(f"Could not bind to any port in {cfg.PORT}-{cfg.PORT + 10}")
+        raise RuntimeError(f"Could not bind to port {cfg.PORT}")
     return srv
 
 

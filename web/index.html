@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Exam Suite</title>
+  <title>DIGITAL TECH — Computer Training Centre</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -266,9 +266,7 @@
           <div class="form-group">
             <label for="ai-language">Question Language</label>
             <select id="ai-language">
-              <option value="en">English</option>
-              <option value="hi">Hindi (Daily Spoken • हिंदी)</option>
-              <option value="bilingual">Bilingual (English + हिंदी)</option>
+              <option value="en" selected>English</option>
             </select>
           </div>
           <div class="form-group hidden" id="ai-extract-box">
@@ -329,14 +327,15 @@
         <div class="showcase-brand-row">
           <div class="brand-badge lg brand-logo-slot">DT</div>
           <div>
-            <span class="showcase-eyebrow">Official Assessment Portal</span>
+            <span class="showcase-eyebrow">ISO 9001:2015 Certified Centre</span>
             <strong id="login-showcase-institute">DIGITAL TECH</strong>
+            <div class="showcase-sw-sub">Computer Training Centre</div>
           </div>
         </div>
 
         <div class="showcase-copy">
-          <h2>Interactive Learning &amp; Skill Certification</h2>
-          <p id="login-showcase-tagline">Interactive Computerized Assessment &amp; Certification Platform</p>
+          <h2>Online Assessment, ID Cards &amp; Certification Portal</h2>
+          <p id="login-showcase-tagline">Smart computerized MCQ examinations, instant answer evaluation &amp; official Digital Tech certification — accessible online everywhere.</p>
         </div>
 
         <div id="login-illustration-slot" class="showcase-illustration"></div>
@@ -344,20 +343,24 @@
         <div class="showcase-features">
           <div class="showcase-feat">
             <span class="showcase-feat-dot"></span>
+            <span>Works Online &amp; Multi-PC Lab</span>
+          </div>
+          <div class="showcase-feat">
+            <span class="showcase-feat-dot"></span>
             <span>Timed Anti-Cheat MCQ Tests</span>
           </div>
           <div class="showcase-feat">
             <span class="showcase-feat-dot"></span>
-            <span>Instant Answer Sheet Review</span>
+            <span>PAN-Size PVC Student ID Cards</span>
           </div>
           <div class="showcase-feat">
             <span class="showcase-feat-dot"></span>
-            <span>Bilingual EN &amp; हिंदी Interface</span>
+            <span>Verified Digital Certificates</span>
           </div>
-          <div class="showcase-feat">
-            <span class="showcase-feat-dot"></span>
-            <span>Verified Achievement Certificates</span>
-          </div>
+        </div>
+
+        <div class="showcase-addr-strip">
+          Simli, Opposite SBI Bank, Maharani Mandir Lane, Patna City, Patna-8 &bull; +91 9504977955
         </div>
 
         <div id="login-courses-showcase" class="showcase-courses hidden"></div>
@@ -368,94 +371,138 @@
           <div class="brand-badge brand-logo-slot">DT</div>
           <div>
             <h1 id="login-software-title">DIGITAL TECH</h1>
-            <p id="login-institute-name" class="muted small">Examination &amp; Assessment Portal</p>
+            <p id="login-institute-name" class="muted small">Computer Training Centre &bull; Exam Portal</p>
           </div>
         </div>
 
-        <div class="role-tabs" role="tablist">
-          <button type="button" class="role-tab active" data-login-tab="student" data-i18n="tab_stu_login">Student Login</button>
-          <button type="button" class="role-tab" data-login-tab="register" data-i18n="tab_stu_reg">Register Student</button>
+        <!-- Portal Chooser (Default First Screen with 2 Clear Portals) -->
+        <div id="portal-chooser-panel" class="portal-chooser stack-md">
+          <div class="portal-chooser-head">
+            <h2>Welcome to Digital Tech</h2>
+            <p class="muted small">Choose your portal below to sign in and continue.</p>
+          </div>
+
+          <button type="button" id="btn-choose-institute" class="portal-choice-btn institute">
+            <span class="portal-choice-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7l9 5 9-5-9-5z"/><path d="M5 10.5V16a7 7 0 0 0 14 0v-5.5"/><path d="M21 8v6"/></svg>
+            </span>
+            <span class="portal-choice-copy">
+              <strong>Institute Login</strong>
+              <small>Teachers, Question Bank, Live Exam Control &amp; Certificates</small>
+            </span>
+            <span class="portal-choice-arrow" aria-hidden="true">&rarr;</span>
+          </button>
+
+          <button type="button" id="btn-choose-student" class="portal-choice-btn student">
+            <span class="portal-choice-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+            </span>
+            <span class="portal-choice-copy">
+              <strong>Student Login</strong>
+              <small>Take Exams, View Results, Profile &amp; PAN-Size ID Card</small>
+            </span>
+            <span class="portal-choice-arrow" aria-hidden="true">&rarr;</span>
+          </button>
+
+          <div class="portal-chooser-foot">
+            <span>ISO 9001:2015 Verified</span>
+            <span>&bull;</span>
+            <span>Online Web &amp; Lab Assessment Suite</span>
+          </div>
         </div>
 
-        <!-- Student Login Form -->
-        <form id="student-login-form" class="stack-md">
-          <div class="form-group">
-            <label for="stu-login-roll" data-i18n="roll_label">Student Roll Number *</label>
-            <input id="stu-login-roll" type="text" placeholder="e.g. 123" autocomplete="off" required />
+        <!-- Student Auth Panel (Shown when Student Login is selected) -->
+        <div id="student-auth-panel" class="stack-md hidden">
+          <div class="portal-back-bar">
+            <button type="button" id="btn-stu-back-portal" class="btn btn-ghost btn-sm">&larr; Back</button>
+            <button type="button" id="btn-switch-institute" class="btn btn-secondary btn-sm">Institute Login &rarr;</button>
           </div>
-          <div id="stu-login-pwd-group" class="form-group">
-            <label for="stu-login-password" data-i18n="stu_pwd_label">Student Password *</label>
-            <input id="stu-login-password" type="password" placeholder="Enter your password" autocomplete="off" />
-          </div>
-          <div id="stu-setup-pwd-group" class="form-group hidden">
-            <div class="actions-between">
-              <label for="stu-setup-password">Create Personal Password (First-Time Setup) *</label>
-              <button type="button" id="btn-gen-setup-pwd" class="btn-icon small" style="color:var(--accent);">Generate</button>
-            </div>
-            <input id="stu-setup-password" type="password" placeholder="Min 4 characters (save this safely)" autocomplete="off" />
-          </div>
-          <div id="stu-pin-group" class="form-group hidden">
-            <label for="stu-login-pin">Exam Access PIN</label>
-            <input id="stu-login-pin" type="password" placeholder="Enter PIN provided by teacher" autocomplete="off" />
-          </div>
-          <div id="stu-login-error" class="alert alert-error hidden"></div>
-          <button type="submit" class="btn btn-primary btn-block" data-i18n="enter_exam_portal">Enter Exam Portal</button>
-          <p class="muted small text-center" data-i18n="forgot_note">Forgot Roll No or Password? Ask your teacher / admin.</p>
-        </form>
 
-        <!-- Student Self-Registration Form -->
-        <form id="student-register-form" class="stack-md hidden">
-          <div class="form-grid-2">
-            <div class="form-group">
-              <label for="reg-stu-name">Full Name *</label>
-              <input id="reg-stu-name" type="text" placeholder="Your full name" required />
-            </div>
-            <div class="form-group">
-              <label for="reg-stu-father">Father's Name *</label>
-              <input id="reg-stu-father" type="text" placeholder="Father's full name" required />
-            </div>
-            <div class="form-group">
-              <label for="reg-stu-mobile">Mobile Number *</label>
-              <input id="reg-stu-mobile" type="tel" placeholder="10-digit mobile" required />
-            </div>
-            <div class="form-group">
-              <label for="reg-stu-roll">Roll Number *</label>
-              <input id="reg-stu-roll" type="text" placeholder="Assigned roll no" required />
-            </div>
-            <div class="form-group">
-              <label for="reg-stu-course">Course / Class *</label>
-              <select id="reg-stu-course" required></select>
-            </div>
-            <div class="form-group">
-              <label for="reg-stu-batch">Batch (Optional)</label>
-              <input id="reg-stu-batch" type="text" placeholder="e.g. Morning 9 AM" />
-            </div>
+          <div class="role-tabs" role="tablist">
+            <button type="button" class="role-tab active" data-login-tab="student" data-i18n="tab_stu_login">Student Login</button>
+            <button type="button" class="role-tab" data-login-tab="register" data-i18n="tab_stu_reg">Register Student</button>
           </div>
-          <div class="form-group">
-            <div class="actions-between">
-              <label for="reg-stu-password">Create Account Password *</label>
-              <button type="button" id="btn-gen-reg-pwd" class="btn-icon small" style="color:var(--accent);">Generate Password</button>
+
+          <!-- Student Login Form -->
+          <form id="student-login-form" class="stack-md">
+            <div class="form-group">
+              <label for="stu-login-roll" data-i18n="roll_label">Student Roll Number *</label>
+              <input id="stu-login-roll" type="text" placeholder="e.g. 123" autocomplete="off" required />
             </div>
-            <input id="reg-stu-password" type="password" placeholder="Min 4 characters (required for every login)" minlength="4" autocomplete="off" required />
-            <span id="reg-pwd-generated-hint" class="muted small hidden"></span>
-          </div>
-          <div class="form-group">
-            <label>Your Photo (Optional)</label>
-            <div class="file-picker-wrap">
-              <div id="reg-photo-preview" class="avatar-circle">?</div>
-              <input id="reg-photo-file" type="file" accept="image/*" class="hidden-file-input" />
-              <label for="reg-photo-file" class="btn btn-secondary btn-sm">Upload Photo</label>
-              <span id="reg-photo-name" class="muted small">No file selected</span>
-              <input id="reg-stu-photo" type="hidden" />
+            <div id="stu-login-pwd-group" class="form-group">
+              <label for="stu-login-password" data-i18n="stu_pwd_label">Student Password *</label>
+              <input id="stu-login-password" type="password" placeholder="Enter your password" autocomplete="off" />
             </div>
-          </div>
-          <div id="reg-pin-group" class="form-group hidden">
-            <label for="reg-stu-pin">Exam Access PIN *</label>
-            <input id="reg-stu-pin" type="password" placeholder="Enter institute Exam PIN" autocomplete="off" />
-          </div>
-          <div id="stu-reg-error" class="alert alert-error hidden"></div>
-          <button type="submit" class="btn btn-primary btn-block">Register &amp; Enter Portal</button>
-        </form>
+            <div id="stu-setup-pwd-group" class="form-group hidden">
+              <div class="actions-between">
+                <label for="stu-setup-password">Create Personal Password (First-Time Setup) *</label>
+                <button type="button" id="btn-gen-setup-pwd" class="btn-icon small" style="color:var(--accent);">Generate</button>
+              </div>
+              <input id="stu-setup-password" type="password" placeholder="Min 4 characters (save this safely)" autocomplete="off" />
+            </div>
+            <div id="stu-pin-group" class="form-group hidden">
+              <label for="stu-login-pin">Exam Access PIN</label>
+              <input id="stu-login-pin" type="password" placeholder="Enter PIN provided by teacher" autocomplete="off" />
+            </div>
+            <div id="stu-login-error" class="alert alert-error hidden"></div>
+            <button type="submit" class="btn btn-primary btn-block" data-i18n="enter_exam_portal">Enter Exam Portal</button>
+            <p class="muted small text-center" data-i18n="forgot_note">Forgot Roll No or Password? Ask your teacher / admin.</p>
+          </form>
+
+          <!-- Student Self-Registration Form -->
+          <form id="student-register-form" class="stack-md hidden">
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="reg-stu-name">Full Name *</label>
+                <input id="reg-stu-name" type="text" placeholder="Your full name" required />
+              </div>
+              <div class="form-group">
+                <label for="reg-stu-father">Father's Name *</label>
+                <input id="reg-stu-father" type="text" placeholder="Father's full name" required />
+              </div>
+              <div class="form-group">
+                <label for="reg-stu-mobile">Mobile Number *</label>
+                <input id="reg-stu-mobile" type="tel" placeholder="10-digit mobile" required />
+              </div>
+              <div class="form-group">
+                <label for="reg-stu-roll">Roll Number *</label>
+                <input id="reg-stu-roll" type="text" placeholder="Assigned roll no" required />
+              </div>
+              <div class="form-group">
+                <label for="reg-stu-course">Course / Class *</label>
+                <select id="reg-stu-course" required></select>
+              </div>
+              <div class="form-group">
+                <label for="reg-stu-batch">Batch (Optional)</label>
+                <input id="reg-stu-batch" type="text" placeholder="e.g. Morning 9 AM" />
+              </div>
+            </div>
+            <div class="form-group">
+              <div class="actions-between">
+                <label for="reg-stu-password">Create Account Password *</label>
+                <button type="button" id="btn-gen-reg-pwd" class="btn-icon small" style="color:var(--accent);">Generate Password</button>
+              </div>
+              <input id="reg-stu-password" type="password" placeholder="Min 4 characters (required for every login)" minlength="4" autocomplete="off" required />
+              <span id="reg-pwd-generated-hint" class="muted small hidden"></span>
+            </div>
+            <div class="form-group">
+              <label>Your Photo (Optional)</label>
+              <div class="file-picker-wrap">
+                <div id="reg-photo-preview" class="avatar-circle">?</div>
+                <input id="reg-photo-file" type="file" accept="image/*" class="hidden-file-input" />
+                <label for="reg-photo-file" class="btn btn-secondary btn-sm">Upload Photo</label>
+                <span id="reg-photo-name" class="muted small">No file selected</span>
+                <input id="reg-stu-photo" type="hidden" />
+              </div>
+            </div>
+            <div id="reg-pin-group" class="form-group hidden">
+              <label for="reg-stu-pin">Exam Access PIN *</label>
+              <input id="reg-stu-pin" type="password" placeholder="Enter institute Exam PIN" autocomplete="off" />
+            </div>
+            <div id="stu-reg-error" class="alert alert-error hidden"></div>
+            <button type="submit" class="btn btn-primary btn-block">Register &amp; Enter Portal</button>
+          </form>
+        </div>
       </div>
     </div>
   </section>
@@ -475,14 +522,15 @@
         <div class="showcase-brand-row">
           <div class="brand-badge lg brand-logo-slot">DT</div>
           <div>
-            <span class="showcase-eyebrow">Educator &amp; Lab Controller</span>
+            <span class="showcase-eyebrow">Institute &amp; Educator Portal</span>
             <strong id="admin-showcase-institute">DIGITAL TECH</strong>
+            <div class="showcase-sw-sub">Computer Training Centre</div>
           </div>
         </div>
 
         <div class="showcase-copy">
-          <h2>Run Classroom Exams Like a Modern Academy</h2>
-          <p>Centralized question bank, AI MCQ studio, live LAN proctoring, analytics, and instant certificates.</p>
+          <h2>Manage Exams, Question Banks &amp; Certificates</h2>
+          <p>Centralized question bank, AI MCQ studio, online &amp; LAN proctoring, analytics, and instant certificates &amp; ID cards.</p>
         </div>
 
         <div id="admin-illustration-slot" class="showcase-illustration"></div>
@@ -490,7 +538,7 @@
         <div class="showcase-features">
           <div class="showcase-feat">
             <span class="showcase-feat-dot"></span>
-            <span>Multi-PC Wi-Fi / LAN Exam Hosting</span>
+            <span>Online Web &amp; Multi-PC Lab Hosting</span>
           </div>
           <div class="showcase-feat">
             <span class="showcase-feat-dot"></span>
@@ -498,12 +546,16 @@
           </div>
           <div class="showcase-feat">
             <span class="showcase-feat-dot"></span>
-            <span>Course &amp; Student Audit Logs</span>
+            <span>PAN-Size PVC Student ID Cards</span>
           </div>
           <div class="showcase-feat">
             <span class="showcase-feat-dot"></span>
             <span>Print-Ready Official Certificates</span>
           </div>
+        </div>
+
+        <div class="showcase-addr-strip">
+          Simli, Opposite SBI Bank, Maharani Mandir Lane, Patna City, Patna-8 &bull; +91 9504977955
         </div>
       </aside>
 
@@ -526,9 +578,12 @@
             <input id="login-password" type="password" placeholder="Enter password" autocomplete="off" required />
           </div>
           <div id="login-error" class="alert alert-error hidden"></div>
-          <button type="submit" class="btn btn-primary btn-block">Sign In to Admin Suite</button>
+          <button type="submit" class="btn btn-primary btn-block">Sign In to Institute Suite</button>
           <p id="default-admin-hint" class="muted small text-center hidden">Initial setup credentials: <code>admin</code> / <code>1234</code></p>
-          <button type="button" id="btn-back-student-portal" class="btn btn-ghost btn-sm btn-block">&larr; Back to Student Exam Portal</button>
+          <div class="portal-back-bar" style="padding-top:0.25rem;">
+            <button type="button" id="btn-back-student-portal" class="btn btn-ghost btn-sm">&larr; Back to Portal Home</button>
+            <button type="button" id="btn-switch-student" class="btn btn-secondary btn-sm">Student Login &rarr;</button>
+          </div>
         </form>
       </div>
     </div>

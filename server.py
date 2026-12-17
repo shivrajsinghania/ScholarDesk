@@ -26,5 +26,8 @@ from backend.handler import (
     start_http_server,
 )
 
+import sys
+
 if __name__ == "__main__":
-    run_server(open_browser=True)
+    headless = config.IS_CLOUD_ENV or "--web" in sys.argv
+    run_server(open_browser=not headless)
