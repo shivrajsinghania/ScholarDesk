@@ -71,10 +71,13 @@ def normalize_q_key(text):
     return re.sub(r"[^\w]+", " ", (text or "").lower(), flags=re.UNICODE).strip()
 
 
-def sanitize_student(row):
+def sanitize_student(row, include_admin_pwd=False):
     d = dict(row)
     pwd = d.pop("password", "") or ""
+    plain = d.pop("password_plain", "") or ""
     d["has_password"] = bool(pwd.strip())
+    if include_admin_pwd:
+        d["admin_password"] = plain
     return d
 
 
@@ -269,7 +272,7 @@ def init_db():
         try:
             if IS_POSTGRES:
                 try:
-                    if conn.execute("SELECT 1 FROM settings WHERE key = 'institute_name' LIMIT 1").fetchone():
+                    if conn.execute("SELECT 1 FROM settings WHERE key = 'schema_v' AND value = '2' LIMIT 1").fetchone():
                         _PG_INIT_DONE = True
                         return
                 except Exception:
@@ -300,6 +303,7 @@ def init_db():
             )
             """)
             _ensure_column(cur, "students", "password", "TEXT DEFAULT ''")
+            _ensure_column(cur, "students", "password_plain", "TEXT DEFAULT ''")
 
             cur.execute(f"""
             CREATE TABLE IF NOT EXISTS courses (
@@ -453,6 +457,7 @@ def init_db():
                 "UPDATE settings SET value = ? WHERE key = 'institute_name' AND value = 'My Educational Institute'",
                 (cfg.DEFAULT_INSTITUTE_NAME,),
             )
+            cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("schema_v", "2"))
 
             conn.commit()
             if IS_POSTGRES:

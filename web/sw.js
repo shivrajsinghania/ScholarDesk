@@ -1,4 +1,4 @@
-const CACHE_NAME = "digital-tech-pwa-v1";
+const CACHE_NAME = "digital-tech-pwa-v2";
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -11,6 +11,7 @@ const CORE_ASSETS = [
   "/js/branding.js",
   "/js/i18n.js",
   "/js/illustrations.js",
+  "/js/offline.js",
   "/js/signature.js",
   "/js/utils.js"
 ];
@@ -37,9 +38,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
-  // Network-first so pushed updates appear immediately, with cache fallback if offline
+  // Network-first with no-store so first online open always runs fresh code & syncs immediately
   event.respondWith(
-    fetch(req)
+    fetch(new Request(req, { cache: "no-store" }))
       .then((res) => {
         if (res && res.status === 200) {
           const copy = res.clone();

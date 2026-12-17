@@ -17,11 +17,12 @@ import {
   prepareSignatureCanvas, processSignatureCanvas,
   getStudentCustomSig, setStudentCustomSig, renderStudentIdCardHtml,
 } from "./js/signature.js";
+import { enqueueOfflineSync, flushOfflineSyncQueue } from "./js/offline.js";
 
 setUnauthorizedHandler(() => handleLogout());
 
 const VIEW_META = {
-  dashboard: { title: "Dashboard", subtitle: "Institute overview, LAN multi-PC access, and recent results" },
+  dashboard: { title: "Dashboard", subtitle: "Institute overview, live portal access, and recent results" },
   students: { title: "Student Registration", subtitle: "Manage student profiles, courses, and roll numbers" },
   questions: { title: "Question Bank", subtitle: "Create, filter, edit, or AI-generate MCQ questions" },
   exam: { title: "Conduct Exam", subtitle: "Run a timed MCQ test with live anti-cheat monitoring" },
@@ -120,7 +121,6 @@ async function loadStudentProfileAndHistory() {
             <p class="muted">Roll Number: <code>${escapeHtml(s.roll_no)}</code> &bull; ${escapeHtml(s.course)}</p>
           </div>
         </div>
-        <button id="btn-open-self-edit" type="button" class="btn btn-sm btn-secondary">Edit Profile / Password</button>
       </div>
       <div class="result-stats-grid">
         <div class="result-stat-box"><span>Father's Name</span><strong>${escapeHtml(s.father_name || "—")}</strong></div>
@@ -457,7 +457,7 @@ async function loadStudents(query = "") {
   const tbody = $("students-tbody");
 
   if (!visibleStudents.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No students found. Click <strong>+ Register Student</strong> to add one.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No students found. Click <strong>+ Register Student</strong> to add one.</td></tr>`;
     return;
   }
 
@@ -466,6 +466,9 @@ async function loadStudents(query = "") {
     const hasDataImg = s.photo && s.photo.startsWith("data:image/");
     const avatar = hasDataImg ? `<img src="${escapeHtml(s.photo)}" alt="" />` : initials;
     const editBadge = s.edit_count > 0 ? `<span class="badge badge-info" title="Student edited their profile ${s.edit_count} time(s)">${s.edit_count} edit${s.edit_count === 1 ? "" : "s"}</span>` : "";
+    const pwdCell = s.admin_password
+      ? `<code>${escapeHtml(s.admin_password)}</code>`
+      : (s.has_password ? `<span class="muted small" title="Set a new password via Edit to make it visible">Set (hidden)</span>` : `<span class="muted small">Not set</span>`);
     return `
       <tr>
         <td>
@@ -481,6 +484,7 @@ async function loadStudents(query = "") {
         <td>${escapeHtml(s.father_name)}</td>
         <td><span class="badge badge-info">${escapeHtml(s.course)}</span></td>
         <td>${escapeHtml(s.mobile)}</td>
+        <td>${pwdCell}</td>
         <td class="text-right">
           <button class="btn btn-sm btn-secondary" data-view-student="${s.id}">Profile</button>
           <button class="btn btn-sm btn-secondary" data-edit-student="${s.id}">Edit</button>
@@ -535,7 +539,7 @@ async function openAdminStudentProfile(studentId) {
       <div>
         <h2>${escapeHtml(s.student_name)}</h2>
         <p class="muted">Roll No: <code>${escapeHtml(s.roll_no)}</code> &bull; ${escapeHtml(s.course)} &bull; Mobile: ${escapeHtml(s.mobile)}</p>
-        <p class="muted small">Father's Name: ${escapeHtml(s.father_name)} ${s.batch ? `&bull; Batch: ${escapeHtml(s.batch)}` : ""}</p>
+        <p class="muted small">Father's Name: ${escapeHtml(s.father_name)} ${s.batch ? `&bull; Batch: ${escapeHtml(s.batch)}` : ""} &bull; Password: <code>${escapeHtml(s.admin_password || (s.has_password ? "Set (edit to view)" : "Not set"))}</code></p>
       </div>
     </div>
     <div class="result-stats-grid">
@@ -585,7 +589,7 @@ async function openStudentModal(student = null) {
   }
   $("stu-course").value = student ? student.course : "";
   $("stu-batch").value = student ? student.batch || "" : "";
-  $("stu-password").value = "";
+  $("stu-password").value = student ? (student.admin_password || "") : "";
   const photo = student ? student.photo || "" : "";
   $("stu-photo").value = photo;
   const hasImg = photo.startsWith("data:image/");
@@ -964,7 +968,7 @@ function buildOptionMaps() {
 
 async function startExamRunner() {
   const res = await api(`/api/exam/questions?subject=${encodeURIComponent(state.exam.subject || "ALL")}&issue=1`);
-  state.exam.attemptId = res.attempt_id;
+  state.exam.attemptId = (!navigator.onLine || !res.attempt_id) ? `offline-${Date.now()}` : res.attempt_id;
   state.exam.questions = res.questions || [];
   state.exam.runtimeSettings = res.settings || {};
 
@@ -1099,19 +1103,57 @@ async function submitExam(skipConfirm = false) {
     state.exam.timerId = null;
   }
 
-  const res = await api("/api/exam/submit", {
-    method: "POST",
-    body: JSON.stringify({
-      attempt_id: state.exam.attemptId,
-      student_name: state.exam.student.student_name,
-      roll_no: state.exam.student.roll_no,
-      course: state.exam.student.course,
-      subject: state.exam.subject === "ALL" ? "All Subjects" : state.exam.subject,
-      question_ids: state.exam.questions.map((q) => q.id),
-      answers: state.exam.answers,
-      tab_switches: state.exam.tabSwitches,
-    }),
-  });
+  const submitPayload = {
+    attempt_id: state.exam.attemptId,
+    student_name: state.exam.student.student_name,
+    roll_no: state.exam.student.roll_no,
+    course: state.exam.student.course,
+    subject: state.exam.subject === "ALL" ? "All Subjects" : state.exam.subject,
+    question_ids: state.exam.questions.map((q) => q.id),
+    answers: state.exam.answers,
+    tab_switches: state.exam.tabSwitches,
+  };
+
+  let res;
+  try {
+    if (!navigator.onLine) throw new TypeError("Offline");
+    res = await api("/api/exam/submit", {
+      method: "POST",
+      body: JSON.stringify(submitPayload),
+    });
+  } catch (err) {
+    if (!navigator.onLine || err instanceof TypeError) {
+      const offlineId = String(submitPayload.attempt_id || "").startsWith("offline-")
+        ? submitPayload.attempt_id
+        : `offline-${Date.now()}`;
+      await enqueueOfflineSync({
+        url: "/api/exam/submit",
+        method: "POST",
+        body: JSON.stringify({ ...submitPayload, attempt_id: offlineId }),
+        label: `${submitPayload.subject} exam`,
+      });
+      const answeredCount = Object.keys(state.exam.answers).length;
+      const totalQ = state.exam.questions.length;
+      res = {
+        student_name: submitPayload.student_name,
+        roll_no: submitPayload.roll_no,
+        course: submitPayload.course,
+        subject: submitPayload.subject,
+        total_questions: totalQ,
+        correct_answers: 0,
+        wrong_answers: 0,
+        not_attempted: Math.max(0, totalQ - answeredCount),
+        total_marks: 0,
+        max_marks: totalQ,
+        percentage: 0,
+        result_status: "QUEUED (OFFLINE)",
+        review: [],
+      };
+      showToast("Offline submission saved! It will auto-sync as soon as internet connects.", "info");
+    } else {
+      throw err;
+    }
+  }
   state.exam.attemptId = null;
 
   state.exam.lastResult = res;
@@ -1531,9 +1573,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("btn-gen-admin-stu-pwd").addEventListener("click", () => {
     $("stu-password").value = generateStudentPassword();
   });
-  $("btn-gen-self-pwd").addEventListener("click", () => {
-    $("self-stu-password").value = generateStudentPassword();
-  });
 
   $("reg-photo-file").addEventListener("change", async (e) => {
     const file = e.target.files[0];
@@ -1796,63 +1835,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const lbEl = e.target.closest("[data-lightbox-src]");
     if (lbEl && lbEl.dataset.lightboxSrc) {
       openLightbox(lbEl.dataset.lightboxSrc, lbEl.dataset.lightboxCap || "Photo Preview");
-    }
-
-    if (e.target.closest("#btn-open-self-edit") && state.studentUser) {
-      await refreshCourses();
-      const s = state.studentUser;
-      $("self-stu-name").value = s.student_name || "";
-      $("self-stu-father").value = s.father_name || "";
-      $("self-stu-mobile").value = s.mobile || "";
-      if (s.course && !$("self-stu-course").querySelector(`option[value="${CSS.escape(s.course)}"]`)) {
-        const opt = document.createElement("option");
-        opt.value = s.course;
-        opt.textContent = s.course;
-        $("self-stu-course").appendChild(opt);
-      }
-      $("self-stu-course").value = s.course || "";
-      $("self-stu-batch").value = s.batch || "";
-      $("self-stu-password").value = "";
-      const photo = s.photo || "";
-      $("self-stu-photo").value = photo;
-      const hasImg = photo.startsWith("data:image/");
-      $("self-photo-preview").innerHTML = hasImg ? `<img src="${escapeHtml(photo)}" alt="" />` : escapeHtml((s.student_name || "?").slice(0, 2).toUpperCase());
-      $("self-photo-name").textContent = hasImg ? "Current photo" : "No file selected";
-      openModal("student-self-edit-modal");
-    }
-  });
-
-  $("self-photo-file").addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    $("self-photo-name").textContent = file.name;
-    const dataUrl = await compressImageFile(file, 420);
-    $("self-stu-photo").value = dataUrl;
-    $("self-photo-preview").innerHTML = `<img src="${escapeHtml(dataUrl)}" alt="" />`;
-  });
-
-  $("student-self-edit-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    try {
-      const res = await api("/api/student/profile", {
-        method: "PUT",
-        body: JSON.stringify({
-          student_name: $("self-stu-name").value,
-          father_name: $("self-stu-father").value,
-          mobile: $("self-stu-mobile").value,
-          course: $("self-stu-course").value,
-          batch: $("self-stu-batch").value,
-          photo: $("self-stu-photo").value,
-          new_password: $("self-stu-password").value,
-        }),
-      });
-      state.studentUser = res.student;
-      sessionStorage.setItem("dt_student", JSON.stringify(res.student));
-      closeModal("student-self-edit-modal");
-      showToast(res.changes_recorded ? `Profile updated (${res.changes_recorded} change(s) logged)!` : "Profile saved.", "success");
-      await loadStudentProfileAndHistory();
-    } catch (err) {
-      showToast(err.message, "error");
     }
   });
 
@@ -2886,7 +2868,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  window.addEventListener("online", async () => {
+    if (!state.token) return;
+    const syncRes = await flushOfflineSyncQueue().catch(() => ({ synced: 0 }));
+    if (syncRes.synced > 0) {
+      showToast(`Auto-synced ${syncRes.synced} offline submission(s) to cloud!`, "success");
+      if (state.role === "admin") loadDashboard().catch(() => {});
+      else if (state.role === "student") loadStudentProfileAndHistory().catch(() => {});
+    }
+  });
+
   if (state.token && state.role) {
+    if (navigator.onLine) {
+      const syncRes = await flushOfflineSyncQueue().catch(() => ({ synced: 0 }));
+      if (syncRes.synced > 0) {
+        showToast(`Auto-synced ${syncRes.synced} offline submission(s) to cloud!`, "success");
+      }
+    }
     await enterSession();
   }
 });

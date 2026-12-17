@@ -280,7 +280,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if not stu:
                     self._send_json(404, {"error": "Student not found"})
                     return
-                stu_dict = db.sanitize_student(stu)
+                stu_dict = db.sanitize_student(stu, include_admin_pwd=True)
                 results = [dict(r) for r in cur.execute("SELECT * FROM results WHERE roll_no = ? ORDER BY id DESC", (stu_dict["roll_no"],)).fetchall()]
                 audit_rows = cur.execute(
                     "SELECT id, changed_by, changes_json, changed_at FROM student_audit_logs WHERE student_id = ? ORDER BY id DESC",
@@ -307,7 +307,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 }
                 out = []
                 for r in rows:
-                    sd = db.sanitize_student(r)
+                    sd = db.sanitize_student(r, include_admin_pwd=True)
                     sd["edit_count"] = edit_counts.get(sd["id"], 0)
                     out.append(sd)
                 self._send_json(200, out)
@@ -583,7 +583,10 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                             "needs_password_setup": True,
                         })
                         return
-                    cur.execute("UPDATE students SET password = ? WHERE id = ?", (db.hash_password(setup_password), stu["id"]))
+                    cur.execute(
+                        "UPDATE students SET password = ?, password_plain = ? WHERE id = ?",
+                        (db.hash_password(setup_password), setup_password, stu["id"]),
+                    )
                     conn.commit()
                     stu = cur.execute("SELECT * FROM students WHERE id = ?", (stu["id"],)).fetchone()
                 else:
@@ -630,8 +633,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
 
                 cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
                 cur.execute(
-                    "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, photo, password) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (name, father, mobile, course, batch, roll_no, photo, db.hash_password(password)),
+                    "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (name, father, mobile, course, batch, roll_no, photo, db.hash_password(password), password),
                 )
                 conn.commit()
                 stu = cur.execute("SELECT * FROM students WHERE id = ?", (cur.lastrowid,)).fetchone()
@@ -693,8 +696,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 pwd_hash = db.hash_password(password) if password else ""
                 cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
                 cur.execute(
-                    "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, photo, password) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (name, father, mobile, course, batch, roll_no, photo, pwd_hash),
+                    "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (name, father, mobile, course, batch, roll_no, photo, pwd_hash, password),
                 )
                 conn.commit()
                 self._send_json(201, {"ok": True, "id": cur.lastrowid})
@@ -914,7 +917,19 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 attempt_id = str(data.get("attempt_id", "")).strip()
                 tab_switches = int(data.get("tab_switches") or 0)
 
-                if attempt_id:
+                if attempt_id.startswith("offline-"):
+                    # Idempotent sync for offline PWA exam submissions
+                    existing_att = cur.execute("SELECT submitted FROM exam_attempts WHERE attempt_id = ?", (attempt_id,)).fetchone()
+                    if existing_att and existing_att["submitted"]:
+                        self._send_json(200, {"ok": True, "already_synced": True})
+                        return
+                    question_ids = [int(x) for x in (data.get("question_ids") or list(answers.keys())) if str(x).isdigit()]
+                    if question_ids:
+                        cur.execute(
+                            "INSERT OR IGNORE INTO exam_attempts (attempt_id, session_token, subject, question_ids_json, started_at, submitted) VALUES (?, ?, ?, ?, ?, 1)",
+                            (attempt_id, sess["token"], subject or "ALL", json.dumps(question_ids), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+                        )
+                elif attempt_id:
                     att = cur.execute("SELECT * FROM exam_attempts WHERE attempt_id = ?", (attempt_id,)).fetchone()
                     if not att or att["session_token"] != sess["token"]:
                         self._send_json(400, {"error": "Invalid exam attempt."})
@@ -1028,77 +1043,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         conn = db.get_db()
         try:
             if path == "/api/student/profile":
-                sess = self._require_role(conn, "student")
-                if not sess:
+                if not self._require_role(conn, "student"):
                     return
-                try:
-                    data = self._read_json()
-                except ValueError as ve:
-                    self._send_json(413, {"error": str(ve)})
-                    return
-                except Exception:
-                    self._send_json(400, {"error": "Invalid JSON body"})
-                    return
-                cur = conn.cursor()
-                stu_id = sess["user"]["id"]
-                existing = cur.execute("SELECT * FROM students WHERE id = ?", (stu_id,)).fetchone()
-                if not existing:
-                    self._send_json(404, {"error": "Student record not found."})
-                    return
-
-                name = str(data.get("student_name", "")).strip()
-                father = str(data.get("father_name", "")).strip()
-                mobile = str(data.get("mobile", "")).strip()
-                course = str(data.get("course", "")).strip()
-                batch = str(data.get("batch", "")).strip()
-                photo = str(data.get("photo", existing["photo"] or "")).strip()
-                new_pwd = str(data.get("new_password", "")).strip()
-
-                if len(photo) > 2_000_000:
-                    self._send_json(400, {"error": "Photo is too large (max ~1.5 MB)."})
-                    return
-                if not all([name, father, mobile, course]):
-                    self._send_json(400, {"error": "Name, Father's Name, Mobile, and Course are required."})
-                    return
-                if new_pwd and len(new_pwd) < 4:
-                    self._send_json(400, {"error": "New password must be at least 4 characters."})
-                    return
-
-                changes = []
-                field_map = [
-                    ("Student Name", "student_name", name),
-                    ("Father's Name", "father_name", father),
-                    ("Mobile", "mobile", mobile),
-                    ("Course / Class", "course", course),
-                    ("Batch", "batch", batch),
-                ]
-                for label, col, new_val in field_map:
-                    old_val = str(existing[col] or "").strip()
-                    if old_val != new_val:
-                        changes.append({"field": label, "old": old_val or "—", "new": new_val or "—"})
-
-                if photo != str(existing["photo"] or "").strip():
-                    changes.append({"field": "Photo", "old": "Previous photo" if existing["photo"] else "None", "new": "Updated photo" if photo else "Removed"})
-
-                pwd_hash = existing["password"] or ""
-                if new_pwd:
-                    pwd_hash = db.hash_password(new_pwd)
-                    changes.append({"field": "Password", "old": "****", "new": "Updated"})
-
-                cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
-                cur.execute(
-                    "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, photo=?, password=? WHERE id=?",
-                    (name, father, mobile, course, batch, photo, pwd_hash, stu_id),
-                )
-                if changes:
-                    cur.execute(
-                        "INSERT INTO student_audit_logs (student_id, roll_no, changed_by, changes_json, changed_at) VALUES (?, ?, ?, ?, ?)",
-                        (stu_id, existing["roll_no"], "Student", json.dumps(changes), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
-                    )
-                updated_stu = db.sanitize_student(cur.execute("SELECT * FROM students WHERE id = ?", (stu_id,)).fetchone())
-                cur.execute("UPDATE sessions SET user_json = ? WHERE token = ?", (json.dumps(updated_stu), sess["token"]))
-                conn.commit()
-                self._send_json(200, {"ok": True, "student": updated_stu, "changes_recorded": len(changes)})
+                self._send_json(403, {"error": "Student profile and password edits are disabled. Please contact your Institute Admin."})
                 return
 
             sess = self._require_role(conn, "admin")
@@ -1136,8 +1083,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
                 if password:
                     cur.execute(
-                        "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, photo=?, password=? WHERE id=?",
-                        (name, father, mobile, course, batch, roll_no, photo, db.hash_password(password), student_id),
+                        "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, photo=?, password=?, password_plain=? WHERE id=?",
+                        (name, father, mobile, course, batch, roll_no, photo, db.hash_password(password), password, student_id),
                     )
                 else:
                     cur.execute(

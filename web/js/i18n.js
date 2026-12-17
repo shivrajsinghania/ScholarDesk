@@ -26,7 +26,7 @@ export const I18N = {
     skip_q_msg: "You haven't selected an answer for this question. Are you sure you want to skip it?",
     hero_badge: "Interactive Assessment & Lab Suite",
     hero_title: "Smart Computerized Exams & Skill Evaluation",
-    hero_sub: "Run timed MCQ assessments across your entire institute LAN, track student mastery, generate AI question banks, and issue verified certificates.",
+    hero_sub: "Run timed MCQ assessments online or across your institute, track student mastery, generate AI question banks, and issue verified certificates.",
     hero_cta_exam: "Conduct Exam",
     hero_cta_ai: "AI Question Studio",
     wf_title: "4-Step Exam Lifecycle",

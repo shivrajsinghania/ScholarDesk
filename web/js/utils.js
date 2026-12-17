@@ -65,16 +65,30 @@ export async function copyToClipboard(text) {
   return true;
 }
 
+import { offlineCacheGet, offlineCacheSet } from "./offline.js";
+
 export async function api(url, options = {}) {
+  const method = (options.method || "GET").toUpperCase();
   const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
   if (state.token) headers["Authorization"] = `Bearer ${state.token}`;
-  const res = await fetch(url, { ...options, headers });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    if (res.status === 401 && state.token && _onUnauthorized) _onUnauthorized();
-    throw new Error(data.error || `Request failed (${res.status})`);
+  try {
+    const res = await fetch(url, { ...options, headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (res.status === 401 && state.token && _onUnauthorized) _onUnauthorized();
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
+    if (method === "GET") {
+      offlineCacheSet(url, data);
+    }
+    return data;
+  } catch (err) {
+    if (method === "GET" && (!navigator.onLine || err instanceof TypeError)) {
+      const cached = await offlineCacheGet(url);
+      if (cached !== null) return cached;
+    }
+    throw err;
   }
-  return data;
 }
 
 export async function downloadWithAuth(url, filename) {

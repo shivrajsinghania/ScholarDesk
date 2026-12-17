@@ -88,7 +88,7 @@ export function applyGlobalBranding(b = {}) {
     $("login-showcase-tagline").textContent = tagline || "Interactive Computerized Assessment & Certification Platform";
   }
   if ($("dash-hero-tagline")) {
-    $("dash-hero-tagline").textContent = tagline || "Interactive MCQ Examination, AI Question Studio & Multi-PC LAN Lab";
+    $("dash-hero-tagline").textContent = tagline || "Interactive MCQ Examination, AI Question Studio & Online Portal";
   }
   if ($("cert-tagline")) {
     $("cert-tagline").textContent = tagline;

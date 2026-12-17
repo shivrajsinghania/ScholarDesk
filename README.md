@@ -1,119 +1,93 @@
-# Exam Suite
+# DIGITAL TECH — Computer Training Centre (Exam & Student Suite)
 
-A multi-institute MCQ examination, student management, AI question generation, and certificate publishing web application powered by a lightweight **Python standard-library HTTP server + SQLite** backend and a **vanilla HTML/CSS/ES-Module** frontend. Designed to run locally on a single Windows/Linux/macOS machine, across a coaching center or school LAN (multiple PCs in Chrome tabs), or packaged as a desktop app via PyWebView + PyInstaller + Inno Setup.
+An online-first & offline-capable MCQ examination, student management, PAN/CR80 PVC ID card, AI question studio, and certificate publishing web application (with installable **PWA** support) powered by a lightweight **Python HTTP backend** (`PostgreSQL` in cloud production / `SQLite` in local VS Code dev) and a **vanilla HTML/CSS/ES-Module** frontend.
 
 ---
 
 ## Key Features
 
-### 1. Multi-Institute White-Label Branding
-- Fully configurable **Institute Name**, **Software Title**, **Institute Tagline**, **Institute Logo** (stored compressed in SQLite), **Certificate ID Prefix**, and **Left/Right Signature Titles** under **Exam Settings**.
-- Fresh installs start with neutral generic defaults (`My Educational Institute`, `Exam Suite`, `CERT-2026`), so the software can be deployed for any school, coaching center, or computer institute without code edits.
-- Instant **Light / Dark / System** theme toggle and **English / Daily Spoken Hindi (`EN` / `हिन्दी`)** language switcher.
+### 1. Online Portal + Installable PWA
+- **Two-Portal Gateway (`/`)**: Displays **Digital Tech — Computer Training Centre** branding with dedicated **Institute Login** (`/admin` / `/institute`) and **Student Login** (`/student`) options.
+- **Progressive Web App (PWA)**: Includes `web/manifest.json`, `web/sw.js` (network-first static shell caching, live API pass-through), and custom square Digital Tech icons (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`).
+- **Instant Theme Switching**: Light, Dark, and System theme support across both portals.
 
-### 2. Two-Portal Authentication & Admin Security
-- **Student Portal (`/`)**:
-  - Students can **Log In** using their Roll Number + Password (and optional Exam PIN if configured by the admin).
-  - Students can **Self-Register** from the login screen, choosing from institute-defined Courses/Classes and setting their own password.
-  - Password inputs are masked (`-webkit-text-security` + blur-masking without a reveal eye button) to prevent shoulder-surfing in computer labs.
-  - Self-service password reset is intentionally disabled for students; teachers/admins view or reset student passwords from the **Students** tab.
-- **Hidden Admin / Teacher Portal (`/admin`)**:
-  - Separated from the student login screen so teachers never have to type admin credentials next to students.
-  - Protected by **Host-Only Admin Lock** (`admin_host_only`, enabled by default): only `localhost` / `127.0.0.1` (the teacher/server PC) can sign in as Admin, blocking LAN student PCs from accessing `/admin` or admin APIs.
-  - Default admin credentials (`admin` / `admin123`) trigger a prompt banner until changed.
-  - Per-IP login rate limiting (`5` attempts per `60s`) and SHA-256 salted password hashing (`pbkdf2`/salt format with legacy plaintext auto-upgrade).
+### 2. Cloud PostgreSQL + Offline Local Mode
+- **Hosted Production (Vercel + Neon PostgreSQL)**: Reads `DATABASE_URL_POOLED` / `DATABASE_URL` / `POSTGRES_URL` via `psycopg` with warm connection pooling and fast-path startup checks. When running on Vercel (`VERCEL=1`), SQLite fallback is strictly disabled.
+- **Offline / Local VS Code Development (`server.py`)**: When no Postgres URL or `VERCEL` env var is set, `backend/db.py` automatically uses local `database/exam.db` (SQLite WAL mode) with zero code edits.
 
-### 3. Student Management & Profile Audit Trail
-- Register, search, edit, inspect profile/photo (with click-to-zoom lightbox), and delete students.
-- Dynamic **Courses / Classes** manager in Exam Settings populates student registration and profile dropdowns.
-- Students can edit their own profile details in the Student Portal, and every change is recorded in `student_audit_logs` (who changed it, timestamp, field, old value → new value) visible to both the student and admin.
-- Teachers can generate or reset a student's password directly in the student modal.
+### 3. Student Profiles, Audit Trail & PAN-Size PVC ID Cards
+- Register, search, edit, inspect profile/photo (click-to-zoom lightbox), and delete students.
+- **Student Profile & ID Card Modal**: Toggle between **Profile & Exam History** and **Student ID Card**.
+  - Supports **Front / Back / Interactive 3D View**, **PAN/CR80 PVC size (`85.6 mm × 54.0 mm`)** and **Student Large (`105.0 mm × 68.0 mm`)**, ISO 9001:2015 seal, institute address & helpline, and `Ctrl+P` / direct print sandbox.
+  - **Authorized Signature Studio**: Upload, auto-crop, ink-enhance (Blue/Black/Original), rotate, tilt-straighten, and save either as default or per-student signature.
+- Every self-service profile edit is logged to `student_audit_logs`.
 
-### 4. Structured Question Bank & Fast Keyboard Entry
-- **Subject Cards View** & **Table View**: Questions are grouped into subject cards showing question count, total marks, and quick actions (`+ Add Q`, `All Questions`, `Open`), plus full edit/delete/search/filter support.
-- **Fast Manual Entry**: Keyboard-friendly modal (`Ctrl+Enter` to save and immediately add the next question in the same subject, `1`–`4` shortcuts where supported, and live session counter).
-- **Bulk Import / Export**: Import and export questions as CSV.
+### 4. Structured Question Bank & AI Question Studio (BYOK)
+- Subject card grid + searchable table, fast keyboard entry (`Ctrl+Enter`), and CSV bulk import/export.
+- **AI Generator & File Extractor**: Supports **Google Gemini** and **Groq** (API keys loaded from `config/ai_keys.json` locally or `GEMINI_API_KEY` / `GROQ_API_KEY` env vars in cloud), with 15-question batching, cross-batch deduplication (`normalize_q_key`), and Image/PDF/TXT extraction.
 
-### 5. AI Question Generator & Paper Extractor (BYOK)
-- Supports **Google Gemini** (`gemini-3.5-flash-lite` primary + `gemini-2.5-flash` fallback) and **Groq** (`qwen/qwen3-32b` default, `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, plus live `/openai/v1/models` sync filtered to capable free-tier models).
-- **BYOK Storage Outside DB**: API keys are stored locally in `config/ai_keys.json` (never included in `.db` database backups).
-- **Auto-Structured Subject Prompts**: Even brief or informal operator prompts are automatically expanded into curriculum-grade MCQ instructions tailored to the selected subject and language (`en` / `hi` daily spoken Hindi).
-- **Chunked Deduplicating Batch Generation**: Requests up to **30** questions per run, automatically chunking into **15-question batches** with duplicate filtering (`normalize_q_key`) across existing database questions, staged questions, and multi-call chunks.
-- **Append-on-Generate**: Subsequent generations append unique questions onto the staged list instead of overwriting previous ones.
-- **File Extraction**: Upload an Image, PDF, TXT, or CSV question paper/notes to extract structured MCQs.
-- **Resilient JSON Recovery**: Retries without strict `response_format` on Groq `json_validate_failed` (`400`), retries on `429`/`5xx`, fails over across models/providers, and salvages complete items from truncated JSON responses.
-
-### 6. Exam Runner, Anti-Cheat & Certificates
-- Timed MCQ exam engine with **Shuffle Question Order**, **Shuffle Options (A/B/C/D)**, **Lock Previous Questions**, **Require Answer Before Next** (with accidental-skip confirmation on Enter/Next when no option is selected), **Negative Marking**, and **Tab-Switch Monitoring**.
-- **Server-Side Scoring**: Exam attempts are saved when started (`exam_attempts`) and graded against stored correct answers on submit, preventing client-side answer tampering.
-- **Result Reports & Review**: Detailed per-question answer review modal and CSV export.
-- **Certificates**: Printable achievement certificates in multiple themes (`classic-gold`, `royal-navy`, `emerald-crest`) with institute logo, seal, serial ID, and customizable signature labels.
+### 5. Anti-Cheat Exam Engine & Official Certificates
+- Server-side scoring (`exam_attempts`), question & option shuffling, negative marking, lock-previous-question rules, accidental-skip guard, and tab-switch tracking.
+- **Grade System**: `<30% = E`, `30–<45% = D`, `45–<60% = C`, `60–<75% = B`, `≥75% = A` with division calculation.
+- **Multi-Theme Certificates**: Classic Royal Gold, Executive Indigo, and Academic Heritage Emerald with Front / Back / 3D preview and sandboxed `Ctrl+P` PDF/print output.
 
 ---
 
 ## Quick Start
 
-### Prerequisites
-- **Python 3.10+** (uses Python standard library only — no third-party `pip` packages required to run the web server).
-
-### Run the Server
-From the project root:
-
-```bash
-python server.py
-```
-
-Or launch via the desktop wrapper entrypoint (starts the server and opens the browser):
+### 1. Local Development (VS Code / Offline Lab Mode)
+Requires **Python 3.10+** (zero third-party `pip` packages needed for local SQLite mode):
 
 ```bash
 python python_files/main.py
 ```
 
-### Default URLs
-- **Student Portal (Local & LAN)**: `http://127.0.0.1:5000/` (or `http://<HOST_LAN_IP>:5000/` from other PCs on the same Wi-Fi/LAN)
-- **Admin / Teacher Portal**: `http://127.0.0.1:5000/admin`
+Or run the headless/web server directly:
 
-> **Default Admin Login** (fresh database): Username `admin`, Password `admin123` — change this immediately under **Exam Settings → Change Admin Password**.
+```bash
+python server.py
+```
+
+- Opens `http://127.0.0.1:5000/` using local `database/exam.db`.
+- Pass `--web` (or set `HEADLESS=1`) to start without auto-opening a browser window.
+- Other PCs on the same Wi-Fi/LAN can also connect via `http://<HOST_LAN_IP>:5000/` when running offline.
+
+> **Default Initial Admin Credentials**: `admin` / `1234` — change immediately under **Exam Settings → Change Admin Password**.
+
+### 2. Vercel + Neon PostgreSQL Deployment
+- `vercel.json` serves `web/` via CDN (`"outputDirectory": "web"`), rewrites `/admin`, `/student`, `/institute`, `/login` to `/index.html`, and routes `/api/*` to `api/index.py` (installing `psycopg[binary]` from `requirements.txt`).
+- Set `DATABASE_URL_POOLED` (and/or `DATABASE_URL`) in Vercel **Environment Variables** (plus optional `GEMINI_API_KEY` / `GROQ_API_KEY`), then push to `main` on GitHub for automatic deployment.
 
 ---
 
-## LAN Multi-PC & Desktop Packaging Notes
-
-- **LAN Multi-PC Chrome Tabs**: When running on the teacher PC, `server.py` binds to `0.0.0.0:5000` (with automatic fallback to a free port if `5000` is busy) and displays the local LAN URL on the Dashboard. Multiple students on separate PCs can take exams concurrently in Chrome tabs against the shared SQLite database (WAL mode enabled).
-- **PyWebView + PyInstaller + Inno Setup Ready**:
-  - `backend/config.py` detects `sys.frozen` (`_MEIPASS`) for read-only bundled assets (`web/`, `assets/`) and stores writable runtime data (`database/exam.db`, `config/ai_keys.json`) inside `%LOCALAPPDATA%\EduExamSuite` when installed to Program Files via Inno Setup.
-  - Because AI requests, live Groq model sync, and browser/LAN features run from the Python backend (`urllib.request` with `certifi`/system CA fallback) and localhost HTTP server, online AI features and LAN Chrome tabs continue working when packaged.
-
----
-
-## Codebase Tree
+## Project Structure
 
 ```text
 .
-├── server.py                   # Entrypoint & backwards-compatible re-export facade
-├── pyproject.toml              # Project metadata
-├── README.md                   # Project overview, setup, and user guide
-├── ARCHITECTURE.md             # Technical architecture, API reference, and DB schema
-├── python_files/
-│   └── main.py                 # Launcher script (opens browser on startup)
+├── api/
+│   └── index.py                # Vercel Serverless Python entrypoint (wraps AppHandler)
 ├── backend/
 │   ├── __init__.py
-│   ├── config.py               # Paths (PyInstaller/Inno-aware), defaults, SSL, AI keys JSON I/O
-│   ├── db.py                   # SQLite connection (WAL), schema init/migrations, auth & hashing
-│   ├── ai_engine.py            # Live Groq model sync, subject prompts, JSON parser, batching/failover
-│   └── handler.py              # ThreadingHTTPServer & AppHandler REST API + static file server
+│   ├── ai_engine.py            # Gemini & Groq MCQ generation / file extraction
+│   ├── config.py               # Paths, env vars, defaults, AI key loader
+│   ├── db.py                   # PostgreSQL (Neon) + local SQLite (VS Code) data layer
+│   └── handler.py              # REST API & static file HTTP handler
 ├── web/
-│   ├── index.html              # Single-page app shell (Login, Admin & Student portals, Modals)
-│   ├── styles.css              # Design tokens, Light/Dark themes, responsive & print styles
-│   ├── app.js                  # Main UI controller (views, exam runner, AI studio, certificates)
-│   └── js/
-│       ├── i18n.js             # English & Daily Spoken Hindi translations + language switcher
-│       ├── utils.js            # Shared state, API client, modals, toasts, lightbox, audit renderer
-│       └── branding.js         # Global white-label branding, themes, clock, course/subject sync
-├── assets/                     # Static icons / bundled media
-├── config/                     # Runtime AI keys storage (ai_keys.json, outside DB backups)
-├── database/                   # SQLite database file (exam.db)
-├── certificates/               # Exported/generated certificate artifacts
-├── images/                     # Image assets
-└── reports/                    # Exported CSV reports
+│   ├── assets/                 # Digital Tech logo & PWA icons (192px, 512px, apple-touch)
+│   ├── js/
+│   │   ├── branding.js         # Digital Tech branding, ISO badge, theme & dropdown sync
+│   │   ├── i18n.js             # UI text dictionary
+│   │   ├── illustrations.js    # Offline SVG illustrations & subject themes
+│   │   ├── signature.js        # Signature Studio image processor & PAN-size ID card renderer
+│   │   └── utils.js            # Auth state, fetch wrapper, lightbox, image compression
+│   ├── app.js                  # SPA controller, portal routing, exam runner, print sandbox
+│   ├── index.html              # Portal gateway, Student & Institute shells, modals
+│   ├── manifest.json           # PWA manifest
+│   ├── styles.css              # Responsive Light/Dark themes, 3D cards, @media print rules
+│   └── sw.js                   # PWA service worker
+├── server.py                   # Local HTTP server entrypoint
+├── requirements.txt            # Python dependencies for Vercel (psycopg[binary])
+├── vercel.json                 # Vercel static + serverless Python routing config
+├── README.md
+└── ARCHITECTURE.md
 ```
