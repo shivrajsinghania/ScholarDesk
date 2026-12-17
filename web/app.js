@@ -1402,6 +1402,9 @@ function renderAiStagedList(statusLabel = "") {
 
 /* ---------------- EVENT WIRING ---------------- */
 document.addEventListener("DOMContentLoaded", async () => {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
   initTheme();
   initLanguage();
   startClock();

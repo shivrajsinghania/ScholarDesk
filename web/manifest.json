@@ -1,0 +1,25 @@
+{
+  "name": "DIGITAL TECH — Computer Training Centre",
+  "short_name": "DIGITAL TECH",
+  "description": "Online MCQ Examination, Student ID Cards, AI Question Studio & Certificates Portal",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#e5eeff",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
