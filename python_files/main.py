@@ -19,7 +19,7 @@ def main():
     admin_url = f"http://127.0.0.1:{cfg.ACTIVE_PORT}/admin"
     lan_url = f"http://{cfg.get_lan_ip()}:{cfg.ACTIVE_PORT}/"
     print(f"ScholarDesk Admin URL  : {admin_url}")
-    print(f"ScholarDesk Student LAN: {lan_url}")
+    print(f"ScholarDesk Student LAN: {lan_url}") 
 
     try:
         import webview

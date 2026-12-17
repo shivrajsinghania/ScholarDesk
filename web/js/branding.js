@@ -1,55 +1,94 @@
 import { $, api, escapeHtml, state } from "./utils.js";
 
-export const DEFAULT_CERT_EMBLEM_SVG = `
-  <svg class="cert-emblem" viewBox="0 0 64 64" fill="none">
-    <circle cx="32" cy="32" r="28" stroke="#b45309" stroke-width="2.5" stroke-dasharray="4 3"/>
-    <circle cx="32" cy="32" r="22" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
-    <path d="M32 16l4.5 9.2 10.1 1.5-7.3 7.1 1.7 10.1L32 39.1l-9 4.8 1.7-10.1-7.3-7.1 10.1-1.5L32 16z" fill="#b45309"/>
+export const DEFAULT_LOGO_URL = "/assets/digital-tech-logo.jpg";
+export const INSTITUTE_ADDRESS = "Simli, Opposite SBI Bank, Maharani Mandir Lane, Patna City, Patna-8";
+export const INSTITUTE_PHONE = "9504977955";
+
+export const ISO_BADGE_SVG = `
+  <svg class="iso-seal-svg" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="ISO 9001:2015 Certified">
+    <circle cx="40" cy="40" r="37" fill="#ffffff" stroke="#1d4ed8" stroke-width="2.5"/>
+    <circle cx="40" cy="40" r="32" fill="#eff6ff" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="3.5 2"/>
+    <text x="40" y="23" text-anchor="middle" font-size="5.2" font-weight="800" fill="#0f2354" letter-spacing="0.4">QUALITY MGMT</text>
+    <text x="40" y="42" text-anchor="middle" font-size="15.5" font-weight="900" fill="#1d4ed8">ISO</text>
+    <text x="40" y="53.5" text-anchor="middle" font-size="8" font-weight="800" fill="#0f2354">9001:2015</text>
+    <text x="40" y="64" text-anchor="middle" font-size="5.5" font-weight="800" fill="#b45309" letter-spacing="0.5">CERTIFIED</text>
   </svg>
 `;
 
-export function getBrandInitials(name, fallback = "ES") {
+export function formatInstituteSplit(rawName = "", fallbackSub = "COMPUTER TRAINING CENTRE") {
+  const clean = String(rawName || "").trim();
+  if (!clean || clean === "My Educational Institute") {
+    return { main: "DIGITAL TECH", sub: fallbackSub };
+  }
+  const m = /^(digital\s*tech)\s+(.+)$/i.exec(clean);
+  if (m) {
+    return { main: m[1].toUpperCase(), sub: m[2].trim().toUpperCase() };
+  }
+  if (/^digital\s*tech$/i.test(clean)) {
+    return { main: "DIGITAL TECH", sub: fallbackSub };
+  }
+  return { main: clean, sub: "" };
+}
+
+export function getEffectiveLogoUrl(customLogo) {
+  return customLogo && String(customLogo).trim() ? String(customLogo).trim() : DEFAULT_LOGO_URL;
+}
+
+export function getBrandInitials(name, fallback = "DT") {
   const words = String(name || "").trim().split(/\s+/).filter(Boolean);
   if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
   return fallback;
 }
 
+let lastAppliedLogoSrc = "";
+
 export function applyLogoBranding(logoDataUrl, instituteName = "") {
-  const initials = escapeHtml(
-    getBrandInitials(instituteName || state.branding?.institute_name || state.settings?.institute_name, "ES")
-  );
-  document.querySelectorAll(".brand-logo-slot").forEach((el) => {
-    el.innerHTML = logoDataUrl ? `<img src="${escapeHtml(logoDataUrl)}" alt="Logo" />` : initials;
-  });
+  const src = getEffectiveLogoUrl(logoDataUrl);
+  const alt = escapeHtml(instituteName || "DIGITAL TECH");
+  if (src !== lastAppliedLogoSrc) {
+    lastAppliedLogoSrc = src;
+    document.querySelectorAll(".brand-logo-slot").forEach((el) => {
+      el.innerHTML = `<img src="${escapeHtml(src)}" alt="${alt}" decoding="async" />`;
+    });
+  }
   const certLogo = $("cert-logo-slot");
   if (certLogo) {
-    certLogo.innerHTML = logoDataUrl
-      ? `<img src="${escapeHtml(logoDataUrl)}" alt="Institute Logo" style="width:64px;height:64px;object-fit:contain;border-radius:8px;" />`
-      : DEFAULT_CERT_EMBLEM_SVG;
+    certLogo.innerHTML = `<img src="${escapeHtml(src)}" alt="${alt}" class="cert-inst-logo" decoding="async" />`;
   }
 }
 
 export function applyGlobalBranding(b = {}) {
   state.branding = { ...state.branding, ...b };
-  const instName = b.institute_name || state.settings?.institute_name || "";
-  const swTitle = b.software_title || state.settings?.software_title || "Exam Suite";
+  const rawInst = b.institute_name || state.settings?.institute_name || "";
+  const instName = (!rawInst || rawInst === "My Educational Institute") ? "DIGITAL TECH" : rawInst;
   const tagline = b.institute_tagline ?? state.settings?.institute_tagline ?? "";
   const logo = b.institute_logo ?? state.settings?.institute_logo ?? "";
   const tpl = b.certificate_template || state.settings?.certificate_template || localStorage.getItem("dt_cert_template") || "classic-gold";
 
-  if (instName) {
-    $("login-institute-name").textContent = instName;
-    $("cert-institute").textContent = instName;
+  const split = formatInstituteSplit(instName, "COMPUTER TRAINING CENTRE");
+  const subLabel = split.sub || tagline || "COMPUTER TRAINING CENTRE";
+
+  if ($("login-software-title")) $("login-software-title").textContent = split.main;
+  if ($("login-institute-name")) $("login-institute-name").textContent = subLabel;
+  if ($("login-showcase-institute")) $("login-showcase-institute").textContent = instName;
+  if ($("dash-hero-institute")) $("dash-hero-institute").textContent = instName;
+  if ($("admin-showcase-institute")) $("admin-showcase-institute").textContent = instName;
+
+  if ($("sidebar-title")) $("sidebar-title").textContent = split.main;
+  if ($("sidebar-subtitle")) $("sidebar-subtitle").textContent = subLabel;
+  if ($("stu-shell-title")) $("stu-shell-title").textContent = instName;
+  if ($("admin-gate-title")) $("admin-gate-title").textContent = instName;
+  document.title = instName;
+
+  if ($("cert-institute")) $("cert-institute").textContent = split.main;
+  if ($("cert-institute-sub")) $("cert-institute-sub").textContent = subLabel;
+
+  if ($("login-showcase-tagline")) {
+    $("login-showcase-tagline").textContent = tagline || "Interactive Computerized Assessment & Certification Platform";
   }
-  if (swTitle) {
-    $("login-software-title").textContent = swTitle;
-    $("sidebar-title").textContent = swTitle;
-    $("stu-shell-title").textContent = swTitle;
-    document.title = swTitle;
-  }
-  if ($("sidebar-subtitle")) {
-    $("sidebar-subtitle").textContent = instName || "Control Panel";
+  if ($("dash-hero-tagline")) {
+    $("dash-hero-tagline").textContent = tagline || "Interactive MCQ Examination, AI Question Studio & Multi-PC LAN Lab";
   }
   if ($("cert-tagline")) {
     $("cert-tagline").textContent = tagline;
@@ -100,8 +139,10 @@ export function initTheme() {
 }
 
 export function startClock() {
+  const el = $("live-clock");
+  if (!el) return;
   const update = () => {
-    $("live-clock").textContent = new Date().toLocaleString("en-IN", {
+    el.textContent = new Date().toLocaleString("en-IN", {
       day: "2-digit", month: "short", year: "numeric",
       hour: "2-digit", minute: "2-digit", second: "2-digit",
     });
@@ -136,6 +177,11 @@ export async function refreshCourses() {
         ? list.map((c) => `<span class="course-chip">${escapeHtml(c)} <button type="button" data-del-course="${escapeHtml(c)}" title="Remove course" aria-label="Remove ${escapeHtml(c)}">&times;</button></span>`).join("")
         : `<span class="muted small">No courses added yet.</span>`;
     }
+    const showcaseCourses = $("login-courses-showcase");
+    if (showcaseCourses) {
+      showcaseCourses.innerHTML = list.slice(0, 6).map((c) => `<span class="showcase-course-pill">${escapeHtml(c)}</span>`).join("");
+      showcaseCourses.classList.toggle("hidden", !list.length);
+    }
   } catch {}
 }
 
@@ -167,7 +213,5 @@ export async function refreshSubjects() {
     const activeSubjects = list.filter((s) => (state.subjectCounts[s] || 0) > 0);
     examSel.innerHTML = `<option value="ALL">All Subjects</option>` + activeSubjects.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)} (${state.subjectCounts[s]})</option>`).join("");
     examSel.value = activeSubjects.includes(currExam) || currExam === "ALL" ? currExam : "ALL";
-  } catch {
-    // Ignore when logged out
-  }
+  } catch {}
 }

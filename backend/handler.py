@@ -136,6 +136,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "certificate_template": settings.get("certificate_template", "classic-gold"),
                     "cert_sign_left": settings.get("cert_sign_left", "Controller of Examinations"),
                     "cert_sign_right": settings.get("cert_sign_right", "Director / Principal"),
+                    "auth_signature": settings.get("auth_signature", ""),
                     "requires_exam_pin": bool(settings.get("exam_pin", "").strip()),
                     "admin_host_only": settings.get("admin_host_only", "0") == "1",
                     "is_default_admin": is_default_admin,
@@ -171,6 +172,47 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 subjects_count = cur.execute("SELECT COUNT(DISTINCT subject) FROM questions").fetchone()[0]
                 results_count = cur.execute("SELECT COUNT(*) FROM results").fetchone()[0]
                 pass_count = cur.execute("SELECT COUNT(*) FROM results WHERE result_status = 'PASS'").fetchone()[0]
+                fail_count = max(0, results_count - pass_count)
+                avg_row = cur.execute("SELECT COALESCE(AVG(percentage), 0) AS avg_pct FROM results").fetchone()
+                avg_percentage = round(float(avg_row["avg_pct"] or 0), 1) if results_count else 0
+
+                tier_row = cur.execute("""
+                    SELECT
+                        COALESCE(SUM(CASE WHEN result_status = 'PASS' AND percentage >= 75 THEN 1 ELSE 0 END), 0) AS distinction,
+                        COALESCE(SUM(CASE WHEN result_status = 'PASS' AND percentage >= 60 AND percentage < 75 THEN 1 ELSE 0 END), 0) AS first_div,
+                        COALESCE(SUM(CASE WHEN result_status = 'PASS' AND percentage < 60 THEN 1 ELSE 0 END), 0) AS pass_only,
+                        COALESCE(SUM(CASE WHEN result_status != 'PASS' THEN 1 ELSE 0 END), 0) AS fail
+                    FROM results
+                """).fetchone()
+
+                course_rows = cur.execute(
+                    "SELECT COALESCE(NULLIF(TRIM(course), ''), 'General') AS course, COUNT(*) AS cnt FROM students GROUP BY COALESCE(NULLIF(TRIM(course), ''), 'General') ORDER BY cnt DESC"
+                ).fetchall()
+
+                q_stats_rows = cur.execute(
+                    "SELECT subject, COUNT(*) AS questions, COALESCE(SUM(marks), COUNT(*)) AS marks FROM questions GROUP BY subject ORDER BY questions DESC"
+                ).fetchall()
+                r_stats_rows = cur.execute("""
+                    SELECT subject, COUNT(*) AS attempts,
+                           COALESCE(AVG(percentage), 0) AS avg_pct,
+                           COALESCE(SUM(CASE WHEN result_status = 'PASS' THEN 1 ELSE 0 END), 0) AS passed
+                    FROM results GROUP BY subject
+                """).fetchall()
+                r_map = {r["subject"]: dict(r) for r in r_stats_rows}
+                subject_stats = []
+                for row in q_stats_rows:
+                    subj = row["subject"]
+                    rm = r_map.get(subj, {})
+                    att = rm.get("attempts", 0)
+                    subject_stats.append({
+                        "subject": subj,
+                        "questions": row["questions"],
+                        "marks": row["marks"],
+                        "attempts": att,
+                        "avg_pct": round(float(rm.get("avg_pct", 0)), 1) if att else 0,
+                        "pass_rate": round((rm.get("passed", 0) / att) * 100, 1) if att else 0,
+                    })
+
                 recent_results = [dict(r) for r in cur.execute("SELECT * FROM results ORDER BY id DESC LIMIT 6").fetchall()]
                 settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()}
                 self._send_json(200, {
@@ -178,7 +220,13 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "questions_count": questions_count,
                     "subjects_count": subjects_count,
                     "results_count": results_count,
+                    "pass_count": pass_count,
+                    "fail_count": fail_count,
                     "pass_rate": round((pass_count / results_count) * 100, 1) if results_count else 0,
+                    "avg_percentage": avg_percentage,
+                    "grade_tiers": dict(tier_row) if tier_row else {"distinction": 0, "first_div": 0, "pass_only": 0, "fail": 0},
+                    "course_counts": [{"course": r["course"], "count": r["cnt"]} for r in course_rows],
+                    "subject_stats": subject_stats,
                     "recent_results": recent_results,
                     "settings": settings,
                     "lan_url": f"http://{cfg.get_lan_ip()}:{cfg.ACTIVE_PORT}",
@@ -201,7 +249,10 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "results": results,
                     "audit_logs": audit_logs,
                     "institute_name": settings.get("institute_name", cfg.DEFAULT_INSTITUTE_NAME),
+                    "institute_tagline": settings.get("institute_tagline", ""),
                     "institute_logo": settings.get("institute_logo", ""),
+                    "auth_signature": settings.get("auth_signature", ""),
+                    "cert_sign_right": settings.get("cert_sign_right", "Director / Principal"),
                     "certificate_prefix": settings.get("certificate_prefix", cfg.DEFAULT_CERT_PREFIX),
                 })
 
@@ -1121,6 +1172,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if "institute_logo" in data and len(str(data["institute_logo"])) > 2_000_000:
                     self._send_json(400, {"error": "Logo image is too large (max ~1.5 MB)."})
                     return
+                if "auth_signature" in data and len(str(data["auth_signature"])) > 2_000_000:
+                    self._send_json(400, {"error": "Signature image is too large (max ~1.5 MB)."})
+                    return
 
                 allowed_keys = [
                     "institute_name", "software_title", "institute_tagline", "institute_logo",
@@ -1128,7 +1182,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "negative_marking", "shuffle_questions", "shuffle_options",
                     "lock_previous_questions", "require_answer_before_next",
                     "exam_pin", "certificate_prefix", "certificate_template",
-                    "cert_sign_left", "cert_sign_right", "admin_host_only",
+                    "cert_sign_left", "cert_sign_right", "auth_signature", "admin_host_only",
                 ]
                 for key in allowed_keys:
                     if key in data:

@@ -24,51 +24,42 @@ export const I18N = {
     submit_exam: "Submit Exam",
     skip_q_title: "Skip Question?",
     skip_q_msg: "You haven't selected an answer for this question. Are you sure you want to skip it?",
-  },
-  hi: {
-    nav_dashboard: "डैशबोर्ड",
-    nav_students: "स्टूडेंट्स",
-    nav_questions: "सवाल बैंक",
-    nav_exam: "एग्जाम लें",
-    nav_results: "रिज़ल्ट रिपोर्ट",
-    nav_certificates: "सर्टिफिकेट",
-    nav_settings: "एग्जाम सेटिंग्स",
-    sign_out: "लॉग आउट",
-    stu_tab_exam: "एग्जाम दें",
-    stu_tab_results: "मेरे रिज़ल्ट",
-    stu_tab_profile: "मेरी प्रोफाइल",
-    tab_stu_login: "स्टूडेंट लॉगिन",
-    tab_stu_reg: "नया रजिस्ट्रेशन",
-    tab_admin_login: "एडमिन / टीचर",
-    roll_label: "स्टूडेंट रोल नंबर *",
-    stu_pwd_label: "पासवर्ड *",
-    enter_exam_portal: "एग्जाम पोर्टल खोलें",
-    forgot_note: "रोल नंबर या पासवर्ड भूल गए? अपने टीचर / एडमिन से पूछें।",
-    prev_q: "← पिछला सवाल",
-    clear_q: "हटाएं",
-    next_q: "अगला सवाल →",
-    submit_exam: "एग्जाम सबमिट करें",
-    skip_q_title: "सवाल छोड़ें?",
-    skip_q_msg: "आपने अभी कोई ऑप्शन नहीं चुना है। क्या आप पक्का यह सवाल छोड़ना चाहते हैं?",
+    hero_badge: "Interactive Assessment & Lab Suite",
+    hero_title: "Smart Computerized Exams & Skill Evaluation",
+    hero_sub: "Run timed MCQ assessments across your entire institute LAN, track student mastery, generate AI question banks, and issue verified certificates.",
+    hero_cta_exam: "Conduct Exam",
+    hero_cta_ai: "AI Question Studio",
+    wf_title: "4-Step Exam Lifecycle",
+    wf_sub: "Everything needed to run an institute examination",
+    wf_1_title: "Register Students",
+    wf_1_desc: "Manage profiles, batches & roll numbers",
+    wf_2_title: "Build Question Bank",
+    wf_2_desc: "Manual entry, AI Generator & File Extractor",
+    wf_3_title: "Conduct Exam",
+    wf_3_desc: "Timed test with anti-cheat monitoring",
+    wf_4_title: "Review & Certify",
+    wf_4_desc: "Instant answer review & printable certificates",
+    dash_analytics_title: "Exam Performance & Pass Ratio",
+    dash_coverage_title: "Subject Bank & Course Distribution",
+    dash_catalog_title: "Subject Assessment Catalog",
+    dash_recent_title: "Recent Exam Results",
+    stu_welcome_sub: "Select a subject below to begin your timed MCQ assessment.",
+    stu_history_title: "My Exam History",
+    stu_history_sub: "Click Review to inspect your answers and mistakes",
   },
 };
 
 export function getLang() {
-  return localStorage.getItem("dt_lang") || "en";
+  return "en";
 }
 
 export function t(key) {
-  const lang = getLang();
-  return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+  return I18N.en[key] || key;
 }
 
-export function applyLanguage(lang) {
-  const mode = lang === "hi" ? "hi" : "en";
-  localStorage.setItem("dt_lang", mode);
-  document.documentElement.setAttribute("lang", mode);
-  document.querySelectorAll(".lang-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.langSet === mode);
-  });
+export function applyLanguage() {
+  document.documentElement.setAttribute("lang", "en");
+  localStorage.removeItem("dt_lang");
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.dataset.i18n;
     if (key) el.textContent = t(key);
@@ -76,8 +67,5 @@ export function applyLanguage(lang) {
 }
 
 export function initLanguage() {
-  applyLanguage(getLang());
-  document.querySelectorAll(".lang-btn").forEach((btn) => {
-    btn.addEventListener("click", () => applyLanguage(btn.dataset.langSet));
-  });
+  applyLanguage();
 }

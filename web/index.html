@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <div id="print-sandbox" class="print-sandbox" aria-hidden="true"></div>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <!-- Confirmation Modal -->
@@ -59,16 +60,94 @@
     </div>
   </div>
 
-  <!-- Student Profile Modal (Admin View) -->
+  <!-- Student Profile & ID Card Modal (Admin View) -->
   <div id="student-profile-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card modal-lg">
-      <div class="modal-header">
-        <h3>Student Profile &amp; Exam History</h3>
+      <div class="modal-header no-print">
+        <div class="profile-modal-head-left">
+          <h3>Student Profile &amp; ID Card</h3>
+          <div class="tab-bar" role="tablist">
+            <button type="button" class="tab-btn active" data-admin-profile-tab="profile">Profile &amp; History</button>
+            <button type="button" class="tab-btn" data-admin-profile-tab="idcard">Student ID Card</button>
+          </div>
+        </div>
         <button type="button" class="btn-icon" data-close-modal="student-profile-modal" aria-label="Close">&times;</button>
       </div>
       <div id="admin-student-profile-body" class="stack-md"></div>
-      <div class="modal-actions">
+      <div id="admin-student-idcard-body" class="stack-md hidden"></div>
+      <div class="modal-actions no-print">
         <button type="button" class="btn btn-primary" data-close-modal="student-profile-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Authorized Signature Studio Modal (Auto-Crop & Enhance) -->
+  <div id="signature-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3>Authorized Signature Studio</h3>
+          <p class="muted small">Upload any signature photo — auto-cropped, transparent &amp; ink-enhanced</p>
+        </div>
+        <button type="button" class="btn-icon" data-close-modal="signature-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="stack-md">
+        <div class="file-picker-wrap">
+          <input id="sig-file-input" type="file" accept="image/*" class="hidden-file-input" />
+          <label for="sig-file-input" class="btn btn-primary btn-sm">Choose Signature Image</label>
+          <span id="sig-file-name" class="muted small">Upload photo or scan of signature</span>
+        </div>
+
+        <div class="sig-preview-stage">
+          <img id="sig-preview-img" class="hidden" alt="Processed Signature Preview" />
+          <div id="sig-preview-empty" class="muted small">Auto-cropped &amp; enhanced signature preview will appear here</div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="sig-ink-mode">Ink Style</label>
+            <select id="sig-ink-mode">
+              <option value="blue" selected>Royal Blue Pen Ink</option>
+              <option value="black">Deep Black Ink</option>
+              <option value="original">Original Ink (Enhanced)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sig-threshold">Background Removal (<span id="sig-threshold-val">205</span>)</label>
+            <input id="sig-threshold" type="range" min="110" max="245" value="205" />
+          </div>
+          <div class="form-group">
+            <div class="actions-between">
+              <label for="sig-tilt">Straighten / Tilt (<span id="sig-tilt-val">0</span>&deg;)</label>
+              <button type="button" id="btn-sig-tilt-reset" class="btn-icon small" style="color:var(--accent);">Reset</button>
+            </div>
+            <input id="sig-tilt" type="range" min="-25" max="25" step="0.5" value="0" />
+          </div>
+          <div class="form-group" id="sig-scope-group">
+            <label for="sig-save-scope">Apply Signature To</label>
+            <select id="sig-save-scope">
+              <option value="default">Save as Default (Settings &amp; All Cards)</option>
+              <option value="student">This Student ID Card Only</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sig-edit-controls">
+          <label class="checkbox-row" style="flex:1;">
+            <input id="sig-bold-chk" type="checkbox" />
+            <span>Bolden Pen Strokes</span>
+          </label>
+          <button type="button" id="btn-sig-rotate-left" class="btn btn-sm btn-secondary">&#8634; Rotate Left</button>
+          <button type="button" id="btn-sig-rotate-right" class="btn btn-sm btn-secondary">&#8635; Rotate Right</button>
+        </div>
+
+        <div class="modal-actions" style="justify-content:space-between;">
+          <button type="button" id="btn-sig-remove" class="btn btn-sm btn-danger">Remove Saved Signature</button>
+          <div class="btn-group">
+            <button type="button" class="btn btn-secondary" data-close-modal="signature-modal">Cancel</button>
+            <button type="button" id="btn-sig-save" class="btn btn-primary" disabled>Save &amp; Apply Signature</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -237,11 +316,7 @@
 
   <!-- ================= LOGIN VIEW ================= -->
   <section id="login-view" class="login-screen">
-    <div class="login-topbar" style="display:flex;gap:0.5rem;align-items:center;">
-      <div class="theme-switcher" role="group" aria-label="Language">
-        <button type="button" class="lang-btn" data-lang-set="en">EN</button>
-        <button type="button" class="lang-btn" data-lang-set="hi">हिंदी</button>
-      </div>
+    <div class="login-topbar">
       <div class="theme-switcher" role="group" aria-label="Theme">
         <button type="button" class="theme-btn" data-theme-set="light">Light</button>
         <button type="button" class="theme-btn" data-theme-set="dark">Dark</button>
@@ -249,109 +324,145 @@
       </div>
     </div>
 
-    <div class="login-card">
-      <div class="login-brand">
-        <div class="brand-badge brand-logo-slot">ES</div>
-        <div>
-          <h1 id="login-software-title">Exam Suite</h1>
-          <p id="login-institute-name" class="muted small">Examination &amp; Assessment Portal</p>
+    <div class="auth-showcase-shell">
+      <aside class="auth-showcase-panel">
+        <div class="showcase-brand-row">
+          <div class="brand-badge lg brand-logo-slot">DT</div>
+          <div>
+            <span class="showcase-eyebrow">Official Assessment Portal</span>
+            <strong id="login-showcase-institute">DIGITAL TECH</strong>
+          </div>
         </div>
+
+        <div class="showcase-copy">
+          <h2>Interactive Learning &amp; Skill Certification</h2>
+          <p id="login-showcase-tagline">Interactive Computerized Assessment &amp; Certification Platform</p>
+        </div>
+
+        <div id="login-illustration-slot" class="showcase-illustration"></div>
+
+        <div class="showcase-features">
+          <div class="showcase-feat">
+            <span class="showcase-feat-dot"></span>
+            <span>Timed Anti-Cheat MCQ Tests</span>
+          </div>
+          <div class="showcase-feat">
+            <span class="showcase-feat-dot"></span>
+            <span>Instant Answer Sheet Review</span>
+          </div>
+          <div class="showcase-feat">
+            <span class="showcase-feat-dot"></span>
+            <span>Bilingual EN &amp; हिंदी Interface</span>
+          </div>
+          <div class="showcase-feat">
+            <span class="showcase-feat-dot"></span>
+            <span>Verified Achievement Certificates</span>
+          </div>
+        </div>
+
+        <div id="login-courses-showcase" class="showcase-courses hidden"></div>
+      </aside>
+
+      <div class="login-card">
+        <div class="login-brand">
+          <div class="brand-badge brand-logo-slot">DT</div>
+          <div>
+            <h1 id="login-software-title">DIGITAL TECH</h1>
+            <p id="login-institute-name" class="muted small">Examination &amp; Assessment Portal</p>
+          </div>
+        </div>
+
+        <div class="role-tabs" role="tablist">
+          <button type="button" class="role-tab active" data-login-tab="student" data-i18n="tab_stu_login">Student Login</button>
+          <button type="button" class="role-tab" data-login-tab="register" data-i18n="tab_stu_reg">Register Student</button>
+        </div>
+
+        <!-- Student Login Form -->
+        <form id="student-login-form" class="stack-md">
+          <div class="form-group">
+            <label for="stu-login-roll" data-i18n="roll_label">Student Roll Number *</label>
+            <input id="stu-login-roll" type="text" placeholder="e.g. 123" autocomplete="off" required />
+          </div>
+          <div id="stu-login-pwd-group" class="form-group">
+            <label for="stu-login-password" data-i18n="stu_pwd_label">Student Password *</label>
+            <input id="stu-login-password" type="password" placeholder="Enter your password" autocomplete="off" />
+          </div>
+          <div id="stu-setup-pwd-group" class="form-group hidden">
+            <div class="actions-between">
+              <label for="stu-setup-password">Create Personal Password (First-Time Setup) *</label>
+              <button type="button" id="btn-gen-setup-pwd" class="btn-icon small" style="color:var(--accent);">Generate</button>
+            </div>
+            <input id="stu-setup-password" type="password" placeholder="Min 4 characters (save this safely)" autocomplete="off" />
+          </div>
+          <div id="stu-pin-group" class="form-group hidden">
+            <label for="stu-login-pin">Exam Access PIN</label>
+            <input id="stu-login-pin" type="password" placeholder="Enter PIN provided by teacher" autocomplete="off" />
+          </div>
+          <div id="stu-login-error" class="alert alert-error hidden"></div>
+          <button type="submit" class="btn btn-primary btn-block" data-i18n="enter_exam_portal">Enter Exam Portal</button>
+          <p class="muted small text-center" data-i18n="forgot_note">Forgot Roll No or Password? Ask your teacher / admin.</p>
+        </form>
+
+        <!-- Student Self-Registration Form -->
+        <form id="student-register-form" class="stack-md hidden">
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="reg-stu-name">Full Name *</label>
+              <input id="reg-stu-name" type="text" placeholder="Your full name" required />
+            </div>
+            <div class="form-group">
+              <label for="reg-stu-father">Father's Name *</label>
+              <input id="reg-stu-father" type="text" placeholder="Father's full name" required />
+            </div>
+            <div class="form-group">
+              <label for="reg-stu-mobile">Mobile Number *</label>
+              <input id="reg-stu-mobile" type="tel" placeholder="10-digit mobile" required />
+            </div>
+            <div class="form-group">
+              <label for="reg-stu-roll">Roll Number *</label>
+              <input id="reg-stu-roll" type="text" placeholder="Assigned roll no" required />
+            </div>
+            <div class="form-group">
+              <label for="reg-stu-course">Course / Class *</label>
+              <select id="reg-stu-course" required></select>
+            </div>
+            <div class="form-group">
+              <label for="reg-stu-batch">Batch (Optional)</label>
+              <input id="reg-stu-batch" type="text" placeholder="e.g. Morning 9 AM" />
+            </div>
+          </div>
+          <div class="form-group">
+            <div class="actions-between">
+              <label for="reg-stu-password">Create Account Password *</label>
+              <button type="button" id="btn-gen-reg-pwd" class="btn-icon small" style="color:var(--accent);">Generate Password</button>
+            </div>
+            <input id="reg-stu-password" type="password" placeholder="Min 4 characters (required for every login)" minlength="4" autocomplete="off" required />
+            <span id="reg-pwd-generated-hint" class="muted small hidden"></span>
+          </div>
+          <div class="form-group">
+            <label>Your Photo (Optional)</label>
+            <div class="file-picker-wrap">
+              <div id="reg-photo-preview" class="avatar-circle">?</div>
+              <input id="reg-photo-file" type="file" accept="image/*" class="hidden-file-input" />
+              <label for="reg-photo-file" class="btn btn-secondary btn-sm">Upload Photo</label>
+              <span id="reg-photo-name" class="muted small">No file selected</span>
+              <input id="reg-stu-photo" type="hidden" />
+            </div>
+          </div>
+          <div id="reg-pin-group" class="form-group hidden">
+            <label for="reg-stu-pin">Exam Access PIN *</label>
+            <input id="reg-stu-pin" type="password" placeholder="Enter institute Exam PIN" autocomplete="off" />
+          </div>
+          <div id="stu-reg-error" class="alert alert-error hidden"></div>
+          <button type="submit" class="btn btn-primary btn-block">Register &amp; Enter Portal</button>
+        </form>
       </div>
-
-      <div class="role-tabs" role="tablist">
-        <button type="button" class="role-tab active" data-login-tab="student" data-i18n="tab_stu_login">Student Login</button>
-        <button type="button" class="role-tab" data-login-tab="register" data-i18n="tab_stu_reg">Register Student</button>
-      </div>
-
-      <!-- Student Login Form -->
-      <form id="student-login-form" class="stack-md">
-        <div class="form-group">
-          <label for="stu-login-roll" data-i18n="roll_label">Student Roll Number *</label>
-          <input id="stu-login-roll" type="text" placeholder="e.g. 123" autocomplete="off" required />
-        </div>
-        <div id="stu-login-pwd-group" class="form-group">
-          <label for="stu-login-password" data-i18n="stu_pwd_label">Student Password *</label>
-          <input id="stu-login-password" type="password" placeholder="Enter your password" autocomplete="off" />
-        </div>
-        <div id="stu-setup-pwd-group" class="form-group hidden">
-          <div class="actions-between">
-            <label for="stu-setup-password">Create Personal Password (First-Time Setup) *</label>
-            <button type="button" id="btn-gen-setup-pwd" class="btn-icon small" style="color:var(--accent);">Generate</button>
-          </div>
-          <input id="stu-setup-password" type="password" placeholder="Min 4 characters (save this safely)" autocomplete="off" />
-        </div>
-        <div id="stu-pin-group" class="form-group hidden">
-          <label for="stu-login-pin">Exam Access PIN</label>
-          <input id="stu-login-pin" type="password" placeholder="Enter PIN provided by teacher" autocomplete="off" />
-        </div>
-        <div id="stu-login-error" class="alert alert-error hidden"></div>
-        <button type="submit" class="btn btn-primary btn-block" data-i18n="enter_exam_portal">Enter Exam Portal</button>
-        <p class="muted small text-center" data-i18n="forgot_note">Forgot Roll No or Password? Ask your teacher / admin.</p>
-      </form>
-
-      <!-- Student Self-Registration Form -->
-      <form id="student-register-form" class="stack-md hidden">
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label for="reg-stu-name">Full Name *</label>
-            <input id="reg-stu-name" type="text" placeholder="Your full name" required />
-          </div>
-          <div class="form-group">
-            <label for="reg-stu-father">Father's Name *</label>
-            <input id="reg-stu-father" type="text" placeholder="Father's full name" required />
-          </div>
-          <div class="form-group">
-            <label for="reg-stu-mobile">Mobile Number *</label>
-            <input id="reg-stu-mobile" type="tel" placeholder="10-digit mobile" required />
-          </div>
-          <div class="form-group">
-            <label for="reg-stu-roll">Roll Number *</label>
-            <input id="reg-stu-roll" type="text" placeholder="Assigned roll no" required />
-          </div>
-          <div class="form-group">
-            <label for="reg-stu-course">Course / Class *</label>
-            <select id="reg-stu-course" required></select>
-          </div>
-          <div class="form-group">
-            <label for="reg-stu-batch">Batch (Optional)</label>
-            <input id="reg-stu-batch" type="text" placeholder="e.g. Morning 9 AM" />
-          </div>
-        </div>
-        <div class="form-group">
-          <div class="actions-between">
-            <label for="reg-stu-password">Create Account Password *</label>
-            <button type="button" id="btn-gen-reg-pwd" class="btn-icon small" style="color:var(--accent);">Generate Password</button>
-          </div>
-          <input id="reg-stu-password" type="password" placeholder="Min 4 characters (required for every login)" minlength="4" autocomplete="off" required />
-          <span id="reg-pwd-generated-hint" class="muted small hidden"></span>
-        </div>
-        <div class="form-group">
-          <label>Your Photo (Optional)</label>
-          <div class="file-picker-wrap">
-            <div id="reg-photo-preview" class="avatar-circle">?</div>
-            <input id="reg-photo-file" type="file" accept="image/*" class="hidden-file-input" />
-            <label for="reg-photo-file" class="btn btn-secondary btn-sm">Upload Photo</label>
-            <span id="reg-photo-name" class="muted small">No file selected</span>
-            <input id="reg-stu-photo" type="hidden" />
-          </div>
-        </div>
-        <div id="reg-pin-group" class="form-group hidden">
-          <label for="reg-stu-pin">Exam Access PIN *</label>
-          <input id="reg-stu-pin" type="password" placeholder="Enter institute Exam PIN" autocomplete="off" />
-        </div>
-        <div id="stu-reg-error" class="alert alert-error hidden"></div>
-        <button type="submit" class="btn btn-primary btn-block">Register &amp; Enter Portal</button>
-      </form>
     </div>
   </section>
 
   <!-- ================= DEDICATED ADMIN GATE VIEW (/admin) ================= -->
   <section id="admin-gate-view" class="login-screen hidden">
-    <div class="login-topbar" style="display:flex;gap:0.5rem;align-items:center;">
-      <div class="theme-switcher" role="group" aria-label="Language">
-        <button type="button" class="lang-btn" data-lang-set="en">EN</button>
-        <button type="button" class="lang-btn" data-lang-set="hi">हिंदी</button>
-      </div>
+    <div class="login-topbar">
       <div class="theme-switcher" role="group" aria-label="Theme">
         <button type="button" class="theme-btn" data-theme-set="light">Light</button>
         <button type="button" class="theme-btn" data-theme-set="dark">Dark</button>
@@ -359,29 +470,67 @@
       </div>
     </div>
 
-    <div class="login-card">
-      <div class="login-brand">
-        <div class="brand-badge brand-logo-slot">ES</div>
-        <div>
-          <h1 id="admin-gate-title">Admin Control Gate</h1>
-          <p id="admin-gate-sub" class="muted small">Protected Teacher &amp; Institute Portal</p>
+    <div class="auth-showcase-shell">
+      <aside class="auth-showcase-panel">
+        <div class="showcase-brand-row">
+          <div class="brand-badge lg brand-logo-slot">DT</div>
+          <div>
+            <span class="showcase-eyebrow">Educator &amp; Lab Controller</span>
+            <strong id="admin-showcase-institute">DIGITAL TECH</strong>
+          </div>
         </div>
-      </div>
 
-      <form id="admin-login-form" class="stack-md">
-        <div class="form-group">
-          <label for="login-username">Admin Username *</label>
-          <input id="login-username" type="text" placeholder="Enter admin username" autocomplete="off" required />
+        <div class="showcase-copy">
+          <h2>Run Classroom Exams Like a Modern Academy</h2>
+          <p>Centralized question bank, AI MCQ studio, live LAN proctoring, analytics, and instant certificates.</p>
         </div>
-        <div class="form-group">
-          <label for="login-password">Admin Password *</label>
-          <input id="login-password" type="password" placeholder="Enter password" autocomplete="off" required />
+
+        <div id="admin-illustration-slot" class="showcase-illustration"></div>
+
+        <div class="showcase-features">
+          <div class="showcase-feat">
+            <span class="showcase-feat-dot"></span>
+            <span>Multi-PC Wi-Fi / LAN Exam Hosting</span>
+          </div>
+          <div class="showcase-feat">
+            <span class="showcase-feat-dot"></span>
+            <span>AI Question Generator &amp; Extractor</span>
+          </div>
+          <div class="showcase-feat">
+            <span class="showcase-feat-dot"></span>
+            <span>Course &amp; Student Audit Logs</span>
+          </div>
+          <div class="showcase-feat">
+            <span class="showcase-feat-dot"></span>
+            <span>Print-Ready Official Certificates</span>
+          </div>
         </div>
-        <div id="login-error" class="alert alert-error hidden"></div>
-        <button type="submit" class="btn btn-primary btn-block">Sign In to Admin Suite</button>
-        <p id="default-admin-hint" class="muted small text-center hidden">Initial setup credentials: <code>admin</code> / <code>1234</code></p>
-        <button type="button" id="btn-back-student-portal" class="btn btn-ghost btn-sm btn-block">&larr; Back to Student Exam Portal</button>
-      </form>
+      </aside>
+
+      <div class="login-card">
+        <div class="login-brand">
+          <div class="brand-badge brand-logo-slot">DT</div>
+          <div>
+            <h1 id="admin-gate-title">DIGITAL TECH</h1>
+            <p id="admin-gate-sub" class="muted small">Protected Teacher &amp; Institute Portal</p>
+          </div>
+        </div>
+
+        <form id="admin-login-form" class="stack-md">
+          <div class="form-group">
+            <label for="login-username">Admin Username *</label>
+            <input id="login-username" type="text" placeholder="Enter admin username" autocomplete="off" required />
+          </div>
+          <div class="form-group">
+            <label for="login-password">Admin Password *</label>
+            <input id="login-password" type="password" placeholder="Enter password" autocomplete="off" required />
+          </div>
+          <div id="login-error" class="alert alert-error hidden"></div>
+          <button type="submit" class="btn btn-primary btn-block">Sign In to Admin Suite</button>
+          <p id="default-admin-hint" class="muted small text-center hidden">Initial setup credentials: <code>admin</code> / <code>1234</code></p>
+          <button type="button" id="btn-back-student-portal" class="btn btn-ghost btn-sm btn-block">&larr; Back to Student Exam Portal</button>
+        </form>
+      </div>
     </div>
   </section>
 
@@ -389,9 +538,9 @@
   <div id="student-shell" class="student-shell hidden">
     <header class="topbar">
       <div class="topbar-brand-inline">
-        <div class="brand-badge sm brand-logo-slot">ES</div>
+        <div class="brand-badge sm brand-logo-slot">DT</div>
         <div>
-          <strong id="stu-shell-title">Student Portal</strong>
+          <strong id="stu-shell-title">DIGITAL TECH</strong>
           <span id="stu-shell-meta" class="muted small"></span>
         </div>
       </div>
@@ -403,10 +552,6 @@
       </div>
 
       <div class="topbar-right">
-        <div class="theme-switcher" role="group" aria-label="Language">
-          <button type="button" class="lang-btn" data-lang-set="en">EN</button>
-          <button type="button" class="lang-btn" data-lang-set="hi">हिंदी</button>
-        </div>
         <div class="theme-switcher" role="group" aria-label="Theme">
           <button type="button" class="theme-btn" data-theme-set="light">Light</button>
           <button type="button" class="theme-btn" data-theme-set="dark">Dark</button>
@@ -419,10 +564,11 @@
     <main id="student-main-host" class="main-content student-main">
       <!-- Student Tab: My Results -->
       <section id="stu-tab-results" class="stack-md hidden">
+        <div id="stu-results-summary" class="mini-kpi-strip"></div>
         <div class="card">
           <div class="card-header">
-            <h3>My Exam History</h3>
-            <span class="muted small">Click Review to inspect your answers and mistakes</span>
+            <h3 data-i18n="stu_history_title">My Exam History</h3>
+            <span class="muted small" data-i18n="stu_history_sub">Click Review to inspect your answers and mistakes</span>
           </div>
           <div id="stu-history-wrap"></div>
         </div>
@@ -439,10 +585,10 @@
   <div id="app-shell" class="app-shell hidden">
     <aside class="sidebar">
       <div class="sidebar-brand">
-        <div class="brand-badge brand-logo-slot">ES</div>
+        <div class="brand-badge brand-logo-slot">DT</div>
         <div class="brand-text">
-          <strong id="sidebar-title">Exam Suite</strong>
-          <span id="sidebar-subtitle" class="muted small">Control Panel</span>
+          <strong id="sidebar-title">DIGITAL TECH</strong>
+          <span id="sidebar-subtitle" class="muted small">Computer Training &amp; Assessment</span>
         </div>
       </div>
 
@@ -492,34 +638,98 @@
           <p id="page-subtitle" class="muted small"></p>
         </div>
         <div class="topbar-right">
-          <div class="theme-switcher" role="group" aria-label="Language">
-            <button type="button" class="lang-btn" data-lang-set="en">EN</button>
-            <button type="button" class="lang-btn" data-lang-set="hi">हिंदी</button>
-          </div>
           <div class="theme-switcher" role="group" aria-label="Theme">
             <button type="button" class="theme-btn" data-theme-set="light">Light</button>
             <button type="button" class="theme-btn" data-theme-set="dark">Dark</button>
             <button type="button" class="theme-btn" data-theme-set="system">System</button>
           </div>
           <span id="live-clock" class="clock-pill"></span>
+          <button id="btn-logout-mobile" type="button" class="btn btn-sm btn-secondary mobile-only-logout" data-i18n="sign_out">Sign Out</button>
         </div>
       </header>
 
       <main class="main-content">
         <!-- ===== DASHBOARD ===== -->
         <section id="view-dashboard" class="view active">
+          <!-- Academic Hero Showcase -->
+          <div class="edu-hero-card">
+            <div class="edu-hero-content">
+              <div class="edu-hero-eyebrow">
+                <span class="hero-pill-tag" data-i18n="hero_badge">Interactive Assessment &amp; Lab Suite</span>
+                <span id="dash-hero-institute" class="hero-inst-chip">Digital Tech Computer Training Centre</span>
+              </div>
+              <h2 class="edu-hero-title" data-i18n="hero_title">Smart Computerized Exams &amp; Skill Evaluation</h2>
+              <p id="dash-hero-tagline" class="edu-hero-sub" data-i18n="hero_sub">Run timed MCQ assessments across your entire institute LAN, track student mastery, generate AI question banks, and issue verified certificates.</p>
+              <div class="edu-hero-actions">
+                <button type="button" class="btn btn-primary hero-cta-btn" data-goto="exam">
+                  <span data-i18n="hero_cta_exam">Conduct Exam</span> &rarr;
+                </button>
+                <button type="button" id="dash-btn-ai-studio" class="btn btn-hero-ghost">
+                  <span data-i18n="hero_cta_ai">AI Question Studio</span>
+                </button>
+              </div>
+
+              <!-- Integrated Multi-PC LAN Bar -->
+              <div class="lan-inline-bar">
+                <div class="lan-inline-label">
+                  <span class="lan-live-dot"></span>
+                  <strong>Multi-PC Lab LAN:</strong>
+                </div>
+                <code id="dash-lan-url">http://127.0.0.1:5000</code>
+                <button id="btn-copy-lan" type="button" class="btn btn-sm btn-gold">Copy URL</button>
+              </div>
+            </div>
+
+            <div class="edu-hero-visual">
+              <div id="dash-hero-art" class="edu-hero-art"></div>
+              <div class="hero-float-stack">
+                <div class="hero-float-pill">
+                  <span class="float-icon-box blue">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+                  </span>
+                  <div>
+                    <strong id="hero-pill-questions">0+</strong>
+                    <span>Questions Ready</span>
+                  </div>
+                </div>
+                <div class="hero-float-pill">
+                  <span class="float-icon-box emerald">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                  </span>
+                  <div>
+                    <strong id="hero-pill-passrate">0%</strong>
+                    <span>Institute Pass Rate</span>
+                  </div>
+                </div>
+                <div class="hero-float-pill">
+                  <span class="float-icon-box amber">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.5 5.8 21 7 14 2 9.3 9 8.5 12 2"/></svg>
+                  </span>
+                  <div>
+                    <strong id="hero-pill-subjects">0</strong>
+                    <span>Active Subjects</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4 KPI Stat Cards -->
           <div class="stats-grid">
             <div class="stat-card">
               <span class="stat-label">Registered Students</span>
               <strong id="stat-students" class="stat-value">0</strong>
+              <span id="stat-students-sub" class="stat-sub">Enrolled learners</span>
             </div>
             <div class="stat-card">
               <span class="stat-label">Question Bank</span>
               <strong id="stat-questions" class="stat-value">0</strong>
+              <span id="stat-questions-sub" class="stat-sub">Verified MCQs</span>
             </div>
             <div class="stat-card">
               <span class="stat-label">Active Subjects</span>
               <strong id="stat-subjects" class="stat-value">0</strong>
+              <span id="stat-subjects-sub" class="stat-sub">Assessment modules</span>
             </div>
             <div class="stat-card">
               <span class="stat-label">Exams Completed</span>
@@ -528,49 +738,77 @@
             </div>
           </div>
 
-          <div class="card lan-banner">
-            <div>
-              <strong>Multi-PC Lab Mode Ready</strong>
-              <p class="muted small">Students on other PCs or tablets on the same Wi-Fi/LAN can open this URL to take exams simultaneously:</p>
-            </div>
-            <div class="lan-url-group">
-              <code id="dash-lan-url">http://127.0.0.1:5000</code>
-              <button id="btn-copy-lan" type="button" class="btn btn-sm btn-secondary">Copy URL</button>
-            </div>
-          </div>
-
-          <div class="card">
+          <!-- 4-Pillar Academic Workflow Strip -->
+          <div class="edu-pillars-strip">
             <div class="card-header">
-              <h3>Quick Start Workflow</h3>
-              <span class="muted small">4 steps to run an institute exam</span>
+              <div>
+                <h3 data-i18n="wf_title">4-Step Exam Lifecycle</h3>
+                <span class="muted small" data-i18n="wf_sub">Everything needed to run an institute examination</span>
+              </div>
             </div>
             <div class="workflow-grid">
               <button class="workflow-step" data-goto="students">
                 <span class="step-num">1</span>
-                <strong>Register Students</strong>
-                <span class="muted small">Add students &amp; roll numbers</span>
+                <strong data-i18n="wf_1_title">Register Students</strong>
+                <span class="muted small" data-i18n="wf_1_desc">Manage profiles, batches &amp; roll numbers</span>
               </button>
               <button class="workflow-step" data-goto="questions">
                 <span class="step-num">2</span>
-                <strong>Build Question Bank</strong>
-                <span class="muted small">Manual entry, AI Generator, or File Extractor</span>
+                <strong data-i18n="wf_2_title">Build Question Bank</strong>
+                <span class="muted small" data-i18n="wf_2_desc">Manual entry, AI Generator &amp; File Extractor</span>
               </button>
               <button class="workflow-step" data-goto="exam">
                 <span class="step-num">3</span>
-                <strong>Conduct Exam</strong>
-                <span class="muted small">Timed test with anti-cheat</span>
+                <strong data-i18n="wf_3_title">Conduct Exam</strong>
+                <span class="muted small" data-i18n="wf_3_desc">Timed test with anti-cheat monitoring</span>
               </button>
               <button class="workflow-step" data-goto="certificates">
                 <span class="step-num">4</span>
-                <strong>Review &amp; Certify</strong>
-                <span class="muted small">Answer sheets &amp; certificates</span>
+                <strong data-i18n="wf_4_title">Review &amp; Certify</strong>
+                <span class="muted small" data-i18n="wf_4_desc">Instant answer review &amp; printable certificates</span>
               </button>
             </div>
           </div>
 
+          <!-- Visual Analytics Row -->
+          <div class="dash-analytics-grid">
+            <div class="card">
+              <div class="card-header">
+                <h3 data-i18n="dash_analytics_title">Exam Performance &amp; Pass Ratio</h3>
+                <span id="dash-avg-pill" class="badge badge-info">Avg: 0%</span>
+              </div>
+              <div class="analytics-donut-layout">
+                <div id="dash-donut-wrap"></div>
+                <div id="dash-tiers-wrap" class="tiers-breakdown"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3 data-i18n="dash_coverage_title">Subject Bank &amp; Course Distribution</h3>
+                <button type="button" class="btn btn-sm btn-secondary" data-goto="questions">Manage Bank</button>
+              </div>
+              <div id="dash-subject-bars" class="subject-bars-list"></div>
+              <div id="dash-course-pills" class="course-dist-row"></div>
+            </div>
+          </div>
+
+          <!-- Subject Assessment Catalog -->
           <div class="card">
             <div class="card-header">
-              <h3>Recent Exam Results</h3>
+              <div>
+                <h3 data-i18n="dash_catalog_title">Subject Assessment Catalog</h3>
+                <span class="muted small">Click any subject module to open its question bank or launch an exam</span>
+              </div>
+              <button type="button" class="btn btn-sm btn-secondary" data-goto="questions">View All Subjects &rarr;</button>
+            </div>
+            <div id="dash-subject-catalog" class="subject-catalog-grid"></div>
+          </div>
+
+          <!-- Recent Results -->
+          <div class="card">
+            <div class="card-header">
+              <h3 data-i18n="dash_recent_title">Recent Exam Results</h3>
               <button class="btn btn-sm btn-secondary" data-goto="results">View All</button>
             </div>
             <div id="dashboard-recent-results"></div>
@@ -579,8 +817,14 @@
 
         <!-- ===== STUDENTS ===== -->
         <section id="view-students" class="view">
+          <div id="students-summary-strip" class="mini-kpi-strip"></div>
           <div class="toolbar">
-            <input id="student-search" type="search" class="search-input" placeholder="Search by name, roll no, course, or mobile..." />
+            <div class="toolbar-filters">
+              <input id="student-search" type="search" class="search-input" placeholder="Search by name, roll no, course, or mobile..." />
+              <select id="student-course-filter">
+                <option value="ALL">All Courses</option>
+              </select>
+            </div>
             <button id="btn-add-student" class="btn btn-primary">+ Register Student</button>
           </div>
           <div class="card">
@@ -660,11 +904,23 @@
         <!-- ===== EXAM VIEW ===== -->
         <section id="view-exam" class="view">
           <div id="exam-module-root">
+            <!-- Student Welcome Banner (shown for students) -->
+            <div id="student-welcome-banner" class="student-hero-banner hidden">
+              <div class="student-hero-info">
+                <span class="hero-pill-tag">Student Examination Desk</span>
+                <h2 id="stu-welcome-title">Welcome back!</h2>
+                <p id="stu-welcome-sub" class="muted" data-i18n="stu_welcome_sub">Select a subject below to begin your timed MCQ assessment.</p>
+              </div>
+              <div id="stu-welcome-stats" class="student-hero-kpis"></div>
+            </div>
+
             <!-- Step 1: Setup -->
-            <div id="exam-setup-panel" class="card narrow-card">
+            <div id="exam-setup-panel" class="card">
               <div class="card-header">
-                <h3>1. Configure Exam Session</h3>
-                <span class="muted small">Choose student and subject to begin</span>
+                <div>
+                  <h3>1. Configure Exam Session</h3>
+                  <span class="muted small">Choose a subject module and review exam rules to begin</span>
+                </div>
               </div>
               <div class="stack-md">
                 <div id="exam-student-picker-group" class="form-group">
@@ -675,6 +931,7 @@
                   <label for="exam-subject-select">Select Subject</label>
                   <select id="exam-subject-select"></select>
                 </div>
+                <div id="exam-subject-cards-picker" class="exam-subject-picker-grid"></div>
                 <div id="exam-availability-note" class="alert alert-info"></div>
                 <div class="actions-end">
                   <button id="btn-to-instructions" class="btn btn-primary">Continue to Instructions &rarr;</button>
@@ -772,8 +1029,19 @@
 
         <!-- ===== RESULTS ===== -->
         <section id="view-results" class="view">
+          <div id="results-summary-strip" class="mini-kpi-strip"></div>
           <div class="toolbar">
-            <input id="result-search" type="search" class="search-input" placeholder="Search by student, roll no, course, or subject..." />
+            <div class="toolbar-filters">
+              <input id="result-search" type="search" class="search-input" placeholder="Search by student, roll no, course, or subject..." />
+              <select id="result-filter-subject">
+                <option value="ALL">All Subjects</option>
+              </select>
+              <select id="result-filter-status">
+                <option value="ALL">All Status</option>
+                <option value="PASS">PASS Only</option>
+                <option value="FAIL">FAIL Only</option>
+              </select>
+            </div>
             <div class="btn-group">
               <button id="btn-export-results" class="btn btn-secondary">Export CSV</button>
               <button class="btn btn-primary" data-goto="exam">+ Conduct Exam</button>
@@ -808,69 +1076,123 @@
                 <h3>Passed Students</h3>
                 <span class="muted small">Select to preview</span>
               </div>
-              <div id="cert-eligible-list" class="stack-sm"></div>
+              <input id="cert-search" type="search" class="search-input cert-search-input" placeholder="Filter by student or subject..." />
+              <div id="cert-eligible-list" class="stack-sm cert-eligible-scroll"></div>
             </div>
 
             <div class="cert-preview-wrap">
               <div class="toolbar no-print">
                 <div class="btn-group" style="align-items:center;">
                   <span class="muted small">Format:</span>
-                  <select id="cert-template-select" style="width:auto;min-width:210px;">
+                  <select id="cert-template-select" style="width:auto;min-width:190px;">
                     <option value="classic-gold">Classic Royal Gold</option>
                     <option value="executive-indigo">Modern Executive Indigo</option>
                     <option value="heritage-emerald">Academic Heritage Emerald</option>
                   </select>
+                  <div class="tab-bar compact" role="tablist" aria-label="Certificate Side">
+                    <button type="button" class="tab-btn active" data-cert-side="front">Front</button>
+                    <button type="button" class="tab-btn" data-cert-side="back">Back</button>
+                    <button type="button" class="tab-btn" data-cert-side="3d">3D View</button>
+                  </div>
                 </div>
                 <button id="btn-print-cert" class="btn btn-primary" disabled>Print / Save as PDF</button>
               </div>
-              <div id="certificate-sheet" class="certificate-sheet cert-theme-classic-gold">
-                <div class="cert-outer-frame">
-                  <div class="cert-inner-frame">
-                    <div class="cert-empty-state" id="cert-empty">
-                      Select a passed student result on the left to generate their official certificate.
+              <p id="cert-3d-hint" class="muted small text-center no-print hidden" style="margin:0 0 0.5rem;">Move cursor over certificate to inspect in 3D &bull; <button type="button" id="btn-flip-3d-cert" class="btn-icon small" style="color:var(--accent);font-weight:700;">Flip Front / Back</button></p>
+
+              <div class="card-3d-stage" id="cert-3d-stage" data-3d-stage="cert">
+                <div id="certificate-flip-wrap" class="cert-flip-wrap side-front">
+                  <!-- CERTIFICATE FRONT -->
+                  <div id="certificate-sheet" class="certificate-sheet cert-theme-classic-gold cert-face cert-front">
+                    <!-- Colorful Corner Wave Ribbons -->
+                    <svg class="cert-wave-top" viewBox="0 0 420 90" fill="none" preserveAspectRatio="none" aria-hidden="true">
+                      <path d="M120 0C220 42 320 18 420 62V0H120Z" class="wave-primary"/>
+                      <path d="M190 0C275 30 345 14 420 44V0H190Z" class="wave-secondary"/>
+                    </svg>
+                    <svg class="cert-wave-bottom" viewBox="0 0 520 100" fill="none" preserveAspectRatio="none" aria-hidden="true">
+                      <path d="M0 15C130 68 290 78 520 100H0V15Z" class="wave-primary"/>
+                      <path d="M0 44C120 78 240 88 410 100H0V44Z" class="wave-secondary"/>
+                    </svg>
+
+                    <div class="cert-outer-frame">
+                      <div class="cert-inner-frame">
+                        <div class="cert-empty-state" id="cert-empty">
+                          Select a passed student result on the left to generate their official certificate.
+                        </div>
+                        <div id="cert-content" class="cert-content hidden">
+                          <div class="cert-inner-glow" aria-hidden="true"></div>
+                          <div class="cert-top-row">
+                            <span id="cert-serial" class="cert-serial">CERT ID: CERT-2026-0001</span>
+                            <span class="cert-serial" id="cert-date-top"></span>
+                          </div>
+
+                          <div class="cert-seal-header">
+                            <div id="cert-logo-slot"></div>
+                            <div class="cert-header-center">
+                              <span class="cert-kicker">CERTIFICATE OF ACHIEVEMENT</span>
+                              <div class="cert-brand-lockup">
+                                <h1 id="cert-institute" class="cert-institute">DIGITAL TECH</h1>
+                                <span id="cert-institute-sub" class="cert-institute-sub">COMPUTER TRAINING CENTRE</span>
+                              </div>
+                              <p id="cert-tagline" class="cert-tagline hidden"></p>
+                            </div>
+                            <div id="cert-iso-slot" class="cert-iso-slot"></div>
+                          </div>
+
+                          <div class="cert-ornament-line" aria-hidden="true"><span></span><i></i><span></span></div>
+
+                          <p class="cert-sub">This certificate is proudly presented to</p>
+                          <h2 id="cert-student-name" class="cert-student">Student Name</h2>
+                          <p id="cert-details" class="cert-body"></p>
+
+                          <div class="cert-meta-row cert-meta-3">
+                            <div class="cert-meta-card tone-blue"><span>Roll / Regd. No.</span><strong id="cert-roll"></strong></div>
+                            <div class="cert-meta-card tone-teal"><span>Course</span><strong id="cert-course"></strong></div>
+                            <div class="cert-meta-card tone-amber"><span>Grade &amp; Division</span><strong id="cert-grade"></strong></div>
+                          </div>
+
+                          <div class="cert-sign-row">
+                            <div class="cert-sign-block">
+                              <div class="cert-sign-slot"></div>
+                              <div class="sign-line"></div>
+                              <span id="cert-sign-left-label">Controller of Examinations</span>
+                            </div>
+                            <div class="cert-gold-stamp">ISO 9001:2015<br/>VERIFIED</div>
+                            <div class="cert-sign-block">
+                              <div id="cert-right-sign-slot" class="cert-sign-slot"></div>
+                              <div class="sign-line"></div>
+                              <span id="cert-sign-right-label">Director / Principal</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <div id="cert-content" class="cert-content hidden">
-                      <div class="cert-top-row">
-                        <span id="cert-serial" class="cert-serial">CERT ID: CERT-2026-0001</span>
-                        <span class="cert-serial" id="cert-date-top"></span>
-                      </div>
+                  </div>
 
-                      <div class="cert-seal-header">
-                        <div id="cert-logo-slot">
-                          <svg class="cert-emblem" viewBox="0 0 64 64" fill="none">
-                            <circle cx="32" cy="32" r="28" stroke="#b45309" stroke-width="2.5" stroke-dasharray="4 3"/>
-                            <circle cx="32" cy="32" r="22" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
-                            <path d="M32 16l4.5 9.2 10.1 1.5-7.3 7.1 1.7 10.1L32 39.1l-9 4.8 1.7-10.1-7.3-7.1 10.1-1.5L32 16z" fill="#b45309"/>
-                          </svg>
+                  <!-- CERTIFICATE BACK -->
+                  <div class="certificate-sheet cert-theme-classic-gold cert-face cert-back">
+                    <div class="cert-back-waves" aria-hidden="true">
+                      <svg viewBox="0 0 800 520" preserveAspectRatio="none">
+                        <path d="M0 0h800v140C580 190 240 85 0 175V0z" fill="rgba(29,99,237,0.14)"/>
+                        <path d="M0 370c260-80 510 55 800-50v200H0V370z" fill="rgba(14,159,110,0.16)"/>
+                      </svg>
+                    </div>
+                    <div class="cert-outer-frame">
+                      <div class="cert-inner-frame cert-back-inner">
+                        <div class="cert-back-emblem-row">
+                          <div id="cert-back-logo-slot"></div>
+                          <div id="cert-back-iso-slot"></div>
                         </div>
-                        <div>
-                          <p class="cert-kicker">CERTIFICATE OF ACHIEVEMENT</p>
-                          <h1 id="cert-institute" class="cert-institute">Institute Name</h1>
-                          <p id="cert-tagline" class="cert-tagline hidden"></p>
+                        <div class="cert-brand-lockup">
+                          <h2 id="cert-back-institute" class="cert-institute">DIGITAL TECH</h2>
+                          <span id="cert-back-institute-sub" class="cert-institute-sub">COMPUTER TRAINING CENTRE</span>
                         </div>
-                      </div>
-
-                      <p class="cert-sub">This is to certify that</p>
-                      <h2 id="cert-student-name" class="cert-student">Student Name</h2>
-                      <p id="cert-details" class="cert-body"></p>
-
-                      <div class="cert-meta-row">
-                        <div><span>Roll Number</span><strong id="cert-roll"></strong></div>
-                        <div><span>Marks Obtained</span><strong id="cert-score"></strong></div>
-                        <div><span>Grade / Division</span><strong id="cert-grade"></strong></div>
-                        <div><span>Date of Issue</span><strong id="cert-date"></strong></div>
-                      </div>
-
-                      <div class="cert-sign-row">
-                        <div class="cert-sign-block">
-                          <div class="sign-line"></div>
-                          <span id="cert-sign-left-label">Controller of Examinations</span>
+                        <p class="cert-back-note">Official Academic Assessment &amp; Certification Credential</p>
+                        <div class="cert-back-verify-box">
+                          <span>Certificate Reference</span>
+                          <strong id="cert-back-serial">—</strong>
+                          <span id="cert-back-issued" class="muted small"></span>
                         </div>
-                        <div class="cert-gold-stamp">VERIFIED<br/>OFFICIAL</div>
-                        <div class="cert-sign-block">
-                          <div class="sign-line"></div>
-                          <span id="cert-sign-right-label">Director / Principal</span>
-                        </div>
+                        <p class="cert-back-footer">Verify authenticity through institute examination records</p>
                       </div>
                     </div>
                   </div>
@@ -882,187 +1204,217 @@
 
         <!-- ===== EXAM SETTINGS ===== -->
         <section id="view-settings" class="view">
-          <div class="card narrow-card">
-            <div class="card-header">
-              <h3>Exam &amp; Institute Settings</h3>
-              <span class="muted small">Configure branding, strict exam rules, AI key, and backups</span>
-            </div>
+          <div class="settings-shell">
             <form id="settings-form" class="stack-md">
-              <div class="form-grid-2">
-                <div class="form-group">
-                  <label for="set-institute">Institute / School Name</label>
-                  <input id="set-institute" type="text" required />
+              <!-- Section 1: Institute Identity & Branding -->
+              <div class="card settings-section-card">
+                <div class="card-header">
+                  <div>
+                    <span class="settings-step-tag">01</span>
+                    <h3>Institute Identity &amp; Branding</h3>
+                  </div>
+                  <span class="muted small">Displayed on portal, ID cards &amp; printed certificates</span>
                 </div>
-                <div class="form-group">
-                  <label for="set-title">Software Title</label>
-                  <input id="set-title" type="text" required />
-                </div>
-              </div>
-
-              <div class="form-group">
-                <label for="set-tagline">Institute Tagline / Affiliation <span class="muted small">(Optional — shown on certificates)</span></label>
-                <input id="set-tagline" type="text" placeholder="e.g. Affiliated to CBSE • ISO 9001:2015 Certified Centre" />
-              </div>
-
-              <div class="form-group">
-                <label>Institute Logo / Photo (Shown on Portal &amp; Certificates)</label>
-                <div class="logo-upload-row">
-                  <div id="set-logo-preview" class="brand-badge brand-logo-slot clickable-photo">ES</div>
-                  <input id="set-logo-file" type="file" accept="image/*" class="hidden-file-input" />
-                  <label for="set-logo-file" class="btn btn-secondary btn-sm">Upload Logo</label>
-                  <span id="set-logo-name" class="muted small"></span>
-                  <button id="btn-clear-logo" type="button" class="btn btn-sm btn-ghost">Remove</button>
-                  <input id="set-logo-data" type="hidden" />
-                </div>
-              </div>
-
-              <div class="form-grid-2">
-                <div class="form-group">
-                  <label for="set-duration">Exam Duration (Minutes)</label>
-                  <input id="set-duration" type="number" min="1" max="300" required />
-                </div>
-                <div class="form-group">
-                  <label for="set-pass">Pass Percentage (%)</label>
-                  <input id="set-pass" type="number" min="1" max="100" required />
-                </div>
-                <div class="form-group">
-                  <label for="set-q-limit">Max Questions Per Exam</label>
-                  <input id="set-q-limit" type="number" min="1" max="500" required />
-                </div>
-                <div class="form-group">
-                  <label for="set-neg">Negative Marking (Per Wrong)</label>
-                  <input id="set-neg" type="number" min="0" max="10" step="any" required />
-                </div>
-                <div class="form-group">
-                  <label for="set-cert-prefix">Certificate ID Prefix</label>
-                  <input id="set-cert-prefix" type="text" placeholder="e.g. CERT-2026" />
-                </div>
-                <div class="form-group">
-                  <label for="set-exam-pin">Student Exam PIN (Optional)</label>
-                  <input id="set-exam-pin" type="text" placeholder="Leave blank for no PIN" />
-                </div>
-                <div class="form-group">
-                  <label for="set-sign-left">Certificate Left Signatory</label>
-                  <input id="set-sign-left" type="text" placeholder="e.g. Controller of Examinations" />
-                </div>
-                <div class="form-group">
-                  <label for="set-sign-right">Certificate Right Signatory</label>
-                  <input id="set-sign-right" type="text" placeholder="e.g. Principal / Centre Director" />
-                </div>
-              </div>
-
-              <div class="form-grid-2">
-                <label class="checkbox-row">
-                  <input id="set-shuffle-q" type="checkbox" />
-                  <span>Shuffle Question Order</span>
-                </label>
-                <label class="checkbox-row">
-                  <input id="set-shuffle-opt" type="checkbox" />
-                  <span>Shuffle Options (A/B/C/D)</span>
-                </label>
-                <label class="checkbox-row">
-                  <input id="set-lock-prev" type="checkbox" />
-                  <span>Lock Previous Questions (No Going Back)</span>
-                </label>
-                <label class="checkbox-row">
-                  <input id="set-req-ans" type="checkbox" />
-                  <span>Require Answer Before Next</span>
-                </label>
-              </div>
-
-              <label class="checkbox-row">
-                <input id="set-admin-host-only" type="checkbox" />
-                <span>Restrict Admin Portal (<code>/admin</code>) to Host PC Only — Block Student Lab PCs</span>
-              </label>
-
-              <hr class="divider" />
-
-              <div class="stack-sm">
-                <div class="actions-between">
-                  <strong>Institute Courses &amp; Classes</strong>
-                  <span class="muted small">Shown as selectable dropdown options during student registration</span>
-                </div>
-                <div class="api-key-input-row">
-                  <input id="set-new-course" type="text" placeholder="e.g. Class 10, B.Sc, ADCA, JEE Foundation" />
-                  <button id="btn-add-course" type="button" class="btn btn-sm btn-secondary">+ Add Course / Class</button>
-                </div>
-                <div id="settings-courses-list" class="course-chips"></div>
-              </div>
-
-              <hr class="divider" />
-
-              <div class="stack-sm">
-                <div class="actions-between">
-                  <strong>AI Question Generator Keys (BYOK — Stored Locally Outside DB Backups)</strong>
-                  <span class="muted small">Admin password required to reveal or change saved keys</span>
-                </div>
-                <div class="api-keys-grid">
-                  <div class="api-key-card">
-                    <div class="api-key-card-head">
-                      <div class="api-key-title">
-                        <label for="set-gemini-key">Gemini API Key</label>
-                        <span id="gemini-key-status" class="badge badge-info">Not set</span>
-                      </div>
-                      <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" id="btn-get-gemini" class="btn btn-sm btn-secondary api-icon-btn" title="Get Gemini API Key from Google AI Studio">
-                        <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                        <span>Get Key</span>
-                      </a>
+                <div class="stack-md">
+                  <input id="set-title" type="hidden" value="DIGITAL TECH" />
+                  <div class="form-grid-2">
+                    <div class="form-group">
+                      <label for="set-institute">Institute / Centre Name</label>
+                      <input id="set-institute" type="text" required />
                     </div>
-                    <div class="api-key-input-row">
-                      <input id="set-gemini-key" type="password" placeholder="Paste Gemini key (Images, PDF &amp; Prompts)" autocomplete="off" />
-                      <button id="btn-paste-gemini" type="button" class="btn btn-sm btn-secondary api-icon-btn" title="Paste Gemini key from clipboard" aria-label="Paste Gemini key">
-                        <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-                        <span>Paste</span>
-                      </button>
-                      <button id="btn-copy-gemini" type="button" class="btn btn-sm btn-secondary api-icon-btn hidden" title="Verify admin password and copy saved Gemini key" aria-label="Copy saved Gemini key">
-                        <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                        <span>Copy</span>
-                      </button>
-                      <button id="btn-remove-gemini" type="button" class="btn btn-sm btn-danger api-icon-btn hidden" title="Verify admin password and remove Gemini key" aria-label="Remove Gemini key">
-                        <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                        <span>Remove</span>
-                      </button>
+                    <div class="form-group">
+                      <label for="set-tagline">Institute Tagline / Affiliation <span class="muted small">(Shown on ID cards &amp; certificates)</span></label>
+                      <input id="set-tagline" type="text" placeholder="e.g. Computer Training &amp; Assessment Centre • Simli, Patna" />
                     </div>
                   </div>
-
-                  <div class="api-key-card">
-                    <div class="api-key-card-head">
-                      <div class="api-key-title">
-                        <label for="set-groq-key">Groq API Key</label>
-                        <span id="groq-key-status" class="badge badge-info">Not set</span>
+                  <div class="form-grid-2">
+                    <div class="form-group">
+                      <label>Institute Logo (Changeable anytime)</label>
+                      <div class="logo-upload-row">
+                        <div id="set-logo-preview" class="brand-badge brand-logo-slot clickable-photo">DT</div>
+                        <input id="set-logo-file" type="file" accept="image/*" class="hidden-file-input" />
+                        <label for="set-logo-file" class="btn btn-secondary btn-sm">Upload Logo</label>
+                        <span id="set-logo-name" class="muted small"></span>
+                        <button id="btn-clear-logo" type="button" class="btn btn-sm btn-ghost">Reset Default</button>
+                        <input id="set-logo-data" type="hidden" />
                       </div>
-                      <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" id="btn-get-groq" class="btn btn-sm btn-secondary api-icon-btn" title="Get Groq API Key from GroqCloud Console">
-                        <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                        <span>Get Key</span>
-                      </a>
                     </div>
-                    <div class="api-key-input-row">
-                      <input id="set-groq-key" type="password" placeholder="Paste Groq key (Ultra-fast Prompt MCQs)" autocomplete="off" />
-                      <button id="btn-paste-groq" type="button" class="btn btn-sm btn-secondary api-icon-btn" title="Paste Groq key from clipboard" aria-label="Paste Groq key">
-                        <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-                        <span>Paste</span>
-                      </button>
-                      <button id="btn-copy-groq" type="button" class="btn btn-sm btn-secondary api-icon-btn hidden" title="Verify admin password and copy saved Groq key" aria-label="Copy saved Groq key">
-                        <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                        <span>Copy</span>
-                      </button>
-                      <button id="btn-remove-groq" type="button" class="btn btn-sm btn-danger api-icon-btn hidden" title="Verify admin password and remove Groq key" aria-label="Remove Groq key">
-                        <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                        <span>Remove</span>
-                      </button>
+                    <div class="form-group">
+                      <label>Authorized Signature (Auto-Cropped &amp; Enhanced)</label>
+                      <div class="logo-upload-row">
+                        <div id="set-sign-preview" class="settings-sign-preview">Not Set</div>
+                        <button id="btn-settings-open-sig" type="button" class="btn btn-secondary btn-sm">Add / Edit Signature</button>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div class="form-group">
-                <label for="set-new-password">Change Admin Password <span class="muted small">(leave blank to keep current)</span></label>
-                <input id="set-new-password" type="password" placeholder="Enter new password" />
+              <!-- Section 2: Exam Rules, Proctoring & Certificates -->
+              <div class="card settings-section-card">
+                <div class="card-header">
+                  <div>
+                    <span class="settings-step-tag">02</span>
+                    <h3>Exam Rules, Proctoring &amp; Certificate Setup</h3>
+                  </div>
+                  <span class="muted small">Timing, pass threshold, anti-cheat &amp; signatory defaults</span>
+                </div>
+                <div class="stack-md">
+                  <div class="form-grid-2">
+                    <div class="form-group">
+                      <label for="set-duration">Exam Duration (Minutes)</label>
+                      <input id="set-duration" type="number" min="1" max="300" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="set-pass">Pass Percentage (%)</label>
+                      <input id="set-pass" type="number" min="1" max="100" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="set-q-limit">Max Questions Per Exam</label>
+                      <input id="set-q-limit" type="number" min="1" max="500" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="set-neg">Negative Marking (Per Wrong)</label>
+                      <input id="set-neg" type="number" min="0" max="10" step="any" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="set-cert-prefix">Certificate ID Prefix</label>
+                      <input id="set-cert-prefix" type="text" placeholder="e.g. CERT-2026" />
+                    </div>
+                    <div class="form-group">
+                      <label for="set-exam-pin">Student Exam PIN (Optional)</label>
+                      <input id="set-exam-pin" type="text" placeholder="Leave blank for no PIN" />
+                    </div>
+                    <div class="form-group">
+                      <label for="set-sign-left">Certificate Left Signatory</label>
+                      <input id="set-sign-left" type="text" placeholder="e.g. Controller of Examinations" />
+                    </div>
+                    <div class="form-group">
+                      <label for="set-sign-right">Certificate Right Signatory</label>
+                      <input id="set-sign-right" type="text" placeholder="e.g. Principal / Centre Director" />
+                    </div>
+                  </div>
+                  <div class="form-grid-2">
+                    <label class="checkbox-row">
+                      <input id="set-shuffle-q" type="checkbox" />
+                      <span>Shuffle Question Order</span>
+                    </label>
+                    <label class="checkbox-row">
+                      <input id="set-shuffle-opt" type="checkbox" />
+                      <span>Shuffle Options (A/B/C/D)</span>
+                    </label>
+                    <label class="checkbox-row">
+                      <input id="set-lock-prev" type="checkbox" />
+                      <span>Lock Previous Questions (No Going Back)</span>
+                    </label>
+                    <label class="checkbox-row">
+                      <input id="set-req-ans" type="checkbox" />
+                      <span>Require Answer Before Next</span>
+                    </label>
+                  </div>
+                  <label class="checkbox-row">
+                    <input id="set-admin-host-only" type="checkbox" />
+                    <span>Restrict Admin Portal (<code>/admin</code>) to Host PC Only — Block Student Lab PCs</span>
+                  </label>
+                </div>
               </div>
 
-              <div class="actions-between">
-                <button id="btn-backup-db" type="button" class="btn btn-secondary">Download Database Backup (.db)</button>
-                <button type="submit" class="btn btn-primary">Save Settings</button>
+              <!-- Section 3: Courses & Classes -->
+              <div class="card settings-section-card">
+                <div class="card-header">
+                  <div>
+                    <span class="settings-step-tag">03</span>
+                    <h3>Institute Courses &amp; Classes</h3>
+                  </div>
+                  <span class="muted small">Shown on login showcase and student registration dropdowns</span>
+                </div>
+                <div class="stack-sm">
+                  <div class="api-key-input-row">
+                    <input id="set-new-course" type="text" placeholder="e.g. Class 10, B.Sc, ADCA, JEE Foundation" />
+                    <button id="btn-add-course" type="button" class="btn btn-sm btn-secondary">+ Add Course / Class</button>
+                  </div>
+                  <div id="settings-courses-list" class="course-chips"></div>
+                </div>
+              </div>
+
+              <!-- Section 4: AI Keys & Security Backup -->
+              <div class="card settings-section-card">
+                <div class="card-header">
+                  <div>
+                    <span class="settings-step-tag">04</span>
+                    <h3>AI Question Studio Keys &amp; Security</h3>
+                  </div>
+                  <span class="muted small">BYOK keys stored locally outside DB backups • Admin password required</span>
+                </div>
+                <div class="stack-md">
+                  <div class="api-keys-grid">
+                    <div class="api-key-card">
+                      <div class="api-key-card-head">
+                        <div class="api-key-title">
+                          <label for="set-gemini-key">Gemini API Key</label>
+                          <span id="gemini-key-status" class="badge badge-info">Not set</span>
+                        </div>
+                        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" id="btn-get-gemini" class="btn btn-sm btn-secondary api-icon-btn" title="Get Gemini API Key from Google AI Studio">
+                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                          <span>Get Key</span>
+                        </a>
+                      </div>
+                      <div class="api-key-input-row">
+                        <input id="set-gemini-key" type="password" placeholder="Paste Gemini key (Images, PDF &amp; Prompts)" autocomplete="off" />
+                        <button id="btn-paste-gemini" type="button" class="btn btn-sm btn-secondary api-icon-btn" title="Paste Gemini key from clipboard" aria-label="Paste Gemini key">
+                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+                          <span>Paste</span>
+                        </button>
+                        <button id="btn-copy-gemini" type="button" class="btn btn-sm btn-secondary api-icon-btn hidden" title="Verify admin password and copy saved Gemini key" aria-label="Copy saved Gemini key">
+                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                          <span>Copy</span>
+                        </button>
+                        <button id="btn-remove-gemini" type="button" class="btn btn-sm btn-danger api-icon-btn hidden" title="Verify admin password and remove Gemini key" aria-label="Remove Gemini key">
+                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                          <span>Remove</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="api-key-card">
+                      <div class="api-key-card-head">
+                        <div class="api-key-title">
+                          <label for="set-groq-key">Groq API Key</label>
+                          <span id="groq-key-status" class="badge badge-info">Not set</span>
+                        </div>
+                        <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" id="btn-get-groq" class="btn btn-sm btn-secondary api-icon-btn" title="Get Groq API Key from GroqCloud Console">
+                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                          <span>Get Key</span>
+                        </a>
+                      </div>
+                      <div class="api-key-input-row">
+                        <input id="set-groq-key" type="password" placeholder="Paste Groq key (Ultra-fast Prompt MCQs)" autocomplete="off" />
+                        <button id="btn-paste-groq" type="button" class="btn btn-sm btn-secondary api-icon-btn" title="Paste Groq key from clipboard" aria-label="Paste Groq key">
+                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+                          <span>Paste</span>
+                        </button>
+                        <button id="btn-copy-groq" type="button" class="btn btn-sm btn-secondary api-icon-btn hidden" title="Verify admin password and copy saved Groq key" aria-label="Copy saved Groq key">
+                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                          <span>Copy</span>
+                        </button>
+                        <button id="btn-remove-groq" type="button" class="btn btn-sm btn-danger api-icon-btn hidden" title="Verify admin password and remove Groq key" aria-label="Remove Groq key">
+                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                          <span>Remove</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="set-new-password">Change Admin Password <span class="muted small">(leave blank to keep current)</span></label>
+                    <input id="set-new-password" type="password" placeholder="Enter new password" />
+                  </div>
+
+                  <div class="actions-between settings-save-bar">
+                    <button id="btn-backup-db" type="button" class="btn btn-secondary">Download Database Backup (.db)</button>
+                    <button type="submit" class="btn btn-primary">Save Settings</button>
+                  </div>
+                </div>
               </div>
             </form>
           </div>

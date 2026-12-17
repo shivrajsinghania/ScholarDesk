@@ -5,9 +5,18 @@ import {
   openLightbox, promptAdminCredentials, generateStudentPassword, renderAuditLogsHtml,
 } from "./js/utils.js";
 import {
-  DEFAULT_CERT_EMBLEM_SVG, getBrandInitials, applyLogoBranding, applyGlobalBranding,
+  DEFAULT_LOGO_URL, ISO_BADGE_SVG, formatInstituteSplit, getEffectiveLogoUrl,
+  getBrandInitials, applyLogoBranding, applyGlobalBranding,
   applyTheme, initTheme, startClock, refreshCourses, refreshSubjects,
 } from "./js/branding.js";
+import {
+  HERO_WORKSTATION_SVG, LOGIN_PORTAL_SVG, emptyStateSvg,
+  getSubjectVisual, renderPassDonutSvg,
+} from "./js/illustrations.js";
+import {
+  prepareSignatureCanvas, processSignatureCanvas,
+  getStudentCustomSig, setStudentCustomSig, renderStudentIdCardHtml,
+} from "./js/signature.js";
 
 setUnauthorizedHandler(() => handleLogout());
 
@@ -73,32 +82,64 @@ async function loadStudentProfileAndHistory() {
   const avatarHtml = hasImg ? `<img src="${escapeHtml(s.photo)}" alt="" />` : initials;
   const passedCount = results.filter((r) => r.result_status === "PASS").length;
   const bestPct = results.length ? Math.max(...results.map((r) => r.percentage)) : 0;
+  const avgPct = results.length ? Math.round((results.reduce((s, r) => s + Number(r.percentage || 0), 0) / results.length) * 10) / 10 : 0;
+
+  if ($("stu-results-summary")) {
+    $("stu-results-summary").innerHTML = `
+      <div class="mini-kpi"><span class="mini-kpi-label">Exams Taken</span><strong>${results.length}</strong></div>
+      <div class="mini-kpi"><span class="mini-kpi-label">Exams Passed</span><strong style="color:var(--success)">${passedCount}</strong></div>
+      <div class="mini-kpi"><span class="mini-kpi-label">Average Score</span><strong>${avgPct}%</strong></div>
+      <div class="mini-kpi"><span class="mini-kpi-label">Best Score</span><strong style="color:var(--accent)">${bestPct}%</strong></div>
+    `;
+  }
+
+  const stuBranding = {
+    institute_name: data.institute_name || state.branding?.institute_name,
+    institute_tagline: data.institute_tagline ?? state.branding?.institute_tagline,
+    institute_logo: data.institute_logo ?? state.branding?.institute_logo,
+    auth_signature: data.auth_signature ?? state.branding?.auth_signature,
+    cert_sign_right: data.cert_sign_right || state.branding?.cert_sign_right,
+  };
+
+  state.stuBrandingCache = stuBranding;
+  state.stuIdCardUi = state.stuIdCardUi || { viewSide: "front", sizeMode: "pvc", sigMode: "saved" };
 
   $("stu-profile-card").innerHTML = `
-    <div class="profile-header" style="justify-content:space-between;flex-wrap:wrap;">
-      <div class="avatar-cell" style="gap:1.1rem;">
-        <div class="avatar-circle lg ${hasImg ? "clickable-photo" : ""}" ${hasImg ? `data-lightbox-src="${escapeHtml(s.photo)}" data-lightbox-cap="${escapeHtml(s.student_name)}"` : ""}>${avatarHtml}</div>
-        <div>
-          <h2>${escapeHtml(s.student_name)}</h2>
-          <p class="muted">Roll Number: <code>${escapeHtml(s.roll_no)}</code> &bull; ${escapeHtml(s.course)}</p>
-        </div>
+    <div class="profile-toggle-bar no-print">
+      <div class="tab-bar" role="tablist">
+        <button type="button" class="tab-btn active" data-stu-profile-tab="profile">My Profile</button>
+        <button type="button" class="tab-btn" data-stu-profile-tab="idcard">My ID Card</button>
       </div>
-      <button id="btn-open-self-edit" type="button" class="btn btn-sm btn-secondary">Edit Profile / Password</button>
     </div>
-    <div class="result-stats-grid">
-      <div class="result-stat-box"><span>Father's Name</span><strong>${escapeHtml(s.father_name || "—")}</strong></div>
-      <div class="result-stat-box"><span>Mobile</span><strong>${escapeHtml(s.mobile || "—")}</strong></div>
-      <div class="result-stat-box"><span>Batch</span><strong>${escapeHtml(s.batch || "Standard")}</strong></div>
-      <div class="result-stat-box"><span>Exams Taken</span><strong>${results.length}</strong></div>
-      <div class="result-stat-box"><span>Exams Passed</span><strong style="color:var(--success)">${passedCount}</strong></div>
-      <div class="result-stat-box"><span>Best Score</span><strong>${bestPct}%</strong></div>
+    <div id="stu-profile-view-panel" class="stack-md">
+      <div class="profile-header" style="justify-content:space-between;flex-wrap:wrap;">
+        <div class="avatar-cell" style="gap:1.1rem;">
+          <div class="avatar-circle lg ${hasImg ? "clickable-photo" : ""}" ${hasImg ? `data-lightbox-src="${escapeHtml(s.photo)}" data-lightbox-cap="${escapeHtml(s.student_name)}"` : ""}>${avatarHtml}</div>
+          <div>
+            <h2>${escapeHtml(s.student_name)}</h2>
+            <p class="muted">Roll Number: <code>${escapeHtml(s.roll_no)}</code> &bull; ${escapeHtml(s.course)}</p>
+          </div>
+        </div>
+        <button id="btn-open-self-edit" type="button" class="btn btn-sm btn-secondary">Edit Profile / Password</button>
+      </div>
+      <div class="result-stats-grid">
+        <div class="result-stat-box"><span>Father's Name</span><strong>${escapeHtml(s.father_name || "—")}</strong></div>
+        <div class="result-stat-box"><span>Mobile</span><strong>${escapeHtml(s.mobile || "—")}</strong></div>
+        <div class="result-stat-box"><span>Batch</span><strong>${escapeHtml(s.batch || "Standard")}</strong></div>
+        <div class="result-stat-box"><span>Exams Taken</span><strong>${results.length}</strong></div>
+        <div class="result-stat-box"><span>Exams Passed</span><strong style="color:var(--success)">${passedCount}</strong></div>
+        <div class="result-stat-box"><span>Best Score</span><strong>${bestPct}%</strong></div>
+      </div>
+      ${renderAuditLogsHtml(auditLogs)}
     </div>
-    ${renderAuditLogsHtml(auditLogs)}
+    <div id="stu-idcard-view-panel" class="stack-md hidden">
+      ${renderStudentIdCardHtml(s, stuBranding, false, state.stuIdCardUi)}
+    </div>
   `;
 
   const histWrap = $("stu-history-wrap");
   if (!results.length) {
-    histWrap.innerHTML = `<div class="empty-state">You haven't taken any exams yet. Switch to <strong>Take Exam</strong> to start!</div>`;
+    histWrap.innerHTML = `<div class="empty-state-rich">${emptyStateSvg("results")}<p>You haven't taken any exams yet. Switch to <strong>Take Exam</strong> to start!</p></div>`;
     return;
   }
 
@@ -113,7 +154,12 @@ async function loadStudentProfileAndHistory() {
             <tr>
               <td><strong>${escapeHtml(r.subject)}</strong></td>
               <td>${r.total_marks} (${r.correct_answers}/${r.total_questions})</td>
-              <td><strong>${r.percentage}%</strong></td>
+              <td>
+                <div class="score-cell-bar">
+                  <strong>${r.percentage}%</strong>
+                  <div class="mini-progress-track"><div class="mini-progress-fill ${r.result_status === "PASS" ? "pass" : "fail"}" style="width:${Math.min(100, Math.max(0, r.percentage))}%"></div></div>
+                </div>
+              </td>
               <td><span class="badge ${r.result_status === "PASS" ? "badge-pass" : "badge-fail"}">${escapeHtml(r.result_status)}</span></td>
               <td class="muted small">${escapeHtml(r.created_at || "—")}</td>
               <td class="text-right"><button class="btn btn-sm btn-secondary" data-review-id="${r.id}">Review Answers</button></td>
@@ -155,7 +201,11 @@ async function handleLogout() {
     clearInterval(state.exam.timerId);
     state.exam.timerId = null;
   }
-  try { await api("/api/logout", { method: "POST" }); } catch {}
+  document.body.classList.add("signing-out");
+  await Promise.all([
+    api("/api/logout", { method: "POST" }).catch(() => {}),
+    new Promise((r) => setTimeout(r, 230)),
+  ]);
   state.token = "";
   state.role = "";
   state.studentUser = null;
@@ -170,25 +220,138 @@ async function handleLogout() {
   $("login-password").value = "";
   $("stu-login-password").value = "";
   $("stu-login-pin").value = "";
+  requestAnimationFrame(() => document.body.classList.remove("signing-out"));
 }
 
 /* ---------------- DASHBOARD ---------------- */
+function countUp(id, target) {
+  const el = $(id);
+  const end = Number(target) || 0;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || end === 0) {
+    el.textContent = end;
+    return;
+  }
+  const start = performance.now();
+  const step = (now) => {
+    const p = Math.min((now - start) / 220, 1);
+    el.textContent = Math.round(end * (1 - Math.pow(1 - p, 3)));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 async function loadDashboard() {
   const data = await api("/api/dashboard");
   state.settings = data.settings || {};
 
-  $("stat-students").textContent = data.students_count;
-  $("stat-questions").textContent = data.questions_count;
-  $("stat-subjects").textContent = data.subjects_count;
-  $("stat-results").textContent = data.results_count;
+  countUp("stat-students", data.students_count);
+  countUp("stat-questions", data.questions_count);
+  countUp("stat-subjects", data.subjects_count);
+  countUp("stat-results", data.results_count);
   $("stat-passrate").textContent = `${data.pass_rate}% pass rate`;
   $("dash-lan-url").textContent = data.lan_url;
 
+  if ($("hero-pill-questions")) $("hero-pill-questions").textContent = `${data.questions_count}+`;
+  if ($("hero-pill-passrate")) $("hero-pill-passrate").textContent = `${data.pass_rate}%`;
+  if ($("hero-pill-subjects")) $("hero-pill-subjects").textContent = `${data.subjects_count}`;
+  if ($("dash-avg-pill")) $("dash-avg-pill").textContent = `Avg Score: ${data.avg_percentage || 0}%`;
+
+  const courseCounts = data.course_counts || [];
+  if ($("stat-students-sub")) {
+    $("stat-students-sub").textContent = courseCounts.length ? `Across ${courseCounts.length} course${courseCounts.length === 1 ? "" : "s"}` : "Enrolled learners";
+  }
+
   applyGlobalBranding(state.settings);
+
+  // Donut + Grade Tiers
+  if ($("dash-donut-wrap")) {
+    $("dash-donut-wrap").innerHTML = renderPassDonutSvg(data.pass_rate, data.pass_count || 0, data.fail_count || 0);
+  }
+  if ($("dash-tiers-wrap")) {
+    const t = data.grade_tiers || {};
+    const totalRes = Number(data.results_count || 0);
+    const tiers = [
+      { label: "Distinction (75%+)", count: t.distinction || 0, cls: "tier-dist" },
+      { label: "First Division (60–74%)", count: t.first_div || 0, cls: "tier-first" },
+      { label: "Standard Pass (<60%)", count: t.pass_only || 0, cls: "tier-pass" },
+      { label: "Needs Review (Fail)", count: t.fail || 0, cls: "tier-fail" },
+    ];
+    $("dash-tiers-wrap").innerHTML = tiers.map((item) => {
+      const pct = totalRes ? Math.round((item.count / totalRes) * 100) : 0;
+      return `
+        <div class="tier-row">
+          <div class="tier-row-head">
+            <span>${item.label}</span>
+            <strong>${item.count} <span class="muted small">(${pct}%)</span></strong>
+          </div>
+          <div class="mini-progress-track"><div class="mini-progress-fill ${item.cls}" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  // Subject Bank Bars + Course Enrollment Chips
+  const subjStats = data.subject_stats || [];
+  if ($("dash-subject-bars")) {
+    if (!subjStats.length) {
+      $("dash-subject-bars").innerHTML = `<div class="empty-state-rich compact">${emptyStateSvg("questions")}<p>No questions added yet. Use <strong>Question Bank</strong> to add subjects.</p></div>`;
+    } else {
+      const maxQ = Math.max(...subjStats.map((s) => s.questions), 1);
+      $("dash-subject-bars").innerHTML = subjStats.slice(0, 5).map((s) => {
+        const w = Math.max(8, Math.round((s.questions / maxQ) * 100));
+        return `
+          <div class="subj-bar-row">
+            <div class="subj-bar-head">
+              <strong>${escapeHtml(s.subject)}</strong>
+              <span class="muted small">${s.questions} Qs &bull; ${s.marks} Marks${s.attempts ? ` &bull; ${s.pass_rate}% pass` : ""}</span>
+            </div>
+            <div class="mini-progress-track"><div class="mini-progress-fill tier-first" style="width:${w}%"></div></div>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+
+  if ($("dash-course-pills")) {
+    $("dash-course-pills").innerHTML = courseCounts.length
+      ? `<span class="muted small" style="font-weight:600;">Courses:</span>` + courseCounts.map((c) => `<span class="course-dist-pill">${escapeHtml(c.course)} <strong>${c.count}</strong></span>`).join("")
+      : "";
+  }
+
+  // Subject Assessment Catalog Grid
+  if ($("dash-subject-catalog")) {
+    if (!subjStats.length) {
+      $("dash-subject-catalog").innerHTML = `<div class="empty-state-rich" style="grid-column:1/-1;">${emptyStateSvg("questions")}<p>Create subjects and add MCQs to populate your institute's Subject Catalog.</p></div>`;
+    } else {
+      $("dash-subject-catalog").innerHTML = subjStats.slice(0, 8).map((s, idx) => {
+        const vis = getSubjectVisual(s.subject, idx);
+        return `
+          <div class="catalog-subj-card">
+            <div class="catalog-subj-banner ${vis.cls}">
+              <span class="catalog-subj-tag">${escapeHtml(vis.tag)}</span>
+              <div class="catalog-subj-art">${vis.svg}</div>
+            </div>
+            <div class="catalog-subj-body">
+              <h4>${escapeHtml(s.subject)}</h4>
+              <div class="catalog-subj-meta">
+                <span><strong>${s.questions}</strong> Questions</span>
+                <span><strong>${s.marks}</strong> Marks</span>
+                ${s.attempts ? `<span class="badge badge-pass">${s.pass_rate}% Pass</span>` : `<span class="muted small">Ready</span>`}
+              </div>
+              <div class="catalog-subj-actions">
+                <button type="button" class="btn btn-sm btn-primary" data-dash-launch-exam="${escapeHtml(s.subject)}">Conduct Exam</button>
+                <button type="button" class="btn btn-sm btn-secondary" data-dash-open-bank="${escapeHtml(s.subject)}">Open Bank</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+  }
 
   const recentBox = $("dashboard-recent-results");
   if (!data.recent_results.length) {
-    recentBox.innerHTML = `<div class="empty-state">No exams have been completed yet. Click <strong>Conduct Exam</strong> to run your first test.</div>`;
+    recentBox.innerHTML = `<div class="empty-state-rich">${emptyStateSvg("results")}<p>No exams have been completed yet. Click <strong>Conduct Exam</strong> to run your first test.</p></div>`;
     return;
   }
 
@@ -199,16 +362,32 @@ async function loadDashboard() {
           <tr><th>Student</th><th>Roll No</th><th>Subject</th><th>Score</th><th>Status</th><th class="text-right">Review</th></tr>
         </thead>
         <tbody>
-          ${data.recent_results.map((r) => `
+          ${data.recent_results.map((r) => {
+            const init = escapeHtml((r.student_name || "?").slice(0, 2).toUpperCase());
+            return `
             <tr>
-              <td><strong>${escapeHtml(r.student_name)}</strong></td>
+              <td>
+                <div class="avatar-cell">
+                  <div class="avatar-circle sm">${init}</div>
+                  <div>
+                    <strong>${escapeHtml(r.student_name)}</strong>
+                    ${r.course ? `<div class="muted small">${escapeHtml(r.course)}</div>` : ""}
+                  </div>
+                </div>
+              </td>
               <td><code>${escapeHtml(r.roll_no)}</code></td>
               <td>${escapeHtml(r.subject)}</td>
-              <td>${r.percentage}% (${r.total_marks})</td>
+              <td>
+                <div class="score-cell-bar">
+                  <strong>${r.percentage}%</strong>
+                  <span class="muted small">(${r.total_marks})</span>
+                </div>
+              </td>
               <td><span class="badge ${r.result_status === "PASS" ? "badge-pass" : "badge-fail"}">${escapeHtml(r.result_status)}</span></td>
               <td class="text-right"><button class="btn btn-sm btn-secondary" data-review-id="${r.id}">Review Answers</button></td>
             </tr>
-          `).join("")}
+          `;
+          }).join("")}
         </tbody>
       </table>
     </div>
@@ -219,14 +398,39 @@ async function loadDashboard() {
 async function loadStudents(query = "") {
   const url = query ? `/api/students?q=${encodeURIComponent(query)}` : "/api/students";
   state.students = await api(url);
+
+  const courseFilterEl = $("student-course-filter");
+  const allCourses = [...new Set(state.students.map((s) => s.course).filter(Boolean))].sort();
+  if (courseFilterEl) {
+    const prevCourse = courseFilterEl.value || "ALL";
+    courseFilterEl.innerHTML = `<option value="ALL">All Courses</option>` + allCourses.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    courseFilterEl.value = allCourses.includes(prevCourse) || prevCourse === "ALL" ? prevCourse : "ALL";
+  }
+
+  if ($("students-summary-strip")) {
+    const withPhoto = state.students.filter((s) => s.photo && s.photo.startsWith("data:image/")).length;
+    const edited = state.students.filter((s) => (s.edit_count || 0) > 0).length;
+    $("students-summary-strip").innerHTML = `
+      <div class="mini-kpi"><span class="mini-kpi-label">Registered Students</span><strong>${state.students.length}</strong></div>
+      <div class="mini-kpi"><span class="mini-kpi-label">Active Courses</span><strong>${allCourses.length}</strong></div>
+      <div class="mini-kpi"><span class="mini-kpi-label">With Photo ID</span><strong>${withPhoto}</strong></div>
+      <div class="mini-kpi"><span class="mini-kpi-label">Self-Updated Profiles</span><strong>${edited}</strong></div>
+    `;
+  }
+
+  const courseFilter = courseFilterEl ? courseFilterEl.value : "ALL";
+  const visibleStudents = courseFilter === "ALL"
+    ? state.students
+    : state.students.filter((s) => s.course === courseFilter);
+
   const tbody = $("students-tbody");
 
-  if (!state.students.length) {
+  if (!visibleStudents.length) {
     tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No students found. Click <strong>+ Register Student</strong> to add one.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = state.students.map((s) => {
+  tbody.innerHTML = visibleStudents.map((s) => {
     const initials = escapeHtml((s.student_name || "?").slice(0, 2).toUpperCase());
     const hasDataImg = s.photo && s.photo.startsWith("data:image/");
     const avatar = hasDataImg ? `<img src="${escapeHtml(s.photo)}" alt="" />` : initials;
@@ -256,9 +460,36 @@ async function loadStudents(query = "") {
   }).join("");
 }
 
+function switchAdminProfileTab(tab) {
+  const isId = tab === "idcard";
+  document.querySelectorAll("[data-admin-profile-tab]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.adminProfileTab === tab);
+  });
+  $("admin-student-profile-body").classList.toggle("hidden", isId);
+  $("admin-student-idcard-body").classList.toggle("hidden", !isId);
+}
+
+function renderAdminIdCard() {
+  if (!state.activeProfileStudent) return;
+  const s = state.activeProfileStudent;
+  const hasCustom = Boolean(getStudentCustomSig(s.roll_no));
+  state.idCardUi = state.idCardUi || { viewSide: "front", sizeMode: "pvc", sigMode: hasCustom ? "new" : "saved" };
+  const branding = {
+    institute_name: state.settings?.institute_name || state.branding?.institute_name,
+    institute_tagline: state.settings?.institute_tagline ?? state.branding?.institute_tagline,
+    institute_logo: state.settings?.institute_logo ?? state.branding?.institute_logo,
+    auth_signature: state.settings?.auth_signature ?? state.branding?.auth_signature,
+    cert_sign_right: state.settings?.cert_sign_right || state.branding?.cert_sign_right,
+  };
+  $("admin-student-idcard-body").innerHTML = renderStudentIdCardHtml(s, branding, true, state.idCardUi);
+}
+
 async function openAdminStudentProfile(studentId) {
   const data = await api(`/api/students/${studentId}/profile`);
   const s = data.student;
+  state.activeProfileStudent = s;
+  const hasCustom = Boolean(getStudentCustomSig(s.roll_no));
+  state.idCardUi = { viewSide: "front", sizeMode: state.idCardUi?.sizeMode || "pvc", sigMode: hasCustom ? "new" : "saved" };
   const results = data.results || [];
   const auditLogs = data.audit_logs || [];
   const initials = escapeHtml((s.student_name || "?").slice(0, 2).toUpperCase());
@@ -302,6 +533,8 @@ async function openAdminStudentProfile(studentId) {
     ` : `<div class="empty-state">No exams taken by this student yet.</div>`}
     ${renderAuditLogsHtml(auditLogs)}
   `;
+  renderAdminIdCard();
+  switchAdminProfileTab("profile");
   openModal("student-profile-modal");
 }
 
@@ -347,42 +580,45 @@ function renderSubjectCards() {
   const list = state.subjects || [];
   if (!list.length) {
     wrap.innerHTML = `
-      <div class="card empty-state" style="grid-column:1/-1;">
-        No subjects yet. Click <strong>+ Add Subject</strong> or <strong>AI Generate / Extract</strong> to get started.
+      <div class="card empty-state-rich" style="grid-column:1/-1;">
+        ${emptyStateSvg("questions")}
+        <p>No subjects yet. Click <strong>+ Add Subject</strong> or <strong>AI Generate / Extract</strong> to get started.</p>
       </div>
     `;
     return;
   }
 
-  wrap.innerHTML = list.map((subj) => {
+  wrap.innerHTML = list.map((subj, idx) => {
     const cnt = state.subjectCounts[subj] || 0;
     const totalMarks = state.subjectMarks[subj] || 0;
+    const vis = getSubjectVisual(subj, idx);
     return `
       <div class="subject-card" data-open-subject="${escapeHtml(subj)}">
-        <div>
-          <div class="subject-card-head">
-            <div class="subject-card-icon">
-              <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-            </div>
-            <div class="btn-group" style="gap:0.2rem;">
-              <button type="button" class="btn-icon small" data-rename-subject="${escapeHtml(subj)}" title="Rename subject" aria-label="Rename ${escapeHtml(subj)}">
+        <div class="subject-card-banner ${vis.cls}">
+          <div class="subject-card-banner-top">
+            <span class="catalog-subj-tag">${escapeHtml(vis.tag)}</span>
+            <div class="btn-group" style="gap:0.25rem;">
+              <button type="button" class="btn-icon small banner-icon-btn" data-rename-subject="${escapeHtml(subj)}" title="Rename subject" aria-label="Rename ${escapeHtml(subj)}">
                 <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
               </button>
-              <button type="button" class="btn-icon small" data-delete-subject="${escapeHtml(subj)}" title="Delete subject" aria-label="Delete ${escapeHtml(subj)}" style="color:var(--danger);">
+              <button type="button" class="btn-icon small banner-icon-btn danger" data-delete-subject="${escapeHtml(subj)}" title="Delete subject" aria-label="Delete ${escapeHtml(subj)}">
                 <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
               </button>
             </div>
           </div>
-          <h4 class="subject-card-title" style="margin-top:0.7rem;">${escapeHtml(subj)}</h4>
-          <div class="subject-card-stats" style="margin-top:0.45rem;">
-            <span class="badge ${cnt > 0 ? "badge-info" : ""}" style="${cnt === 0 ? "background:var(--surface-muted);color:var(--text-muted);" : ""}">${cnt} Question${cnt === 1 ? "" : "s"}</span>
-            ${cnt > 0 ? `<span class="muted small">${totalMarks} Total Marks</span>` : `<span class="muted small">Empty</span>`}
-          </div>
+          <div class="subject-card-banner-art">${vis.svg}</div>
         </div>
-        <div class="subject-card-actions">
-          <button type="button" class="btn btn-sm btn-secondary" data-card-add-q="${escapeHtml(subj)}">+ Add Q</button>
-          <button type="button" class="btn btn-sm btn-secondary" data-card-ai-q="${escapeHtml(subj)}">AI Generate</button>
-          <span class="muted small" style="font-weight:600;">Open &rarr;</span>
+        <div class="subject-card-body">
+          <h4 class="subject-card-title">${escapeHtml(subj)}</h4>
+          <div class="subject-card-stats">
+            <span class="badge ${cnt > 0 ? "badge-info" : ""}" style="${cnt === 0 ? "background:var(--surface-muted);color:var(--text-muted);" : ""}">${cnt} Question${cnt === 1 ? "" : "s"}</span>
+            ${cnt > 0 ? `<span class="muted small">${totalMarks} Total Marks</span>` : `<span class="muted small">Empty Bank</span>`}
+          </div>
+          <div class="subject-card-actions">
+            <button type="button" class="btn btn-sm btn-secondary" data-card-add-q="${escapeHtml(subj)}">+ Add Q</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-card-ai-q="${escapeHtml(subj)}">AI Generate</button>
+            <span class="open-link-hint">Open &rarr;</span>
+          </div>
         </div>
       </div>
     `;
@@ -521,11 +757,56 @@ function showExamPanel(panelId) {
   ["exam-setup-panel", "exam-instructions-panel", "exam-runner-panel", "exam-result-panel"].forEach((id) => {
     $(id).classList.toggle("hidden", id !== panelId);
   });
+  if ($("student-welcome-banner")) {
+    const showBanner = panelId === "exam-setup-panel" && state.role === "student" && Boolean(state.studentUser);
+    $("student-welcome-banner").classList.toggle("hidden", !showBanner);
+  }
+}
+
+function renderExamSubjectCards() {
+  const picker = $("exam-subject-cards-picker");
+  if (!picker) return;
+  const activeSubjects = (state.subjects || []).filter((s) => (state.subjectCounts[s] || 0) > 0);
+  const selected = $("exam-subject-select").value || "ALL";
+  const totalQ = activeSubjects.reduce((sum, s) => sum + (state.subjectCounts[s] || 0), 0);
+
+  if (!activeSubjects.length) {
+    picker.innerHTML = "";
+    return;
+  }
+
+  const allCard = `
+    <button type="button" class="exam-subj-tile ${selected === "ALL" ? "active" : ""}" data-pick-exam-subj="ALL">
+      <div class="exam-subj-tile-icon subj-theme-cobalt">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      </div>
+      <div class="exam-subj-tile-info">
+        <strong>All Subjects Combined</strong>
+        <span class="muted small">${totalQ} Questions Ready</span>
+      </div>
+    </button>
+  `;
+
+  const cards = activeSubjects.map((s, idx) => {
+    const vis = getSubjectVisual(s, idx);
+    const cnt = state.subjectCounts[s] || 0;
+    const marks = state.subjectMarks[s] || cnt;
+    return `
+      <button type="button" class="exam-subj-tile ${selected === s ? "active" : ""}" data-pick-exam-subj="${escapeHtml(s)}">
+        <div class="exam-subj-tile-icon ${vis.cls}">${vis.svg}</div>
+        <div class="exam-subj-tile-info">
+          <strong>${escapeHtml(s)}</strong>
+          <span class="muted small">${cnt} Qs &bull; ${marks} Marks</span>
+        </div>
+      </button>
+    `;
+  }).join("");
+
+  picker.innerHTML = allCard + cards;
 }
 
 async function initExamSetup() {
   if (state.exam.timerId) return;
-  showExamPanel("exam-setup-panel");
   await refreshSubjects();
 
   if (state.role === "admin") {
@@ -534,12 +815,36 @@ async function initExamSetup() {
     stuSel.innerHTML = state.students.length
       ? state.students.map((s) => `<option value="${s.id}">${escapeHtml(s.student_name)} (Roll: ${escapeHtml(s.roll_no)} &bull; ${escapeHtml(s.course)})</option>`).join("")
       : `<option value="">No registered students found</option>`;
+  } else if (state.role === "student" && state.studentUser) {
+    if ($("stu-welcome-title")) {
+      $("stu-welcome-title").textContent = `Welcome, ${state.studentUser.student_name}!`;
+    }
+    try {
+      const prof = await api("/api/student/profile");
+      const resList = prof.results || [];
+      const passed = resList.filter((r) => r.result_status === "PASS").length;
+      const best = resList.length ? Math.max(...resList.map((r) => r.percentage)) : 0;
+      if ($("stu-welcome-stats")) {
+        $("stu-welcome-stats").innerHTML = `
+          <div class="stu-hero-kpi"><span>Course</span><strong>${escapeHtml(state.studentUser.course)}</strong></div>
+          <div class="stu-hero-kpi"><span>Exams Taken</span><strong>${resList.length}</strong></div>
+          <div class="stu-hero-kpi"><span>Passed</span><strong>${passed}</strong></div>
+          <div class="stu-hero-kpi"><span>Best Score</span><strong>${best}%</strong></div>
+        `;
+      }
+    } catch {}
   }
+
+  showExamPanel("exam-setup-panel");
+  renderExamSubjectCards();
   await updateExamAvailability();
 }
 
 async function updateExamAvailability() {
   const subject = $("exam-subject-select").value || "ALL";
+  document.querySelectorAll("[data-pick-exam-subj]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.pickExamSubj === subject);
+  });
   const res = await api(`/api/exam/questions?subject=${encodeURIComponent(subject)}`);
   state.exam.questions = res.questions || [];
   state.exam.runtimeSettings = res.settings || {};
@@ -811,18 +1116,48 @@ async function openReviewModal(resultId) {
 
 async function loadResults(filter = "") {
   state.results = await api("/api/results");
+
+  const subjSel = $("result-filter-subject");
+  const allSubjs = [...new Set(state.results.map((r) => r.subject).filter(Boolean))].sort();
+  if (subjSel) {
+    const prevS = subjSel.value || "ALL";
+    subjSel.innerHTML = `<option value="ALL">All Subjects</option>` + allSubjs.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+    subjSel.value = allSubjs.includes(prevS) || prevS === "ALL" ? prevS : "ALL";
+  }
+
+  if ($("results-summary-strip")) {
+    const total = state.results.length;
+    const passed = state.results.filter((r) => r.result_status === "PASS").length;
+    const avg = total ? Math.round((state.results.reduce((s, r) => s + Number(r.percentage || 0), 0) / total) * 10) / 10 : 0;
+    const best = total ? Math.max(...state.results.map((r) => Number(r.percentage || 0))) : 0;
+    const passRate = total ? Math.round((passed / total) * 1000) / 10 : 0;
+    $("results-summary-strip").innerHTML = `
+      <div class="mini-kpi"><span class="mini-kpi-label">Total Submissions</span><strong>${total}</strong></div>
+      <div class="mini-kpi"><span class="mini-kpi-label">Pass Rate</span><strong style="color:var(--success)">${passRate}% (${passed}/${total})</strong></div>
+      <div class="mini-kpi"><span class="mini-kpi-label">Average Score</span><strong>${avg}%</strong></div>
+      <div class="mini-kpi"><span class="mini-kpi-label">Top Score</span><strong style="color:var(--accent)">${best}%</strong></div>
+    `;
+  }
+
   const tbody = $("results-tbody");
   const q = filter.trim().toLowerCase();
-  const list = q
-    ? state.results.filter((r) =>
-        (r.student_name || "").toLowerCase().includes(q) ||
-        (r.roll_no || "").toLowerCase().includes(q) ||
-        (r.course || "").toLowerCase().includes(q) ||
-        (r.subject || "").toLowerCase().includes(q))
-    : state.results;
+  const subjFilter = subjSel ? subjSel.value : "ALL";
+  const statusFilter = $("result-filter-status") ? $("result-filter-status").value : "ALL";
+
+  const list = state.results.filter((r) => {
+    if (subjFilter !== "ALL" && r.subject !== subjFilter) return false;
+    if (statusFilter !== "ALL" && r.result_status !== statusFilter) return false;
+    if (!q) return true;
+    return (
+      (r.student_name || "").toLowerCase().includes(q) ||
+      (r.roll_no || "").toLowerCase().includes(q) ||
+      (r.course || "").toLowerCase().includes(q) ||
+      (r.subject || "").toLowerCase().includes(q)
+    );
+  });
 
   if (!list.length) {
-    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No exam results found yet.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No exam results match the current filter.</td></tr>`;
     return;
   }
 
@@ -833,7 +1168,12 @@ async function loadResults(filter = "") {
       <td>${escapeHtml(r.course)}</td>
       <td>${escapeHtml(r.subject)}</td>
       <td>${r.total_marks} (${r.correct_answers}/${r.total_questions})</td>
-      <td><strong>${r.percentage}%</strong></td>
+      <td>
+        <div class="score-cell-bar">
+          <strong>${r.percentage}%</strong>
+          <div class="mini-progress-track"><div class="mini-progress-fill ${r.result_status === "PASS" ? "pass" : "fail"}" style="width:${Math.min(100, Math.max(0, r.percentage))}%"></div></div>
+        </div>
+      </td>
       <td><span class="badge ${r.result_status === "PASS" ? "badge-pass" : "badge-fail"}">${escapeHtml(r.result_status)}</span></td>
       <td class="text-right">
         <button class="btn btn-sm btn-secondary" data-review-id="${r.id}">Review</button>
@@ -845,75 +1185,121 @@ async function loadResults(filter = "") {
 }
 
 /* ---------------- CERTIFICATES ---------------- */
-function getDivision(pct) {
-  if (pct >= 75) return "Distinction";
-  if (pct >= 60) return "First Division";
-  if (pct >= 45) return "Second Division";
-  return "Pass";
+function getGradeInfo(pct) {
+  const n = Number(pct) || 0;
+  if (n >= 75) return { letter: "A", division: "Distinction" };
+  if (n >= 60) return { letter: "B", division: "First Division" };
+  if (n >= 45) return { letter: "C", division: "Second Division" };
+  if (n >= 30) return { letter: "D", division: "Third Division" };
+  return { letter: "E", division: "Needs Improvement" };
 }
 
-async function loadCertificates(preselectId = null) {
-  const results = await api("/api/results");
-  state.results = results;
-  const passed = results.filter((r) => r.result_status === "PASS");
+function renderCertEligibleList(preselectId = null) {
+  const passed = (state.results || []).filter((r) => r.result_status === "PASS");
+  const q = ($("cert-search")?.value || "").trim().toLowerCase();
+  const filtered = q
+    ? passed.filter((r) =>
+        (r.student_name || "").toLowerCase().includes(q) ||
+        (r.course || "").toLowerCase().includes(q) ||
+        (r.subject || "").toLowerCase().includes(q) ||
+        (r.roll_no || "").toLowerCase().includes(q))
+    : passed;
   const listEl = $("cert-eligible-list");
 
   if (!passed.length) {
-    listEl.innerHTML = `<div class="empty-state">No passing exam results yet.</div>`;
+    listEl.innerHTML = `<div class="empty-state-rich compact">${emptyStateSvg("certificate")}<p>No passing exam results yet.</p></div>`;
     $("cert-empty").classList.remove("hidden");
     $("cert-content").classList.add("hidden");
     $("btn-print-cert").disabled = true;
     return;
   }
 
-  listEl.innerHTML = passed.map((r) => `
-    <button type="button" class="cert-item" data-pick-cert="${r.id}">
-      <div>
-        <strong>${escapeHtml(r.student_name)}</strong>
-        <div class="muted small">${escapeHtml(r.course)} &bull; ${escapeHtml(r.subject)}</div>
-      </div>
-      <span class="badge badge-pass">${r.percentage}%</span>
-    </button>
-  `).join("");
+  if (!filtered.length) {
+    listEl.innerHTML = `<div class="empty-state">No passed students match "${escapeHtml(q)}".</div>`;
+    return;
+  }
 
-  const target = preselectId ? passed.find((r) => r.id === preselectId) : passed[0];
+  listEl.innerHTML = filtered.map((r) => {
+    const g = getGradeInfo(r.percentage);
+    return `
+      <button type="button" class="cert-item" data-pick-cert="${r.id}">
+        <div>
+          <strong>${escapeHtml(r.student_name)}</strong>
+          <div class="muted small">${escapeHtml(r.course)} &bull; ${escapeHtml(r.subject)}</div>
+        </div>
+        <span class="badge badge-pass">${r.percentage}% (${g.letter})</span>
+      </button>
+    `;
+  }).join("");
+
+  const target = preselectId ? filtered.find((r) => r.id === preselectId) : filtered[0];
   if (target) renderCertificate(target);
 }
 
+async function loadCertificates(preselectId = null) {
+  const results = await api("/api/results");
+  state.results = results;
+  renderCertEligibleList(preselectId);
+}
+
 function renderCertificate(res) {
+  state.activeCertResult = res;
   document.querySelectorAll(".cert-item").forEach((el) => {
     el.classList.toggle("active", Number(el.dataset.pickCert) === res.id);
   });
 
   const prefix = state.settings.certificate_prefix || state.branding?.certificate_prefix || "CERT";
   const dateStr = (res.created_at ? new Date(res.created_at) : new Date()).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-  const instName = state.settings.institute_name || state.branding?.institute_name || "Examination Centre";
+  const rawInst = state.settings.institute_name || state.branding?.institute_name || "";
+  const instName = (!rawInst || rawInst === "My Educational Institute") ? "DIGITAL TECH" : rawInst;
+  const split = formatInstituteSplit(instName, "COMPUTER TRAINING CENTRE");
+  const subLabel = split.sub || "COMPUTER TRAINING CENTRE";
   const tagline = state.settings.institute_tagline ?? state.branding?.institute_tagline ?? "";
+  const authSig = state.settings.auth_signature ?? state.branding?.auth_signature ?? "";
+  const logoSrc = getEffectiveLogoUrl(state.settings.institute_logo || state.branding?.institute_logo || "");
+  const g = getGradeInfo(res.percentage);
+  const certSerial = `${prefix}-${String(res.id).padStart(4, "0")}`;
 
   $("cert-empty").classList.add("hidden");
   $("cert-content").classList.remove("hidden");
   $("btn-print-cert").disabled = false;
 
-  $("cert-serial").textContent = `CERT ID: ${prefix}-${String(res.id).padStart(4, "0")}`;
-  $("cert-date-top").textContent = `ISSUED: ${dateStr.toUpperCase()}`;
-  $("cert-institute").textContent = instName;
+  $("cert-serial").textContent = `CERT NO: ${certSerial}`;
+  $("cert-date-top").textContent = `DATE: ${dateStr.toUpperCase()}`;
+  $("cert-institute").textContent = split.main;
+  if ($("cert-institute-sub")) $("cert-institute-sub").textContent = subLabel;
   if ($("cert-tagline")) {
     $("cert-tagline").textContent = tagline;
     $("cert-tagline").classList.toggle("hidden", !tagline);
   }
+  if ($("cert-iso-slot")) $("cert-iso-slot").innerHTML = ISO_BADGE_SVG;
   if ($("cert-sign-left-label")) {
     $("cert-sign-left-label").textContent = state.settings.cert_sign_left || "Controller of Examinations";
   }
   if ($("cert-sign-right-label")) {
     $("cert-sign-right-label").textContent = state.settings.cert_sign_right || "Director / Principal";
   }
+  if ($("cert-right-sign-slot")) {
+    $("cert-right-sign-slot").innerHTML = authSig
+      ? `<img src="${escapeHtml(authSig)}" alt="Authorized Signature" class="cert-sign-img" />`
+      : "";
+  }
   $("cert-student-name").textContent = res.student_name;
-  $("cert-details").textContent = `for successfully completing the ${res.course} examination in ${res.subject} and demonstrating proficiency in the subject assessment.`;
+  $("cert-details").innerHTML = `has successfully completed the prescribed examination in <strong class="cert-inline-subject">${escapeHtml(res.subject)}</strong> under the <strong>${escapeHtml(res.course)}</strong> programme and is hereby awarded Grade <strong>${escapeHtml(g.letter)}</strong> (${escapeHtml(g.division)}) with <strong>${escapeHtml(String(res.percentage))}%</strong> marks on ${escapeHtml(dateStr)}.`;
+
   $("cert-roll").textContent = res.roll_no;
-  $("cert-score").textContent = `${res.percentage}% (${res.total_marks} Marks)`;
-  $("cert-grade").textContent = getDivision(res.percentage);
-  $("cert-date").textContent = dateStr;
-  applyLogoBranding(state.settings.institute_logo || "", instName);
+  if ($("cert-course")) $("cert-course").textContent = res.course || "—";
+  $("cert-grade").textContent = `Grade ${g.letter} • ${g.division}`;
+
+  // Sync certificate back side
+  if ($("cert-back-institute")) $("cert-back-institute").textContent = split.main;
+  if ($("cert-back-institute-sub")) $("cert-back-institute-sub").textContent = subLabel;
+  if ($("cert-back-serial")) $("cert-back-serial").textContent = certSerial;
+  if ($("cert-back-issued")) $("cert-back-issued").textContent = `${res.student_name} • ${res.course} (${res.subject}) • ${dateStr}`;
+  if ($("cert-back-logo-slot")) $("cert-back-logo-slot").innerHTML = `<img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(split.main)}" class="cert-inst-logo" decoding="async" />`;
+  if ($("cert-back-iso-slot")) $("cert-back-iso-slot").innerHTML = ISO_BADGE_SVG;
+
+  applyLogoBranding(state.settings.institute_logo || state.branding?.institute_logo || "", instName);
 }
 
 /* ---------------- SETTINGS ---------------- */
@@ -921,12 +1307,16 @@ async function loadSettings() {
   const s = await api("/api/settings");
   state.settings = s;
   await refreshCourses();
-  $("set-institute").value = s.institute_name || "";
-  $("set-title").value = s.software_title || "";
+  $("set-institute").value = (!s.institute_name || s.institute_name === "My Educational Institute") ? "DIGITAL TECH" : s.institute_name;
+  if ($("set-title")) $("set-title").value = s.software_title || "DIGITAL TECH";
   if ($("set-tagline")) $("set-tagline").value = s.institute_tagline || "";
   $("set-logo-data").value = s.institute_logo || "";
-  const initials = escapeHtml(getBrandInitials(s.institute_name || s.software_title, "ES"));
-  $("set-logo-preview").innerHTML = s.institute_logo ? `<img src="${escapeHtml(s.institute_logo)}" alt="Logo" />` : initials;
+  $("set-logo-preview").innerHTML = `<img src="${escapeHtml(getEffectiveLogoUrl(s.institute_logo))}" alt="Logo" />`;
+  if ($("set-sign-preview")) {
+    $("set-sign-preview").innerHTML = s.auth_signature
+      ? `<img src="${escapeHtml(s.auth_signature)}" alt="Signature" />`
+      : "Not Set";
+  }
   $("set-duration").value = s.exam_duration_minutes || 60;
   $("set-pass").value = s.pass_percentage || 40;
   $("set-q-limit").value = s.questions_per_exam || 50;
@@ -1009,6 +1399,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   initTheme();
   initLanguage();
   startClock();
+
+  if ($("login-illustration-slot")) $("login-illustration-slot").innerHTML = LOGIN_PORTAL_SVG;
+  if ($("admin-illustration-slot")) $("admin-illustration-slot").innerHTML = LOGIN_PORTAL_SVG;
+  if ($("dash-hero-art")) $("dash-hero-art").innerHTML = HERO_WORKSTATION_SVG;
 
   api("/api/branding").then((b) => {
     applyGlobalBranding(b);
@@ -1186,7 +1580,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   $("btn-logout").addEventListener("click", handleLogout);
+  if ($("btn-logout-mobile")) $("btn-logout-mobile").addEventListener("click", handleLogout);
   $("btn-stu-logout").addEventListener("click", handleLogout);
+
+  if ($("dash-btn-ai-studio")) {
+    $("dash-btn-ai-studio").addEventListener("click", async () => {
+      await switchView("questions");
+      $("btn-open-ai").click();
+    });
+  }
 
   // Student Portal tabs
   document.querySelectorAll(".stu-tab").forEach((btn) => {
@@ -1205,6 +1607,108 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.body.addEventListener("click", async (e) => {
     const goto = e.target.closest("[data-goto]");
     if (goto) switchView(goto.dataset.goto);
+
+    const launchExamBtn = e.target.closest("[data-dash-launch-exam]");
+    if (launchExamBtn) {
+      const subj = launchExamBtn.dataset.dashLaunchExam;
+      await switchView("exam");
+      if (Array.from($("exam-subject-select").options).some((o) => o.value === subj)) {
+        $("exam-subject-select").value = subj;
+        await updateExamAvailability();
+      }
+      return;
+    }
+
+    const openBankBtn = e.target.closest("[data-dash-open-bank]");
+    if (openBankBtn) {
+      const subj = openBankBtn.dataset.dashOpenBank;
+      await switchView("questions");
+      $("question-filter-subject").value = subj;
+      await loadQuestions();
+      return;
+    }
+
+    const pickExamTile = e.target.closest("[data-pick-exam-subj]");
+    if (pickExamTile) {
+      $("exam-subject-select").value = pickExamTile.dataset.pickExamSubj;
+      await updateExamAvailability();
+      return;
+    }
+
+    const admProfTab = e.target.closest("[data-admin-profile-tab]");
+    if (admProfTab) {
+      switchAdminProfileTab(admProfTab.dataset.adminProfileTab);
+      return;
+    }
+
+    const stuProfTab = e.target.closest("[data-stu-profile-tab]");
+    if (stuProfTab) {
+      const tab = stuProfTab.dataset.stuProfileTab;
+      document.querySelectorAll("[data-stu-profile-tab]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.stuProfileTab === tab);
+      });
+      if ($("stu-profile-view-panel")) $("stu-profile-view-panel").classList.toggle("hidden", tab !== "profile");
+      if ($("stu-idcard-view-panel")) $("stu-idcard-view-panel").classList.toggle("hidden", tab !== "idcard");
+      return;
+    }
+
+    const idSideBtn = e.target.closest("[data-idcard-side]");
+    if (idSideBtn) {
+      const side = idSideBtn.dataset.idcardSide;
+      if (e.target.closest("#stu-idcard-view-panel") && state.studentUser) {
+        state.stuIdCardUi = { ...(state.stuIdCardUi || {}), viewSide: side };
+        $("stu-idcard-view-panel").innerHTML = renderStudentIdCardHtml(state.studentUser, state.stuBrandingCache || state.branding, false, state.stuIdCardUi);
+      } else {
+        state.idCardUi = { ...(state.idCardUi || {}), viewSide: side };
+        renderAdminIdCard();
+      }
+      return;
+    }
+
+    const idSigBtn = e.target.closest("[data-idcard-sigmode]");
+    if (idSigBtn) {
+      state.idCardUi = { ...(state.idCardUi || {}), sigMode: idSigBtn.dataset.idcardSigmode };
+      renderAdminIdCard();
+      return;
+    }
+
+    if (e.target.closest("#btn-flip-3d-idcard")) {
+      const wrap = e.target.closest(".stack-md")?.querySelector(".idcard-flip-wrap");
+      if (wrap) wrap.classList.toggle("flipped-3d");
+      return;
+    }
+
+    if (e.target.closest("#btn-flip-3d-cert")) {
+      $("certificate-flip-wrap")?.classList.toggle("flipped-3d");
+      return;
+    }
+
+    const certSideBtn = e.target.closest("[data-cert-side]");
+    if (certSideBtn) {
+      const side = certSideBtn.dataset.certSide;
+      document.querySelectorAll("[data-cert-side]").forEach((b) => b.classList.toggle("active", b.dataset.certSide === side));
+      const wrap = $("certificate-flip-wrap");
+      const stage = $("cert-3d-stage");
+      if (wrap && stage) {
+        wrap.classList.remove("side-front", "side-back", "side-3d", "flipped-3d");
+        wrap.classList.add(`side-${side}`);
+        stage.classList.toggle("mode-3d", side === "3d");
+        stage.style.transform = "";
+      }
+      if ($("cert-3d-hint")) $("cert-3d-hint").classList.toggle("hidden", side !== "3d");
+      return;
+    }
+
+    if (e.target.closest("#btn-open-signature-editor") || e.target.closest("#btn-settings-open-sig")) {
+      const fromIdCard = Boolean(e.target.closest("#admin-student-idcard-body"));
+      openSignatureModal(fromIdCard);
+      return;
+    }
+
+    if (e.target.closest("#btn-print-id-card")) {
+      triggerIdCardPrint();
+      return;
+    }
 
     const closeBtn = e.target.closest("[data-close-modal]");
     if (closeBtn) closeModal(closeBtn.dataset.closeModal);
@@ -1277,6 +1781,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Students
   $("student-search").addEventListener("input", debounce((e) => loadStudents(e.target.value), 180));
+  if ($("student-course-filter")) {
+    $("student-course-filter").addEventListener("change", () => loadStudents($("student-search").value));
+  }
   $("btn-add-student").addEventListener("click", () => openStudentModal());
   $("stu-photo-file").addEventListener("change", async (e) => {
     const file = e.target.files[0];
@@ -1825,6 +2332,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Results
   $("result-search").addEventListener("input", debounce((e) => loadResults(e.target.value), 180));
+  if ($("result-filter-subject")) {
+    $("result-filter-subject").addEventListener("change", () => loadResults($("result-search").value));
+  }
+  if ($("result-filter-status")) {
+    $("result-filter-status").addEventListener("change", () => loadResults($("result-search").value));
+  }
   $("btn-export-results").addEventListener("click", () => downloadWithAuth("/api/results/export", "exam_results.csv"));
   $("results-tbody").addEventListener("click", async (e) => {
     const certBtn = e.target.closest("[data-cert-id]");
@@ -1840,14 +2353,116 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  function printIntoSandbox(cloneNode, modeClass) {
+    const box = $("print-sandbox");
+    if (!box || !cloneNode) { window.print(); return; }
+    box.innerHTML = "";
+    box.className = `print-sandbox ${modeClass}`;
+    box.appendChild(cloneNode);
+    document.body.classList.add("printing-sandbox");
+    const cleanup = () => {
+      document.body.classList.remove("printing-sandbox");
+      box.className = "print-sandbox";
+      box.innerHTML = "";
+    };
+    window.addEventListener("afterprint", cleanup, { once: true });
+    window.print();
+    setTimeout(cleanup, 1500);
+  }
+
+  function triggerIdCardPrint() {
+    const wrap = document.querySelector("#student-profile-modal:not(.hidden) #student-id-card-sheet")
+      || document.querySelector("#stu-idcard-view-panel:not(.hidden) #student-id-card-sheet");
+    if (!wrap) return;
+    const isBack = wrap.classList.contains("side-back") || wrap.classList.contains("flipped-3d");
+    const face = wrap.querySelector(isBack ? ".idcard-back" : ".idcard-front");
+    if (!face) return;
+    const clone = face.cloneNode(true);
+    clone.classList.remove("idcard-face", "idcard-back", "idcard-front");
+    const sizeCls = wrap.classList.contains("size-student") ? "print-size-student" : "print-size-pvc";
+    printIntoSandbox(clone, `print-mode-idcard ${sizeCls}`);
+  }
+
+  function triggerCertificatePrint() {
+    const wrap = $("certificate-flip-wrap");
+    if (!wrap) return;
+    const isBack = wrap.classList.contains("side-back") || wrap.classList.contains("flipped-3d");
+    const face = wrap.querySelector(isBack ? ".cert-back" : ".cert-front");
+    if (!face) return;
+    const clone = face.cloneNode(true);
+    clone.classList.remove("cert-face", "cert-back", "cert-front");
+    printIntoSandbox(clone, "print-mode-cert");
+  }
+
+  document.body.addEventListener("change", (e) => {
+    if (e.target && e.target.id === "idcard-size-select") {
+      const sizeMode = e.target.value;
+      if (e.target.closest("#stu-idcard-view-panel") && state.studentUser) {
+        state.stuIdCardUi = { ...(state.stuIdCardUi || {}), sizeMode };
+        $("stu-idcard-view-panel").innerHTML = renderStudentIdCardHtml(state.studentUser, state.stuBrandingCache || state.branding, false, state.stuIdCardUi);
+      } else {
+        state.idCardUi = { ...(state.idCardUi || {}), sizeMode };
+        renderAdminIdCard();
+      }
+    }
+  });
+
+  // Smooth interactive 3D card tilt (GPU-only transform, zero layout thrash)
+  document.body.addEventListener("mousemove", (e) => {
+    const stage = e.target.closest(".card-3d-stage.mode-3d");
+    if (!stage) return;
+    const inner = stage.firstElementChild;
+    if (!inner) return;
+    const rect = stage.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
+    const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
+    const rotY = (nx * 14).toFixed(2);
+    const rotX = (-ny * 10).toFixed(2);
+    const baseFlip = inner.classList.contains("flipped-3d") ? 180 : 0;
+    inner.style.transform = `rotateY(${baseFlip + Number(rotY)}deg) rotateX(${rotX}deg)`;
+  });
+  document.body.addEventListener("mouseleave", (e) => {
+    const stage = e.target?.closest?.(".card-3d-stage.mode-3d");
+    if (stage && stage.firstElementChild) stage.firstElementChild.style.transform = "";
+  }, true);
+
+  // Global Ctrl+P Print Handler for ID Card & Certificate (using capture phase so WebView intercepts cleanly)
+  window.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
+      const profModalOpen = !$("student-profile-modal").classList.contains("hidden");
+      const adminIdVisible = profModalOpen && !$("admin-student-idcard-body").classList.contains("hidden");
+      const stuIdVisible = !$("student-shell").classList.contains("hidden") &&
+        !$("stu-tab-profile").classList.contains("hidden") &&
+        $("stu-idcard-view-panel") && !$("stu-idcard-view-panel").classList.contains("hidden");
+      if (adminIdVisible || stuIdVisible) {
+        e.preventDefault();
+        triggerIdCardPrint();
+        return;
+      }
+      const certViewActive = $("view-certificates")?.classList.contains("active") && !$("cert-content").classList.contains("hidden");
+      if (certViewActive) {
+        e.preventDefault();
+        triggerCertificatePrint();
+      }
+    }
+  }, true);
+
   // Certificates
   const savedTpl = localStorage.getItem("dt_cert_template") || "classic-gold";
   $("cert-template-select").value = savedTpl;
-  $("certificate-sheet").className = `certificate-sheet cert-theme-${savedTpl}`;
+  document.querySelectorAll("#certificate-flip-wrap .certificate-sheet").forEach((s) => {
+    s.className = s.classList.contains("cert-back")
+      ? `certificate-sheet cert-theme-${savedTpl} cert-face cert-back`
+      : `certificate-sheet cert-theme-${savedTpl} cert-face cert-front`;
+  });
   $("cert-template-select").addEventListener("change", (e) => {
     const tpl = e.target.value;
     localStorage.setItem("dt_cert_template", tpl);
-    $("certificate-sheet").className = `certificate-sheet cert-theme-${tpl}`;
+    document.querySelectorAll("#certificate-flip-wrap .certificate-sheet").forEach((s) => {
+      s.className = s.classList.contains("cert-back")
+        ? `certificate-sheet cert-theme-${tpl} cert-face cert-back`
+        : `certificate-sheet cert-theme-${tpl} cert-face cert-front`;
+    });
     if (state.role === "admin") {
       api("/api/settings", { method: "PUT", body: JSON.stringify({ certificate_template: tpl }) }).catch(() => {});
     }
@@ -1859,14 +2474,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     const res = state.results.find((r) => r.id === Number(btn.dataset.pickCert));
     if (res) renderCertificate(res);
   });
-  $("btn-print-cert").addEventListener("click", () => window.print());
+  if ($("cert-search")) {
+    $("cert-search").addEventListener("input", debounce(() => renderCertEligibleList(), 150));
+  }
+  $("btn-print-cert").addEventListener("click", triggerCertificatePrint);
 
   // Settings & Logo Upload & Backup
   $("set-logo-file").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
     $("set-logo-name").textContent = file.name;
-    const dataUrl = await compressImageFile(file, 320);
+    const dataUrl = await compressImageFile(file, 360);
     $("set-logo-data").value = dataUrl;
     $("set-logo-preview").innerHTML = `<img src="${escapeHtml(dataUrl)}" alt="Logo" />`;
     $("set-logo-preview").dataset.lightboxSrc = dataUrl;
@@ -1875,8 +2493,178 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("set-logo-data").value = "";
     $("set-logo-file").value = "";
     $("set-logo-name").textContent = "";
-    $("set-logo-preview").innerHTML = escapeHtml(getBrandInitials($("set-institute").value || $("set-title").value, "ES"));
+    $("set-logo-preview").innerHTML = `<img src="${DEFAULT_LOGO_URL}" alt="DIGITAL TECH" />`;
     $("set-logo-preview").dataset.lightboxSrc = "";
+  });
+
+  // Zero-Lag Signature Studio Modal (Auto-Crop, Tilt & Enhance)
+  const sigState = { srcCanvas: null, rotateDeg: 0, tiltDeg: 0, processedUrl: "", rafId: 0 };
+
+  function scheduleSignaturePreview() {
+    if (!sigState.srcCanvas) return;
+    if (sigState.rafId) cancelAnimationFrame(sigState.rafId);
+    sigState.rafId = requestAnimationFrame(() => {
+      sigState.rafId = 0;
+      const threshold = Number($("sig-threshold").value || 205);
+      const tiltDeg = Number($("sig-tilt").value || 0);
+      sigState.tiltDeg = tiltDeg;
+      $("sig-threshold-val").textContent = String(threshold);
+      $("sig-tilt-val").textContent = String(tiltDeg);
+      const url = processSignatureCanvas(sigState.srcCanvas, {
+        threshold,
+        inkMode: $("sig-ink-mode").value,
+        bold: $("sig-bold-chk").checked,
+        rotateDeg: sigState.rotateDeg,
+        tiltDeg,
+      });
+      sigState.processedUrl = url;
+      $("sig-preview-img").src = url;
+      $("sig-preview-img").classList.remove("hidden");
+      $("sig-preview-empty").classList.add("hidden");
+      $("btn-sig-save").disabled = false;
+    });
+  }
+
+  function openSignatureModal(fromIdCard = false) {
+    sigState.srcCanvas = null;
+    sigState.rotateDeg = 0;
+    sigState.tiltDeg = 0;
+    sigState.processedUrl = "";
+    $("sig-file-input").value = "";
+    $("sig-file-name").textContent = "Upload photo or scan of signature";
+    $("sig-threshold").value = 205;
+    $("sig-threshold-val").textContent = "205";
+    $("sig-tilt").value = 0;
+    $("sig-tilt-val").textContent = "0";
+    $("sig-ink-mode").value = "blue";
+    $("sig-bold-chk").checked = false;
+
+    const showScope = fromIdCard && Boolean(state.activeProfileStudent);
+    $("sig-scope-group").classList.toggle("hidden", !showScope);
+    $("sig-save-scope").value = (showScope && state.idCardUi?.sigMode === "new") ? "student" : "default";
+
+    const roll = state.activeProfileStudent?.roll_no;
+    const customSig = showScope ? getStudentCustomSig(roll) : "";
+    const savedSig = state.settings?.auth_signature || state.branding?.auth_signature || "";
+    const existingSig = ($("sig-save-scope").value === "student" && customSig) ? customSig : savedSig;
+
+    if (existingSig) {
+      $("sig-preview-img").src = existingSig;
+      $("sig-preview-img").classList.remove("hidden");
+      $("sig-preview-empty").classList.add("hidden");
+      $("btn-sig-save").disabled = false;
+      sigState.processedUrl = existingSig;
+      const img = new Image();
+      img.onload = () => { sigState.srcCanvas = prepareSignatureCanvas(img, 380); };
+      img.src = existingSig;
+    } else {
+      $("sig-preview-img").classList.add("hidden");
+      $("sig-preview-empty").classList.remove("hidden");
+      $("btn-sig-save").disabled = true;
+    }
+    $("btn-sig-remove").classList.toggle("hidden", !existingSig);
+    openModal("signature-modal");
+  }
+
+  $("sig-file-input").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    $("sig-file-name").textContent = file.name;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        sigState.srcCanvas = prepareSignatureCanvas(img, 380);
+        sigState.rotateDeg = 0;
+        sigState.tiltDeg = 0;
+        $("sig-tilt").value = 0;
+        $("sig-tilt-val").textContent = "0";
+        scheduleSignaturePreview();
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+
+  $("sig-threshold").addEventListener("input", scheduleSignaturePreview);
+  $("sig-tilt").addEventListener("input", scheduleSignaturePreview);
+  $("btn-sig-tilt-reset").addEventListener("click", () => {
+    $("sig-tilt").value = 0;
+    sigState.tiltDeg = 0;
+    $("sig-tilt-val").textContent = "0";
+    scheduleSignaturePreview();
+  });
+  $("sig-ink-mode").addEventListener("change", scheduleSignaturePreview);
+  $("sig-bold-chk").addEventListener("change", scheduleSignaturePreview);
+  $("btn-sig-rotate-left").addEventListener("click", () => {
+    sigState.rotateDeg -= 90;
+    scheduleSignaturePreview();
+  });
+  $("btn-sig-rotate-right").addEventListener("click", () => {
+    sigState.rotateDeg += 90;
+    scheduleSignaturePreview();
+  });
+
+  $("btn-sig-save").addEventListener("click", async () => {
+    if (!sigState.processedUrl) return;
+    const scope = $("sig-save-scope")?.value || "default";
+    try {
+      if (scope === "student" && state.activeProfileStudent) {
+        setStudentCustomSig(state.activeProfileStudent.roll_no, sigState.processedUrl);
+        state.idCardUi = { ...(state.idCardUi || {}), sigMode: "new" };
+        renderAdminIdCard();
+        closeModal("signature-modal");
+        showToast("Custom signature applied to this Student ID Card!", "success");
+        return;
+      }
+
+      await api("/api/settings", {
+        method: "PUT",
+        body: JSON.stringify({ auth_signature: sigState.processedUrl }),
+      });
+      state.settings.auth_signature = sigState.processedUrl;
+      state.branding.auth_signature = sigState.processedUrl;
+      if ($("set-sign-preview")) {
+        $("set-sign-preview").innerHTML = `<img src="${escapeHtml(sigState.processedUrl)}" alt="Signature" />`;
+      }
+      if (state.activeProfileStudent) {
+        state.idCardUi = { ...(state.idCardUi || {}), sigMode: "saved" };
+        renderAdminIdCard();
+      }
+      if (state.activeCertResult) renderCertificate(state.activeCertResult);
+      closeModal("signature-modal");
+      showToast("Signature saved as default & applied!", "success");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  $("btn-sig-remove").addEventListener("click", async () => {
+    const scope = $("sig-save-scope")?.value || "default";
+    try {
+      if (scope === "student" && state.activeProfileStudent) {
+        setStudentCustomSig(state.activeProfileStudent.roll_no, "");
+        state.idCardUi = { ...(state.idCardUi || {}), sigMode: "saved" };
+        renderAdminIdCard();
+        closeModal("signature-modal");
+        showToast("Custom student signature removed (reverted to default).", "info");
+        return;
+      }
+
+      await api("/api/settings", {
+        method: "PUT",
+        body: JSON.stringify({ auth_signature: "" }),
+      });
+      state.settings.auth_signature = "";
+      state.branding.auth_signature = "";
+      if ($("set-sign-preview")) $("set-sign-preview").textContent = "Not Set";
+      renderAdminIdCard();
+      if (state.activeCertResult) renderCertificate(state.activeCertResult);
+      closeModal("signature-modal");
+      showToast("Saved signature removed.", "info");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
   });
   $("btn-backup-db").addEventListener("click", () => downloadWithAuth("/api/backup", "exam_backup.db"));
 

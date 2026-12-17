@@ -243,10 +243,15 @@ def init_db():
         "certificate_template": "classic-gold",
         "cert_sign_left": "Controller of Examinations",
         "cert_sign_right": "Director / Principal",
+        "auth_signature": "",
         "admin_host_only": "0",
     }
     for k, v in default_settings.items():
         cur.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))
+    cur.execute(
+        "UPDATE settings SET value = ? WHERE key = 'institute_name' AND value = 'My Educational Institute'",
+        (cfg.DEFAULT_INSTITUTE_NAME,),
+    )
 
     conn.commit()
     conn.close()
