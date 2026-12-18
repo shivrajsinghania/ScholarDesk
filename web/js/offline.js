@@ -344,10 +344,11 @@ export async function flushOfflineSyncQueue() {
   }
 }
 
-export async function warmOfflinePack(role) {
+export async function warmOfflinePack(role, isBusyFn = null) {
   const token = sessionStorage.getItem("dt_token") || "";
   if (!navigator.onLine || !token || token.startsWith("offline-")) return;
   const fetchJson = async (url) => {
+    if (typeof isBusyFn === "function" && isBusyFn()) return null;
     try {
       const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) return null;
@@ -361,29 +362,32 @@ export async function warmOfflinePack(role) {
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   if (role === "admin") {
     const urls = [
-      "/api/students",
+      "/api/students?compact=1",
       "/api/courses",
-      "/api/questions?subject=ALL",
       "/api/results",
       "/api/settings",
     ];
     for (const u of urls) {
-      if (!navigator.onLine) break;
-      const d = await fetchJson(u);
-      if (u === "/api/students" && Array.isArray(d)) await syncAdminStudentsToOfflineAuth(d);
-      await pause(120);
+      if (!navigator.onLine || (typeof isBusyFn === "function" && isBusyFn())) break;
+      await fetchJson(u);
+      await pause(350);
     }
   } else if (role === "student") {
+    if (typeof isBusyFn === "function" && isBusyFn()) return;
     const subjects = await fetchJson("/api/subjects");
+    await pause(300);
     await fetchJson("/api/courses");
+    await pause(300);
     await fetchJson("/api/student/profile");
-    const list = Array.isArray(subjects) ? subjects : [];
-    const targets = ["ALL", ...list.slice(0, 10).map((s) => s.name)];
+    const list = Array.isArray(subjects?.subjects) ? subjects.subjects : (Array.isArray(subjects) ? subjects : []);
+    const targets = ["ALL", ...list.slice(0, 6)];
     for (const subj of targets) {
-      if (!navigator.onLine) break;
-      const data = await fetchJson(`/api/exam/questions?subject=${encodeURIComponent(subj)}`);
-      if (data) await offlineCacheSet(`/api/exam/questions?subject=${encodeURIComponent(subj)}&issue=1`, data);
-      await pause(120);
+      if (!navigator.onLine || (typeof isBusyFn === "function" && isBusyFn())) break;
+      const name = typeof subj === "string" ? subj : subj?.name;
+      if (!name) continue;
+      const data = await fetchJson(`/api/exam/questions?subject=${encodeURIComponent(name)}`);
+      if (data) await offlineCacheSet(`/api/exam/questions?subject=${encodeURIComponent(name)}&issue=1`, data);
+      await pause(450);
     }
   }
 }

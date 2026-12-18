@@ -123,7 +123,12 @@ export function applyGlobalBranding(b = {}) {
   }
   if (tpl && $("cert-template-select")) {
     $("cert-template-select").value = tpl;
-    $("certificate-sheet").className = `certificate-sheet cert-theme-${tpl}`;
+    document.querySelectorAll("#certificate-flip-wrap .certificate-sheet").forEach((sheet) => {
+      const isBack = sheet.classList.contains("cert-back");
+      sheet.className = isBack
+        ? `certificate-sheet cert-theme-${tpl} cert-face cert-back`
+        : `certificate-sheet cert-theme-${tpl} cert-face cert-front`;
+    });
   }
   applyLogoBranding(logo, instName);
 }

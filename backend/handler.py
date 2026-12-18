@@ -1,4 +1,5 @@
 import csv
+import gzip
 import http.server
 import io
 import json
@@ -171,9 +172,15 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         return sess
 
     def _send_json(self, status, payload):
-        body = json.dumps(payload).encode("utf-8")
+        body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        use_gzip = len(body) > 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+        if use_gzip:
+            body = gzip.compress(body, compresslevel=5)
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -289,23 +296,38 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             if path == "/api/dashboard":
                 if not self._require_role(conn, "admin"):
                     return
-                students_count = cur.execute("SELECT COUNT(*) FROM students").fetchone()[0]
-                questions_count = cur.execute("SELECT COUNT(*) FROM questions").fetchone()[0]
-                subjects_count = cur.execute("SELECT COUNT(DISTINCT subject) FROM questions").fetchone()[0]
-                results_count = cur.execute("SELECT COUNT(*) FROM results").fetchone()[0]
-                pass_count = cur.execute("SELECT COUNT(*) FROM results WHERE result_status = 'PASS'").fetchone()[0]
-                fail_count = max(0, results_count - pass_count)
-                avg_row = cur.execute("SELECT COALESCE(AVG(percentage), 0) AS avg_pct FROM results").fetchone()
-                avg_percentage = round(float(avg_row["avg_pct"] or 0), 1) if results_count else 0
-
-                tier_row = cur.execute("""
+                # Batched aggregate queries minimize Postgres round-trips on Vercel
+                counts_row = cur.execute("""
                     SELECT
+                        (SELECT COUNT(*) FROM students) AS students_count,
+                        (SELECT COUNT(*) FROM questions) AS questions_count,
+                        (SELECT COUNT(DISTINCT subject) FROM questions) AS subjects_count
+                """).fetchone()
+                students_count = counts_row["students_count"] or 0
+                questions_count = counts_row["questions_count"] or 0
+                subjects_count = counts_row["subjects_count"] or 0
+
+                res_agg = cur.execute("""
+                    SELECT
+                        COUNT(*) AS results_count,
+                        COALESCE(SUM(CASE WHEN result_status = 'PASS' THEN 1 ELSE 0 END), 0) AS pass_count,
+                        COALESCE(AVG(percentage), 0) AS avg_pct,
                         COALESCE(SUM(CASE WHEN result_status = 'PASS' AND percentage >= 75 THEN 1 ELSE 0 END), 0) AS distinction,
                         COALESCE(SUM(CASE WHEN result_status = 'PASS' AND percentage >= 60 AND percentage < 75 THEN 1 ELSE 0 END), 0) AS first_div,
                         COALESCE(SUM(CASE WHEN result_status = 'PASS' AND percentage < 60 THEN 1 ELSE 0 END), 0) AS pass_only,
                         COALESCE(SUM(CASE WHEN result_status != 'PASS' THEN 1 ELSE 0 END), 0) AS fail
                     FROM results
                 """).fetchone()
+                results_count = res_agg["results_count"] or 0
+                pass_count = res_agg["pass_count"] or 0
+                fail_count = max(0, results_count - pass_count)
+                avg_percentage = round(float(res_agg["avg_pct"] or 0), 1) if results_count else 0
+                grade_tiers = {
+                    "distinction": res_agg["distinction"] or 0,
+                    "first_div": res_agg["first_div"] or 0,
+                    "pass_only": res_agg["pass_only"] or 0,
+                    "fail": res_agg["fail"] or 0,
+                }
 
                 course_rows = cur.execute(
                     "SELECT COALESCE(NULLIF(TRIM(course), ''), 'General') AS course, COUNT(*) AS cnt FROM students GROUP BY COALESCE(NULLIF(TRIM(course), ''), 'General') ORDER BY cnt DESC"
@@ -335,7 +357,11 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                         "pass_rate": round((rm.get("passed", 0) / att) * 100, 1) if att else 0,
                     })
 
-                recent_results = [dict(r) for r in cur.execute("SELECT * FROM results ORDER BY id DESC LIMIT 6").fetchall()]
+                recent_results = [dict(r) for r in cur.execute("""
+                    SELECT id, student_name, roll_no, course, subject, total_questions, correct_answers,
+                           wrong_answers, not_attempted, total_marks, percentage, result_status, tab_switches, created_at
+                    FROM results ORDER BY id DESC LIMIT 6
+                """).fetchall()]
                 settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()}
                 self._send_json(200, {
                     "students_count": students_count,
@@ -346,7 +372,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "fail_count": fail_count,
                     "pass_rate": round((pass_count / results_count) * 100, 1) if results_count else 0,
                     "avg_percentage": avg_percentage,
-                    "grade_tiers": dict(tier_row) if tier_row else {"distinction": 0, "first_div": 0, "pass_only": 0, "fail": 0},
+                    "grade_tiers": grade_tiers,
                     "course_counts": [{"course": r["course"], "count": r["cnt"]} for r in course_rows],
                     "subject_stats": subject_stats,
                     "recent_results": recent_results,
@@ -429,6 +455,13 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
 
             elif path == "/api/students":
                 if not self._require_role(conn, "admin"):
+                    return
+                compact = query.get("compact", ["0"])[0] == "1"
+                if compact:
+                    rows = cur.execute(
+                        "SELECT id, student_name, roll_no, course, batch FROM students ORDER BY id DESC"
+                    ).fetchall()
+                    self._send_json(200, [dict(r) for r in rows])
                     return
                 search = query.get("q", [""])[0].strip()
                 if search:
@@ -543,10 +576,11 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 sess = self._require_role(conn, "admin", "student")
                 if not sess:
                     return
+                cols = "id, student_name, roll_no, course, subject, total_questions, correct_answers, wrong_answers, not_attempted, total_marks, percentage, result_status, tab_switches, created_at"
                 if sess["role"] == "student":
-                    rows = cur.execute("SELECT * FROM results WHERE roll_no = ? ORDER BY id DESC", (sess["user"]["roll_no"],)).fetchall()
+                    rows = cur.execute(f"SELECT {cols} FROM results WHERE roll_no = ? ORDER BY id DESC", (sess["user"]["roll_no"],)).fetchall()
                 else:
-                    rows = cur.execute("SELECT * FROM results ORDER BY id DESC").fetchall()
+                    rows = cur.execute(f"SELECT {cols} FROM results ORDER BY id DESC").fetchall()
                 self._send_json(200, [dict(r) for r in rows])
 
             elif path == "/api/results/export":

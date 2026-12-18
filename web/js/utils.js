@@ -67,40 +67,135 @@ export async function copyToClipboard(text) {
 
 import { offlineCacheGet, offlineCacheSet, offlineMutate } from "./offline.js";
 
+const _memApiCache = new Map(); // url -> { data, ts }
+const _inflightGets = new Map(); // url -> Promise
+let _activeNetRequests = 0;
+
+function _syncTopBar() {
+  const bar = $("top-loading-bar");
+  if (bar) bar.classList.toggle("active", _activeNetRequests > 0);
+}
+
+export function getCachedApi(url, maxAgeMs = 120_000) {
+  const entry = _memApiCache.get(url);
+  if (!entry) return null;
+  if (maxAgeMs > 0 && Date.now() - entry.ts > maxAgeMs) return null;
+  return entry.data;
+}
+
+export function invalidateApiCache(prefix = "") {
+  if (!prefix) {
+    _memApiCache.clear();
+    return;
+  }
+  for (const key of _memApiCache.keys()) {
+    if (key.startsWith(prefix)) _memApiCache.delete(key);
+  }
+}
+
+export function withButtonLock(btn, busyLabel, asyncFn) {
+  if (!btn) return asyncFn();
+  if (btn.dataset.busyLock === "1") return Promise.resolve();
+  btn.dataset.busyLock = "1";
+  const origHtml = btn.innerHTML;
+  const wasDisabled = btn.disabled;
+  btn.disabled = true;
+  btn.classList.add("is-loading");
+  if (busyLabel) {
+    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(busyLabel)}</span>`;
+  }
+  return Promise.resolve()
+    .then(() => asyncFn())
+    .finally(() => {
+      delete btn.dataset.busyLock;
+      btn.classList.remove("is-loading");
+      btn.innerHTML = origHtml;
+      btn.disabled = wasDisabled;
+    });
+}
+
 export async function api(url, options = {}) {
   const method = (options.method || "GET").toUpperCase();
   const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
   if (state.token) headers["Authorization"] = `Bearer ${state.token}`;
+  const isSilent = Boolean(options.silent);
+  const skipDedupe = Boolean(options.noDedupe) || url.includes("issue=1");
+
   if (!navigator.onLine) {
     if (method === "GET") {
+      const mem = getCachedApi(url, 0);
+      if (mem !== null) return mem;
       const cached = await offlineCacheGet(url);
       if (cached !== null) return cached;
       throw new Error("Offline: data not cached yet.");
     }
+    invalidateApiCache();
     return offlineMutate(url, method, options.body);
   }
-  try {
-    const res = await fetch(url, { ...options, headers });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      if (res.status === 401 && state.token && _onUnauthorized) _onUnauthorized();
-      throw new Error(data.error || `Request failed (${res.status})`);
+
+  // Deduplicate concurrent identical GET requests (prevents double-fetches on Vercel)
+  if (method === "GET" && !skipDedupe && _inflightGets.has(url)) {
+    return _inflightGets.get(url);
+  }
+
+  const runFetch = async () => {
+    if (!isSilent) {
+      _activeNetRequests += 1;
+      _syncTopBar();
     }
-    if (method === "GET") {
-      offlineCacheSet(url, data);
-    }
-    return data;
-  } catch (err) {
-    if (!navigator.onLine || err instanceof TypeError) {
+    const timeoutMs = options.timeoutMs || (url.startsWith("/api/ai/") ? 90_000 : 25_000);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { ...options, headers, signal: ctrl.signal });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401 && state.token && _onUnauthorized) _onUnauthorized();
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
       if (method === "GET") {
-        const cached = await offlineCacheGet(url);
-        if (cached !== null) return cached;
+        if (!url.includes("issue=1")) {
+          _memApiCache.set(url, { data, ts: Date.now() });
+          offlineCacheSet(url, data);
+        }
       } else {
-        return offlineMutate(url, method, options.body);
+        // Any write invalidates stale GET caches so subsequent views stay 100% fresh
+        invalidateApiCache();
+      }
+      return data;
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        throw new Error("Server took too long to respond. Please try again.");
+      }
+      if (!navigator.onLine || err instanceof TypeError) {
+        if (method === "GET") {
+          const mem = getCachedApi(url, 0);
+          if (mem !== null) return mem;
+          const cached = await offlineCacheGet(url);
+          if (cached !== null) return cached;
+        } else {
+          invalidateApiCache();
+          return offlineMutate(url, method, options.body);
+        }
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      if (!isSilent) {
+        _activeNetRequests = Math.max(0, _activeNetRequests - 1);
+        _syncTopBar();
       }
     }
-    throw err;
+  };
+
+  if (method === "GET" && !skipDedupe) {
+    const p = runFetch().finally(() => {
+      if (_inflightGets.get(url) === p) _inflightGets.delete(url);
+    });
+    _inflightGets.set(url, p);
+    return p;
   }
+  return runFetch();
 }
 
 export async function downloadWithAuth(url, filename) {

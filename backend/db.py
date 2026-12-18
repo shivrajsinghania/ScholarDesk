@@ -188,7 +188,7 @@ class PgConnWrapper:
         self._conn.rollback()
 
     def close(self):
-        global _WARM_PG_CONN
+        global _WARM_PG_CONN, _WARM_PG_TS
         if not self._conn or self._conn.closed:
             return
         try:
@@ -202,6 +202,7 @@ class PgConnWrapper:
         with _PG_CONN_LOCK:
             if _WARM_PG_CONN is None or _WARM_PG_CONN.closed:
                 _WARM_PG_CONN = self._conn
+                _WARM_PG_TS = time.time()
                 return
         try:
             self._conn.close()
@@ -209,8 +210,11 @@ class PgConnWrapper:
             pass
 
 
+_WARM_PG_TS = 0.0
+
+
 def get_db():
-    global _WARM_PG_CONN
+    global _WARM_PG_CONN, _WARM_PG_TS
     url = get_postgres_url()
     if url or IS_VERCEL:
         if not url:
@@ -219,8 +223,12 @@ def get_db():
             )
         with _PG_CONN_LOCK:
             raw = _WARM_PG_CONN
+            ts = _WARM_PG_TS
             _WARM_PG_CONN = None
         if raw is not None and not raw.closed:
+            # Skip redundant SELECT 1 round-trip if connection was used recently (<30s)
+            if time.time() - ts < 30.0:
+                return PgConnWrapper(raw)
             try:
                 raw.execute("SELECT 1")
                 return PgConnWrapper(raw)

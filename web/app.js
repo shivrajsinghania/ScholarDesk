@@ -1,6 +1,7 @@
 import { getLang, t, applyLanguage, initLanguage } from "./js/i18n.js";
 import {
-  state, $, setUnauthorizedHandler, escapeHtml, copyToClipboard, api, downloadWithAuth,
+  state, $, setUnauthorizedHandler, escapeHtml, copyToClipboard, api, getCachedApi,
+  invalidateApiCache, withButtonLock, downloadWithAuth,
   showToast, confirmDialog, openModal, closeModal, debounce, compressImageFile,
   openLightbox, promptAdminCredentials, generateStudentPassword, renderAuditLogsHtml,
 } from "./js/utils.js";
@@ -35,7 +36,24 @@ const VIEW_META = {
 };
 
 /* ---------------- NAVIGATION & SHELLS ---------------- */
+let _viewNavSeq = 0;
+let _activeViewName = "dashboard";
+
+function renderTableSkeleton(tbodyEl, cols = 6, rows = 4) {
+  if (!tbodyEl) return;
+  const widths = ["68%", "48%", "58%", "52%", "44%", "62%", "40%", "55%"];
+  tbodyEl.innerHTML = Array.from({ length: rows }).map(() => `
+    <tr>${Array.from({ length: cols }).map((_, i) => `<td><span class="skeleton-line" style="width:${widths[i % widths.length]}"></span></td>`).join("")}</tr>
+  `).join("");
+}
+
 async function switchView(viewName) {
+  if (state.exam.timerId && viewName !== "exam") {
+    showToast("An exam is currently running. Submit it before leaving Conduct Exam.", "error");
+    return;
+  }
+  const seq = ++_viewNavSeq;
+  _activeViewName = viewName;
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === viewName);
   });
@@ -47,13 +65,19 @@ async function switchView(viewName) {
   $("page-title").textContent = meta.title;
   $("page-subtitle").textContent = meta.subtitle;
 
-  if (viewName === "dashboard") await loadDashboard();
-  if (viewName === "students") await loadStudents();
-  if (viewName === "questions") await loadQuestions();
-  if (viewName === "exam") await initExamSetup();
-  if (viewName === "results") await loadResults();
-  if (viewName === "certificates") await loadCertificates();
-  if (viewName === "settings") await loadSettings();
+  try {
+    if (viewName === "dashboard") await loadDashboard(seq);
+    else if (viewName === "students") await loadStudents($("student-search")?.value || "", seq);
+    else if (viewName === "questions") await loadQuestions();
+    else if (viewName === "exam") await initExamSetup(seq);
+    else if (viewName === "results") await loadResults($("result-search")?.value || "", seq);
+    else if (viewName === "certificates") await loadCertificates(null, seq);
+    else if (viewName === "settings") await loadSettings();
+  } catch (err) {
+    if (seq === _viewNavSeq && err?.message) {
+      showToast(err.message, "error");
+    }
+  }
 }
 
 async function switchStudentTab(tabName) {
@@ -222,7 +246,7 @@ async function enterSession() {
     $("btn-view-all-results").classList.remove("hidden");
     await Promise.all([refreshSubjects(), switchView("dashboard")]);
   }
-  setTimeout(() => warmOfflinePack(state.role).catch(() => {}), 3500);
+  setTimeout(() => warmOfflinePack(state.role, () => Boolean(state.exam.timerId || state.exam.isStarting)).catch(() => {}), 8000);
 }
 
 async function handleLogout() {
@@ -276,8 +300,7 @@ function countUp(id, target) {
   requestAnimationFrame(step);
 }
 
-async function loadDashboard() {
-  const data = await api("/api/dashboard");
+function renderDashboardData(data) {
   state.settings = data.settings || {};
 
   countUp("stat-students", data.students_count);
@@ -430,42 +453,40 @@ async function loadDashboard() {
   `;
 }
 
-/* ---------------- STUDENTS ---------------- */
-async function loadStudents(query = "") {
-  const url = query ? `/api/students?q=${encodeURIComponent(query)}` : "/api/students";
-  state.students = await api(url);
+async function loadDashboard(navSeq = null) {
+  const cached = getCachedApi("/api/dashboard", 60_000);
+  if (cached) renderDashboardData(cached);
+  const fresh = await api("/api/dashboard", { silent: Boolean(cached) });
+  if (navSeq !== null && navSeq !== _viewNavSeq) return;
+  renderDashboardData(fresh);
+}
 
+/* ---------------- STUDENTS ---------------- */
+function renderStudentsTable(list) {
   const courseFilterEl = $("student-course-filter");
-  const allCourses = [...new Set(state.students.map((s) => s.course).filter(Boolean))].sort();
+  const allCourses = [...new Set(list.map((s) => s.course).filter(Boolean))].sort();
   if (courseFilterEl) {
     const prevCourse = courseFilterEl.value || "ALL";
     courseFilterEl.innerHTML = `<option value="ALL">All Courses</option>` + allCourses.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
     courseFilterEl.value = allCourses.includes(prevCourse) || prevCourse === "ALL" ? prevCourse : "ALL";
   }
-
   if ($("students-summary-strip")) {
-    const withPhoto = state.students.filter((s) => s.photo && s.photo.startsWith("data:image/")).length;
-    const edited = state.students.filter((s) => (s.edit_count || 0) > 0).length;
+    const withPhoto = list.filter((s) => s.photo && s.photo.startsWith("data:image/")).length;
+    const edited = list.filter((s) => (s.edit_count || 0) > 0).length;
     $("students-summary-strip").innerHTML = `
-      <div class="mini-kpi"><span class="mini-kpi-label">Registered Students</span><strong>${state.students.length}</strong></div>
+      <div class="mini-kpi"><span class="mini-kpi-label">Registered Students</span><strong>${list.length}</strong></div>
       <div class="mini-kpi"><span class="mini-kpi-label">Active Courses</span><strong>${allCourses.length}</strong></div>
       <div class="mini-kpi"><span class="mini-kpi-label">With Photo ID</span><strong>${withPhoto}</strong></div>
       <div class="mini-kpi"><span class="mini-kpi-label">Self-Updated Profiles</span><strong>${edited}</strong></div>
     `;
   }
-
   const courseFilter = courseFilterEl ? courseFilterEl.value : "ALL";
-  const visibleStudents = courseFilter === "ALL"
-    ? state.students
-    : state.students.filter((s) => s.course === courseFilter);
-
+  const visibleStudents = courseFilter === "ALL" ? list : list.filter((s) => s.course === courseFilter);
   const tbody = $("students-tbody");
-
   if (!visibleStudents.length) {
     tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No students found. Click <strong>+ Register Student</strong> to add one.</td></tr>`;
     return;
   }
-
   tbody.innerHTML = visibleStudents.map((s) => {
     const initials = escapeHtml((s.student_name || "?").slice(0, 2).toUpperCase());
     const hasDataImg = s.photo && s.photo.startsWith("data:image/");
@@ -494,6 +515,21 @@ async function loadStudents(query = "") {
       </tr>
     `;
   }).join("");
+}
+
+async function loadStudents(query = "", navSeq = null) {
+  const url = query ? `/api/students?q=${encodeURIComponent(query)}` : "/api/students";
+  const cached = getCachedApi(url, 60_000);
+  if (cached) {
+    state.students = cached;
+    renderStudentsTable(cached);
+  } else if (!state.students.length) {
+    renderTableSkeleton($("students-tbody"), 6, 4);
+  }
+  const fresh = await api(url, { silent: Boolean(cached) });
+  if (navSeq !== null && navSeq !== _viewNavSeq) return;
+  state.students = fresh;
+  renderStudentsTable(fresh);
 }
 
 function switchAdminProfileTab(tab) {
@@ -869,68 +905,139 @@ function renderExamSubjectCards() {
   picker.innerHTML = allCard + cards;
 }
 
-async function initExamSetup() {
-  if (state.exam.timerId) return;
-  await refreshSubjects();
+let _examSetupSeq = 0;
+let _examAvailSeq = 0;
+
+function populateExamStudentDropdown(list) {
+  const stuSel = $("exam-student-select");
+  if (!stuSel) return;
+  const prevVal = stuSel.value;
+  stuSel.innerHTML = list.length
+    ? list.map((s) => `<option value="${s.id}">${escapeHtml(s.student_name)} (Roll: ${escapeHtml(s.roll_no)} &bull; ${escapeHtml(s.course)})</option>`).join("")
+    : `<option value="">No registered students found</option>`;
+  if (prevVal && list.some((s) => String(s.id) === String(prevVal))) {
+    stuSel.value = prevVal;
+  }
+}
+
+function isExamBeyondSetup() {
+  const inst = $("exam-instructions-panel");
+  const run = $("exam-runner-panel");
+  return Boolean(
+    state.exam.timerId ||
+    state.exam.isStarting ||
+    (inst && !inst.classList.contains("hidden")) ||
+    (run && !run.classList.contains("hidden"))
+  );
+}
+
+async function initExamSetup(navSeq = null, forceResetToSetup = false) {
+  if (state.exam.timerId || state.exam.isStarting) return;
+  const mySeq = ++_examSetupSeq;
+
+  if (forceResetToSetup || !isExamBeyondSetup()) {
+    showExamPanel("exam-setup-panel");
+  }
 
   if (state.role === "admin") {
-    state.students = await api("/api/students");
-    const stuSel = $("exam-student-select");
-    stuSel.innerHTML = state.students.length
-      ? state.students.map((s) => `<option value="${s.id}">${escapeHtml(s.student_name)} (Roll: ${escapeHtml(s.roll_no)} &bull; ${escapeHtml(s.course)})</option>`).join("")
-      : `<option value="">No registered students found</option>`;
+    const cachedCompact = getCachedApi("/api/students?compact=1", 60_000) || (state.examStudents?.length ? state.examStudents : (state.students.length ? state.students : null));
+    if (cachedCompact && cachedCompact.length) {
+      state.examStudents = cachedCompact;
+      populateExamStudentDropdown(cachedCompact);
+    } else if ($("exam-student-select")) {
+      $("exam-student-select").innerHTML = `<option value="">Loading registered students...</option>`;
+    }
+  }
+  if (state.subjects.length) renderExamSubjectCards();
+
+  const tasks = [refreshSubjects()];
+  if (state.role === "admin") {
+    tasks.push(
+      api("/api/students?compact=1").then((list) => {
+        if (mySeq !== _examSetupSeq) return;
+        if (Array.isArray(list)) {
+          state.examStudents = list;
+          if (!state.students.length) state.students = list;
+          populateExamStudentDropdown(list);
+        }
+      })
+    );
   } else if (state.role === "student" && state.studentUser) {
     if ($("stu-welcome-title")) {
       $("stu-welcome-title").textContent = `Welcome, ${state.studentUser.student_name}!`;
     }
-    try {
-      const prof = await api("/api/student/profile");
-      const resList = prof.results || [];
-      const passed = resList.filter((r) => r.result_status === "PASS").length;
-      const best = resList.length ? Math.max(...resList.map((r) => r.percentage)) : 0;
-      if ($("stu-welcome-stats")) {
-        $("stu-welcome-stats").innerHTML = `
-          <div class="stu-hero-kpi"><span>Course</span><strong>${escapeHtml(state.studentUser.course)}</strong></div>
-          <div class="stu-hero-kpi"><span>Exams Taken</span><strong>${resList.length}</strong></div>
-          <div class="stu-hero-kpi"><span>Passed</span><strong>${passed}</strong></div>
-          <div class="stu-hero-kpi"><span>Best Score</span><strong>${best}%</strong></div>
-        `;
-      }
-    } catch {}
+    tasks.push(
+      api("/api/student/profile").then((prof) => {
+        if (mySeq !== _examSetupSeq) return;
+        const resList = prof.results || [];
+        const passed = resList.filter((r) => r.result_status === "PASS").length;
+        const best = resList.length ? Math.max(...resList.map((r) => r.percentage)) : 0;
+        if ($("stu-welcome-stats")) {
+          $("stu-welcome-stats").innerHTML = `
+            <div class="stu-hero-kpi"><span>Course</span><strong>${escapeHtml(state.studentUser.course)}</strong></div>
+            <div class="stu-hero-kpi"><span>Exams Taken</span><strong>${resList.length}</strong></div>
+            <div class="stu-hero-kpi"><span>Passed</span><strong>${passed}</strong></div>
+            <div class="stu-hero-kpi"><span>Best Score</span><strong>${best}%</strong></div>
+          `;
+        }
+      }).catch(() => {})
+    );
   }
 
-  showExamPanel("exam-setup-panel");
+  await Promise.all(tasks);
+  if (mySeq !== _examSetupSeq) return;
+  if (navSeq !== null && navSeq !== _viewNavSeq) return;
+  if (isExamBeyondSetup()) return;
+
   renderExamSubjectCards();
   await updateExamAvailability();
 }
 
 async function updateExamAvailability() {
+  if (isExamBeyondSetup()) return;
+  const mySeq = ++_examAvailSeq;
   const subject = $("exam-subject-select").value || "ALL";
   document.querySelectorAll("[data-pick-exam-subj]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.pickExamSubj === subject);
   });
-  const res = await api(`/api/exam/questions?subject=${encodeURIComponent(subject)}`);
-  state.exam.questions = res.questions || [];
-  state.exam.runtimeSettings = res.settings || {};
-
+  const url = `/api/exam/questions?subject=${encodeURIComponent(subject)}`;
   const note = $("exam-availability-note");
   const btn = $("btn-to-instructions");
-  if (!state.exam.questions.length) {
-    note.className = "alert alert-warning";
-    note.textContent = "No questions available for this subject yet.";
-    btn.disabled = true;
+  const cached = getCachedApi(url, 60_000);
+
+  const applyAvail = (res) => {
+    if (mySeq !== _examAvailSeq || isExamBeyondSetup()) return;
+    state.exam.questions = res.questions || [];
+    state.exam.runtimeSettings = res.settings || {};
+    const stuList = state.examStudents?.length ? state.examStudents : state.students;
+    if (!state.exam.questions.length) {
+      note.className = "alert alert-warning";
+      note.textContent = "No questions available for this subject yet.";
+      btn.disabled = true;
+    } else {
+      note.className = "alert alert-info";
+      note.textContent = `${state.exam.questions.length} question(s) ready • Duration: ${res.settings.exam_duration_minutes} mins • Pass: ${res.settings.pass_percentage}%`;
+      btn.disabled = state.role === "admin" && !stuList.length;
+    }
+  };
+
+  if (cached) {
+    applyAvail(cached);
   } else {
     note.className = "alert alert-info";
-    note.textContent = `${state.exam.questions.length} question(s) ready • Duration: ${res.settings.exam_duration_minutes} mins • Pass: ${res.settings.pass_percentage}%`;
-    btn.disabled = state.role === "admin" && !state.students.length;
+    note.textContent = "Loading questions for selected subject...";
+    btn.disabled = true;
   }
+  const res = await api(url, { silent: Boolean(cached) });
+  applyAvail(res);
 }
 
 function goToInstructions() {
   let student = state.studentUser;
   if (state.role === "admin") {
     const stuId = Number($("exam-student-select").value);
-    student = state.students.find((s) => s.id === stuId);
+    const pool = state.examStudents?.length ? state.examStudents : state.students;
+    student = pool.find((s) => Number(s.id) === stuId);
   }
   if (!student) {
     showToast("Please select a registered student first.", "error");
@@ -996,24 +1103,40 @@ function buildOptionMaps() {
 }
 
 async function startExamRunner() {
-  const res = await api(`/api/exam/questions?subject=${encodeURIComponent(state.exam.subject || "ALL")}&issue=1`);
-  state.exam.attemptId = (!navigator.onLine || !res.attempt_id) ? `offline-${Date.now()}` : res.attempt_id;
-  state.exam.questions = res.questions || [];
-  state.exam.runtimeSettings = res.settings || {};
+  if (state.exam.isStarting || state.exam.timerId) return;
+  state.exam.isStarting = true;
+  const startBtn = $("btn-start-exam");
+  try {
+    await withButtonLock(startBtn, "Starting Exam...", async () => {
+      const res = await api(`/api/exam/questions?subject=${encodeURIComponent(state.exam.subject || "ALL")}&issue=1`, { noDedupe: true });
+      const qs = res.questions || [];
+      if (!qs.length) {
+        showToast("No questions available for this subject.", "error");
+        return;
+      }
+      state.exam.attemptId = (!navigator.onLine || !res.attempt_id) ? `offline-${Date.now()}` : res.attempt_id;
+      state.exam.questions = qs;
+      state.exam.runtimeSettings = res.settings || {};
 
-  state.exam.currentIndex = 0;
-  state.exam.answers = {};
-  state.exam.tabSwitches = 0;
-  $("tab-warning-badge").classList.add("hidden");
-  buildOptionMaps();
+      state.exam.currentIndex = 0;
+      state.exam.answers = {};
+      state.exam.tabSwitches = 0;
+      $("tab-warning-badge").classList.add("hidden");
+      buildOptionMaps();
 
-  const durationMins = Number(state.exam.runtimeSettings?.exam_duration_minutes || 60);
-  state.exam.secondsLeft = durationMins * 60;
-  $("runner-student-info").textContent = `${state.exam.student.student_name} • Roll ${state.exam.student.roll_no} • ${state.exam.student.course}`;
+      const durationMins = Number(state.exam.runtimeSettings?.exam_duration_minutes || 60);
+      state.exam.secondsLeft = durationMins * 60;
+      $("runner-student-info").textContent = `${state.exam.student.student_name} • Roll ${state.exam.student.roll_no} • ${state.exam.student.course}`;
 
-  showExamPanel("exam-runner-panel");
-  renderCurrentQuestion();
-  startExamTimer();
+      showExamPanel("exam-runner-panel");
+      renderCurrentQuestion();
+      startExamTimer();
+    });
+  } catch (err) {
+    showToast(err.message || "Could not start exam. Please try again.", "error");
+  } finally {
+    state.exam.isStarting = false;
+  }
 }
 
 function startExamTimer() {
@@ -1118,6 +1241,7 @@ function renderReviewHtml(reviewList) {
 }
 
 async function submitExam(skipConfirm = false) {
+  if (state.exam.isSubmitting) return;
   if (!skipConfirm) {
     const answeredCount = Object.keys(state.exam.answers).length;
     const ok = await confirmDialog(
@@ -1126,11 +1250,18 @@ async function submitExam(skipConfirm = false) {
     );
     if (!ok) return;
   }
+  state.exam.isSubmitting = true;
+  const submitBtn = $("btn-submit-exam");
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.classList.add("is-loading");
+  }
 
   if (state.exam.timerId) {
     clearInterval(state.exam.timerId);
     state.exam.timerId = null;
   }
+  try {
 
   const submitPayload = {
     attempt_id: state.exam.attemptId,
@@ -1205,6 +1336,15 @@ async function submitExam(skipConfirm = false) {
   $("btn-print-this-cert").classList.toggle("hidden", !isPass || state.role === "student");
   showExamPanel("exam-result-panel");
   showToast("Exam submitted and saved!", "success");
+  } catch (err) {
+    showToast(err.message || "Failed to submit exam.", "error");
+  } finally {
+    state.exam.isSubmitting = false;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.classList.remove("is-loading");
+    }
+  }
 }
 
 /* ---------------- RESULTS & REVIEW MODAL ---------------- */
@@ -1216,9 +1356,7 @@ async function openReviewModal(resultId) {
   openModal("review-modal");
 }
 
-async function loadResults(filter = "") {
-  state.results = await api("/api/results");
-
+function renderResultsView(filter = "") {
   const subjSel = $("result-filter-subject");
   const allSubjs = [...new Set(state.results.map((r) => r.subject).filter(Boolean))].sort();
   if (subjSel) {
@@ -1226,7 +1364,6 @@ async function loadResults(filter = "") {
     subjSel.innerHTML = `<option value="ALL">All Subjects</option>` + allSubjs.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
     subjSel.value = allSubjs.includes(prevS) || prevS === "ALL" ? prevS : "ALL";
   }
-
   if ($("results-summary-strip")) {
     const total = state.results.length;
     const passed = state.results.filter((r) => r.result_status === "PASS").length;
@@ -1240,12 +1377,10 @@ async function loadResults(filter = "") {
       <div class="mini-kpi"><span class="mini-kpi-label">Top Score</span><strong style="color:var(--accent)">${best}%</strong></div>
     `;
   }
-
   const tbody = $("results-tbody");
   const q = filter.trim().toLowerCase();
   const subjFilter = subjSel ? subjSel.value : "ALL";
   const statusFilter = $("result-filter-status") ? $("result-filter-status").value : "ALL";
-
   const list = state.results.filter((r) => {
     if (subjFilter !== "ALL" && r.subject !== subjFilter) return false;
     if (statusFilter !== "ALL" && r.result_status !== statusFilter) return false;
@@ -1257,12 +1392,10 @@ async function loadResults(filter = "") {
       (r.subject || "").toLowerCase().includes(q)
     );
   });
-
   if (!list.length) {
     tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No exam results match the current filter.</td></tr>`;
     return;
   }
-
   tbody.innerHTML = list.map((r) => `
     <tr>
       <td><strong>${escapeHtml(r.student_name)}</strong></td>
@@ -1284,6 +1417,20 @@ async function loadResults(filter = "") {
       </td>
     </tr>
   `).join("");
+}
+
+async function loadResults(filter = "", navSeq = null) {
+  const cached = getCachedApi("/api/results", 60_000) || (state.results.length ? state.results : null);
+  if (cached) {
+    state.results = cached;
+    renderResultsView(filter);
+  } else {
+    renderTableSkeleton($("results-tbody"), 8, 5);
+  }
+  const fresh = await api("/api/results", { silent: Boolean(cached) });
+  if (navSeq !== null && navSeq !== _viewNavSeq) return;
+  state.results = fresh;
+  renderResultsView(filter);
 }
 
 /* ---------------- CERTIFICATES ---------------- */
@@ -1338,10 +1485,22 @@ function renderCertEligibleList(preselectId = null) {
   if (target) renderCertificate(target);
 }
 
-async function loadCertificates(preselectId = null) {
-  const results = await api("/api/results");
+async function loadCertificates(preselectId = null, navSeq = null) {
+  const cached = getCachedApi("/api/results", 60_000) || (state.results.length ? state.results : null);
+  if (cached) {
+    state.results = cached;
+    renderCertEligibleList(preselectId || state.activeCertResult?.id || null);
+  } else if ($("cert-eligible-list")) {
+    $("cert-eligible-list").innerHTML = `<div class="stack-sm" style="padding:0.5rem;"><span class="skeleton-line" style="width:88%;height:42px;"></span><span class="skeleton-line" style="width:80%;height:42px;"></span><span class="skeleton-line" style="width:84%;height:42px;"></span></div>`;
+  }
+  const results = await api("/api/results", { silent: Boolean(cached) });
+  if (navSeq !== null && navSeq !== _viewNavSeq) return;
+  const prevSig = JSON.stringify((state.results || []).map((r) => `${r.id}:${r.percentage}:${r.result_status}`));
+  const nextSig = JSON.stringify((results || []).map((r) => `${r.id}:${r.percentage}:${r.result_status}`));
   state.results = results;
-  renderCertEligibleList(preselectId);
+  if (!cached || prevSig !== nextSig || preselectId) {
+    renderCertEligibleList(preselectId || state.activeCertResult?.id || null);
+  }
 }
 
 function renderCertificate(res) {
@@ -1504,6 +1663,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const hadController = Boolean(navigator.serviceWorker.controller);
     let swReloading = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (state.exam.timerId || state.exam.isStarting || state.token) return;
       if (hadController && !swReloading) {
         swReloading = true;
         window.location.reload();
@@ -1920,21 +2080,46 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
+    const syncCertSpinButtons = (isSpinning) => {
+      const tb = $("btn-toolbar-spin-cert");
+      if (tb) {
+        tb.classList.toggle("btn-spin-active", isSpinning);
+        const sp = tb.querySelector("span");
+        if (sp) sp.textContent = isSpinning ? "Stop Spin" : "Spin";
+      }
+      const hb = $("btn-spin-3d-cert");
+      if (hb) hb.textContent = isSpinning ? "Stop Spin" : "Auto Spin";
+    };
+
     if (e.target.closest("#btn-flip-3d-cert")) {
       const wrap = $("certificate-flip-wrap");
       if (wrap) {
-        wrap.classList.remove("auto-spin-3d");
+        wrap.classList.remove("auto-spin-3d", "side-front", "side-back");
+        syncCertSpinButtons(false);
         wrap.style.transform = "";
         wrap.classList.toggle("flipped-3d");
       }
       return;
     }
 
-    if (e.target.closest("#btn-spin-3d-cert")) {
+    if (e.target.closest("#btn-spin-3d-cert") || e.target.closest("#btn-toolbar-spin-cert")) {
       const wrap = $("certificate-flip-wrap");
-      if (wrap) {
+      const stage = $("cert-3d-stage");
+      if (wrap && stage) {
+        const willSpin = !wrap.classList.contains("auto-spin-3d");
         wrap.style.transform = "";
-        wrap.classList.toggle("auto-spin-3d");
+        delete wrap.dataset.rotY;
+        delete wrap.dataset.rotX;
+        if (willSpin) {
+          wrap.classList.remove("side-front", "side-back", "flipped-3d");
+          wrap.classList.add("side-3d", "auto-spin-3d");
+          stage.classList.add("mode-3d");
+          document.querySelectorAll("[data-cert-side]").forEach((b) => b.classList.toggle("active", b.dataset.certSide === "3d"));
+          if ($("cert-3d-hint")) $("cert-3d-hint").classList.remove("hidden");
+        } else {
+          wrap.classList.remove("auto-spin-3d");
+        }
+        syncCertSpinButtons(willSpin);
       }
       return;
     }
@@ -1947,18 +2132,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       const stage = $("cert-3d-stage");
       if (wrap && stage) {
         wrap.classList.remove("side-front", "side-back", "side-3d", "flipped-3d", "auto-spin-3d", "flip-anim");
-        wrap.classList.add(`side-${side}`);
+        syncCertSpinButtons(false);
         wrap.style.transform = "";
-        const fFace = wrap.querySelector(".cert-front");
-        const bFace = wrap.querySelector(".cert-back");
-        if (fFace) fFace.style.display = (side === "back") ? "none" : "";
-        if (bFace) bFace.style.display = (side === "front") ? "none" : "";
+        delete wrap.dataset.rotY;
+        delete wrap.dataset.rotX;
+        // Clear any legacy inline display overrides so CSS 3D backface-visibility handles the flip cleanly
+        wrap.querySelectorAll(".certificate-sheet").forEach((s) => { s.style.display = ""; });
+        wrap.classList.add(`side-${side}`);
         stage.classList.toggle("mode-3d", side === "3d");
         stage.style.transform = "";
-        if (side !== "3d") {
-          void wrap.offsetWidth;
-          wrap.classList.add("flip-anim");
-        }
       }
       if ($("cert-3d-hint")) $("cert-3d-hint").classList.toggle("hidden", side !== "3d");
       return;
@@ -2461,20 +2643,21 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("btn-ai-save-all").addEventListener("click", async () => {
     const picked = state.aiGenerated.filter((q) => q._selected !== false);
     if (!picked.length) { showToast("Select at least one question.", "error"); return; }
-    try {
-      const res = await api("/api/questions/bulk", {
-        method: "POST",
-        body: JSON.stringify({ questions: picked }),
-      });
-      state.aiGenerated = state.aiGenerated.filter((q) => q._selected === false);
-      renderAiStagedList();
-      if (!state.aiGenerated.length) closeModal("ai-modal");
-      showToast(`Saved ${res.inserted} unique question(s) to Question Bank${res.skipped ? ` (${res.skipped} duplicate skipped)` : ""}!`, "success");
-      await refreshSubjects();
-      await loadQuestions();
-    } catch (err) {
-      showToast(err.message, "error");
-    }
+    await withButtonLock($("btn-ai-save-all"), "Saving...", async () => {
+      try {
+        const res = await api("/api/questions/bulk", {
+          method: "POST",
+          body: JSON.stringify({ questions: picked }),
+        });
+        state.aiGenerated = state.aiGenerated.filter((q) => q._selected === false);
+        renderAiStagedList();
+        if (!state.aiGenerated.length) closeModal("ai-modal");
+        showToast(`Saved ${res.inserted} unique question(s) to Question Bank${res.skipped ? ` (${res.skipped} duplicate skipped)` : ""}!`, "success");
+        await Promise.all([refreshSubjects(), loadQuestions()]);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
   });
 
   // Exam flow + Lock + Anti-Cheat + Keyboard Shortcuts
@@ -2511,7 +2694,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderCurrentQuestion();
   });
   $("btn-submit-exam").addEventListener("click", () => submitExam(false));
-  $("btn-new-exam").addEventListener("click", initExamSetup);
+  $("btn-new-exam").addEventListener("click", () => initExamSetup(null, true));
   $("btn-view-all-results").addEventListener("click", () => switchView("results"));
   $("btn-print-this-cert").addEventListener("click", async () => {
     await switchView("certificates");
@@ -2532,12 +2715,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   document.addEventListener("keydown", (e) => {
-    if (!state.exam.timerId) return;
+    if (!state.exam.timerId || state.exam.isSubmitting) return;
     if (!$("confirm-modal").classList.contains("hidden")) return;
+    const tag = (document.activeElement?.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     if (e.key === "ArrowLeft" && !state.exam.runtimeSettings?.lock_previous_questions && state.exam.currentIndex > 0) {
       state.exam.currentIndex -= 1;
       renderCurrentQuestion();
-    } else if (e.key === "ArrowRight" || e.key === "Enter") {
+    } else if (e.key === "ArrowRight" || (e.key === "Enter" && tag !== "BUTTON")) {
       e.preventDefault();
       tryAdvanceQuestion();
     } else {
@@ -2885,10 +3070,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     cloneWrap.classList.remove("side-back", "side-3d", "flipped-3d", "auto-spin-3d");
     cloneWrap.classList.add("side-front");
     cloneWrap.style.transform = "";
-    const fsFront = cloneWrap.querySelector(".cert-front");
-    const fsBack = cloneWrap.querySelector(".cert-back");
-    if (fsFront) fsFront.style.display = "";
-    if (fsBack) fsBack.style.display = "none";
+    cloneWrap.querySelectorAll(".certificate-sheet").forEach((s) => { s.style.display = ""; });
     stage.appendChild(cloneWrap);
     body.appendChild(stage);
 
@@ -2907,24 +3089,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       const stage = $("fs-cert-3d-stage");
       if (wrap && stage) {
         wrap.classList.remove("side-front", "side-back", "side-3d", "flipped-3d", "auto-spin-3d", "flip-anim");
-        wrap.classList.add(`side-${side}`);
         wrap.style.transform = "";
-        const fFace = wrap.querySelector(".cert-front");
-        const bFace = wrap.querySelector(".cert-back");
-        if (fFace) fFace.style.display = (side === "back") ? "none" : "";
-        if (bFace) bFace.style.display = (side === "front") ? "none" : "";
+        delete wrap.dataset.rotY;
+        delete wrap.dataset.rotX;
+        wrap.querySelectorAll(".certificate-sheet").forEach((s) => { s.style.display = ""; });
+        wrap.classList.add(`side-${side}`);
         stage.classList.toggle("mode-3d", side === "3d");
-        if (side !== "3d") {
-          void wrap.offsetWidth;
-          wrap.classList.add("flip-anim");
-        }
       }
       return;
     }
     if (e.target.closest("#btn-fs-flip-cert")) {
       const wrap = $("fs-certificate-flip-wrap");
       if (wrap) {
-        wrap.classList.remove("auto-spin-3d");
+        wrap.classList.remove("auto-spin-3d", "side-front", "side-back");
         wrap.style.transform = "";
         wrap.classList.toggle("flipped-3d");
       }
@@ -2934,15 +3111,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       const wrap = $("fs-certificate-flip-wrap");
       const stage = $("fs-cert-3d-stage");
       if (wrap && stage) {
-        stage.classList.add("mode-3d");
-        wrap.classList.remove("side-front", "side-back");
-        wrap.classList.add("side-3d");
-        const fsFront = wrap.querySelector(".cert-front");
-        const fsBack = wrap.querySelector(".cert-back");
-        if (fsFront) fsFront.style.display = "";
-        if (fsBack) fsBack.style.display = "";
+        const willSpin = !wrap.classList.contains("auto-spin-3d");
         wrap.style.transform = "";
-        wrap.classList.toggle("auto-spin-3d");
+        if (willSpin) {
+          stage.classList.add("mode-3d");
+          wrap.classList.remove("side-front", "side-back", "flipped-3d");
+          wrap.classList.add("side-3d", "auto-spin-3d");
+        } else {
+          wrap.classList.remove("auto-spin-3d");
+        }
       }
     }
   });

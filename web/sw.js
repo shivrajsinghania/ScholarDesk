@@ -1,4 +1,4 @@
-const CACHE_NAME = "digital-tech-pwa-v3";
+const CACHE_NAME = "digital-tech-pwa-v4";
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -39,20 +39,34 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
-  // Stale-While-Revalidate: instant <5ms UI + logo load, background refresh for updates
+  const isStaticAsset = /\.(png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(url.pathname);
+  if (isStaticAsset) {
+    // Cache-First with background refresh for logos and icons
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          const net = fetch(req).then((res) => {
+            if (res && res.status === 200) cache.put(req, res.clone()).catch(() => {});
+            return res;
+          }).catch(() => null);
+          return cached || net;
+        })
+      )
+    );
+    return;
+  }
+
+  // Network-First for HTML/JS/CSS so Vercel deployments never mix stale CSS with fresh JS
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
-      cache.match(req).then((cached) => {
-        const networkFetch = fetch(new Request(req, { cache: "no-store" }))
-          .then((res) => {
-            if (res && res.status === 200) {
-              cache.put(req, res.clone()).catch(() => {});
-            }
-            return res;
-          })
-          .catch(() => null);
-        return cached || networkFetch.then((res) => res || caches.match("/index.html"));
-      })
+      fetch(new Request(req, { cache: "no-cache" }))
+        .then((res) => {
+          if (res && res.status === 200) {
+            cache.put(req, res.clone()).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => cache.match(req).then((c) => c || cache.match("/index.html")))
     )
   );
 });

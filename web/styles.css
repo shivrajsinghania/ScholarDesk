@@ -2317,35 +2317,76 @@ td.empty-state { border-width: 0 0 1px; }
 .empty-illustration { width: 54px; height: 54px; }
 .modal-card { border-radius: 22px; }
 
-/* ---------------- ZERO-LAG FLIP (WEAK-DEVICE OPTIMIZED) & 3D SHOWCASE ---------------- */
+/* ---------------- TRUE 3D FLIP & SPIN (CERTIFICATES + ID CARDS) ---------------- */
 @keyframes quickCardFlip {
   0% { transform: scaleX(0.88) scaleY(0.98); opacity: 0.72; }
   100% { transform: scaleX(1) scaleY(1); opacity: 1; }
 }
-.cert-flip-wrap.flip-anim, .idcard-flip-wrap.flip-anim {
+.idcard-flip-wrap.flip-anim {
   animation: quickCardFlip 0.18s ease-out;
 }
-.cert-flip-wrap, .idcard-flip-wrap {
+.idcard-flip-wrap {
   position: relative;
 }
-/* In Front / Back mode: strictly show only the active face, never stack */
-.cert-flip-wrap:not(.side-3d) .cert-back,
+/* ID Card Front / Back mode: strictly show only active face */
 .idcard-flip-wrap:not(.side-3d) .idcard-back {
   display: none !important;
 }
-.cert-flip-wrap.side-back .cert-front,
 .idcard-flip-wrap.side-back .idcard-front {
   display: none !important;
 }
-.cert-flip-wrap.side-back .cert-back,
 .idcard-flip-wrap.side-back .idcard-back {
   position: relative !important;
   inset: auto !important;
   transform: none !important;
   display: flex !important;
 }
-.cert-back {
-  min-height: 510px;
+
+/* Certificate Stage: ALWAYS true hardware-accelerated 3D flip (never stacks on bottom) */
+#cert-3d-stage,
+#fs-cert-3d-stage {
+  perspective: 1600px;
+  -webkit-perspective: 1600px;
+  padding: 0.4rem 0.25rem 0.85rem;
+  position: relative;
+}
+.cert-flip-wrap {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  border-radius: 16px;
+}
+.cert-flip-wrap.side-front {
+  transform: rotateY(0deg);
+}
+.cert-flip-wrap.side-back,
+.cert-flip-wrap.flipped-3d {
+  transform: rotateY(180deg);
+}
+.cert-flip-wrap .cert-face,
+.cert-flip-wrap > .certificate-sheet {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform-style: preserve-3d;
+}
+.cert-flip-wrap .cert-front,
+.cert-flip-wrap > #certificate-sheet {
+  position: relative;
+  transform: rotateY(0deg);
+  z-index: 2;
+}
+.cert-flip-wrap .cert-back {
+  position: absolute !important;
+  inset: 0 !important;
+  transform: rotateY(180deg);
+  z-index: 1;
+  display: flex !important;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
 }
 .cert-back .cert-outer-frame {
   flex: 1;
@@ -2360,54 +2401,71 @@ td.empty-state { border-width: 0 0 1px; }
   gap: 0.85rem;
 }
 
-/* Enable preserve-3d ONLY when user explicitly opens 3D View */
+@keyframes spin3dShowcase {
+  0% { transform: rotateY(0deg); }
+  50% { transform: rotateY(180deg); }
+  100% { transform: rotateY(360deg); }
+}
+.cert-flip-wrap.auto-spin-3d,
+.card-3d-stage.mode-3d .idcard-flip-wrap.auto-spin-3d {
+  animation: spin3dShowcase 7s linear infinite !important;
+  transition: none !important;
+}
+
+/* Interactive 3D Drag & Tilt Mode */
 .card-3d-stage.mode-3d {
-  perspective: 1400px;
+  perspective: 1600px;
   padding: 0.75rem 0.4rem 1.15rem;
   position: relative;
 }
 .card-3d-stage.mode-3d .cert-flip-wrap,
 .card-3d-stage.mode-3d .idcard-flip-wrap {
   transform-style: preserve-3d;
-  transition: transform 0.28s ease-out;
+  transition: transform 0.25s ease-out;
   cursor: grab;
   border-radius: 16px;
 }
 .card-3d-stage.mode-3d.is-dragging .cert-flip-wrap,
 .card-3d-stage.mode-3d.is-dragging .idcard-flip-wrap {
   cursor: grabbing;
-  transition: none;
+  transition: none !important;
 }
-@keyframes spin3dShowcase {
-  0% { transform: rotateY(0deg); }
-  50% { transform: rotateY(180deg); }
-  100% { transform: rotateY(360deg); }
-}
-.card-3d-stage.mode-3d .cert-flip-wrap.auto-spin-3d,
-.card-3d-stage.mode-3d .idcard-flip-wrap.auto-spin-3d {
-  animation: spin3dShowcase 6s linear infinite;
-}
-.card-3d-stage.mode-3d .cert-flip-wrap.flipped-3d,
 .card-3d-stage.mode-3d .idcard-flip-wrap.flipped-3d {
   transform: rotateY(180deg);
 }
-.card-3d-stage.mode-3d .cert-face,
 .card-3d-stage.mode-3d .idcard-face {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
-.card-3d-stage.mode-3d .cert-face.cert-front,
 .card-3d-stage.mode-3d .idcard-face.idcard-front {
   position: relative;
   transform: rotateY(0deg);
   z-index: 2;
 }
-.card-3d-stage.mode-3d .cert-face.cert-back,
 .card-3d-stage.mode-3d .idcard-face.idcard-back {
   position: absolute;
   inset: 0;
   transform: rotateY(180deg);
   z-index: 1;
+}
+
+/* Professional Skeleton Loader Shimmer */
+@keyframes dtSkeletonShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.skeleton-line {
+  display: inline-block;
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(148,163,184,0.16) 25%, rgba(148,163,184,0.32) 50%, rgba(148,163,184,0.16) 75%);
+  background-size: 200% 100%;
+  animation: dtSkeletonShimmer 1.3s ease-in-out infinite;
+}
+.btn-spin-active {
+  background: #059669 !important;
+  color: #ffffff !important;
+  border-color: #059669 !important;
 }
 
 /* Full-Screen Certificate Preview Overlay */
