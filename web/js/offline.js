@@ -358,31 +358,32 @@ export async function warmOfflinePack(role) {
       return null;
     }
   };
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   if (role === "admin") {
-    const [, students] = await Promise.all([
-      fetchJson("/api/dashboard"),
-      fetchJson("/api/students"),
-      fetchJson("/api/courses"),
-      fetchJson("/api/subjects"),
-      fetchJson("/api/questions?subject=ALL"),
-      fetchJson("/api/results"),
-      fetchJson("/api/settings"),
-      fetchJson("/api/branding"),
-    ]);
-    if (Array.isArray(students)) await syncAdminStudentsToOfflineAuth(students);
+    const urls = [
+      "/api/students",
+      "/api/courses",
+      "/api/questions?subject=ALL",
+      "/api/results",
+      "/api/settings",
+    ];
+    for (const u of urls) {
+      if (!navigator.onLine) break;
+      const d = await fetchJson(u);
+      if (u === "/api/students" && Array.isArray(d)) await syncAdminStudentsToOfflineAuth(d);
+      await pause(120);
+    }
   } else if (role === "student") {
-    const [, subjects] = await Promise.all([
-      fetchJson("/api/branding"),
-      fetchJson("/api/subjects"),
-      fetchJson("/api/courses"),
-      fetchJson("/api/student/profile"),
-      fetchJson("/api/results"),
-    ]);
+    const subjects = await fetchJson("/api/subjects");
+    await fetchJson("/api/courses");
+    await fetchJson("/api/student/profile");
     const list = Array.isArray(subjects) ? subjects : [];
-    const targets = ["ALL", ...list.slice(0, 12).map((s) => s.name)];
-    await Promise.all(targets.map(async (subj) => {
+    const targets = ["ALL", ...list.slice(0, 10).map((s) => s.name)];
+    for (const subj of targets) {
+      if (!navigator.onLine) break;
       const data = await fetchJson(`/api/exam/questions?subject=${encodeURIComponent(subj)}`);
       if (data) await offlineCacheSet(`/api/exam/questions?subject=${encodeURIComponent(subj)}&issue=1`, data);
-    }));
+      await pause(120);
+    }
   }
 }

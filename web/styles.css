@@ -1318,10 +1318,10 @@ body.signing-out {
 [data-theme="dark"] .topbar h2 { color: var(--text); }
 .main-wrapper, .student-shell {
   background:
-    radial-gradient(840px 440px at 95% 0%, rgba(29, 99, 237, 0.18), transparent 68%),
-    radial-gradient(700px 460px at 5% 100%, rgba(14, 159, 110, 0.14), transparent 68%),
-    radial-gradient(520px 360px at 55% 45%, rgba(99, 102, 241, 0.08), transparent 72%),
-    linear-gradient(145deg, #dce8ff 0%, #e7f0ff 48%, #ddf3ee 100%);
+    radial-gradient(880px 460px at 95% 0%, rgba(37, 99, 235, 0.22), transparent 66%),
+    radial-gradient(760px 480px at 4% 98%, rgba(16, 185, 129, 0.18), transparent 66%),
+    radial-gradient(560px 380px at 50% 42%, rgba(139, 92, 246, 0.12), transparent 70%),
+    linear-gradient(145deg, #d3e3ff 0%, #e1edff 46%, #d5f2ea 100%);
 }
 [data-theme="dark"] .main-wrapper, [data-theme="dark"] .student-shell {
   background:
@@ -1333,11 +1333,55 @@ body.signing-out {
 /* Shaded Cards */
 .card {
   border-radius: 18px;
-  background: linear-gradient(180deg, #ffffff 0%, #eef4ff 100%);
-  border: 1px solid #bfd6fb;
-  box-shadow: 0 8px 22px rgba(29, 78, 216, 0.07);
+  background: linear-gradient(180deg, #ffffff 0%, #eaf2ff 100%);
+  border: 1px solid #b6cff8;
+  box-shadow: 0 8px 22px rgba(29, 78, 216, 0.08);
 }
 [data-theme="dark"] .card { background: var(--surface); border-color: var(--border); box-shadow: var(--shadow-sm); }
+
+/* Colorful 4-Card KPI Strip on Dashboard */
+.stats-grid .stat-card {
+  border-radius: 18px;
+  border-top-width: 4px;
+  background: linear-gradient(155deg, #ffffff 0%, #e0edff 100%);
+  border-color: #93c5fd;
+  border-top-color: #2563eb;
+}
+.stats-grid .stat-card:nth-child(2) {
+  background: linear-gradient(155deg, #ffffff 0%, #dcfce7 100%);
+  border-color: #86efac;
+  border-top-color: #059669;
+}
+.stats-grid .stat-card:nth-child(3) {
+  background: linear-gradient(155deg, #ffffff 0%, #fef3c7 100%);
+  border-color: #fcd34d;
+  border-top-color: #d97706;
+}
+.stats-grid .stat-card:nth-child(4) {
+  background: linear-gradient(155deg, #ffffff 0%, #ede9fe 100%);
+  border-color: #c4b5fd;
+  border-top-color: #7c3aed;
+}
+[data-theme="dark"] .stats-grid .stat-card {
+  background: var(--surface);
+  border-color: var(--border);
+  border-top-color: #3b82f6;
+}
+.edu-pillars-strip {
+  background: linear-gradient(145deg, #eef4ff 0%, #e0edff 55%, #ecfdf5 100%);
+  border: 1px solid #bfdbfe;
+  border-radius: 20px;
+  padding: 1.2rem 1.35rem;
+}
+[data-theme="dark"] .edu-pillars-strip {
+  background: var(--surface);
+  border-color: var(--border);
+}
+.workflow-step:nth-child(1) { background: linear-gradient(155deg, #ffffff 0%, #dbeafe 100%); border-color: #93c5fd; }
+.workflow-step:nth-child(2) { background: linear-gradient(155deg, #ffffff 0%, #d1fae5 100%); border-color: #6ee7b7; }
+.workflow-step:nth-child(3) { background: linear-gradient(155deg, #ffffff 0%, #fef3c7 100%); border-color: #fcd34d; }
+.workflow-step:nth-child(4) { background: linear-gradient(155deg, #ffffff 0%, #ede9fe 100%); border-color: #c4b5fd; }
+[data-theme="dark"] .workflow-step { background: var(--surface-muted); border-color: var(--border); }
 .card-header h3 { font-weight: 700; }
 .alert { border-radius: 12px; }
 .alert-info { border-color: color-mix(in srgb, var(--accent) 28%, transparent); }

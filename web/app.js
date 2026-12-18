@@ -222,7 +222,7 @@ async function enterSession() {
     $("btn-view-all-results").classList.remove("hidden");
     await Promise.all([refreshSubjects(), switchView("dashboard")]);
   }
-  warmOfflinePack(state.role).catch(() => {});
+  setTimeout(() => warmOfflinePack(state.role).catch(() => {}), 3500);
 }
 
 async function handleLogout() {
@@ -521,6 +521,30 @@ function renderAdminIdCard() {
 }
 
 async function openAdminStudentProfile(studentId) {
+  const cachedStu = state.students.find((x) => Number(x.id) === Number(studentId));
+  if (cachedStu) {
+    state.activeProfileStudent = cachedStu;
+    const hasCustom = Boolean(getStudentCustomSig(cachedStu.roll_no));
+    state.idCardUi = { viewSide: "front", sizeMode: state.idCardUi?.sizeMode || "pvc", sigMode: hasCustom ? "new" : "saved" };
+    const initials = escapeHtml((cachedStu.student_name || "?").slice(0, 2).toUpperCase());
+    const hasImg = cachedStu.photo && cachedStu.photo.startsWith("data:image/");
+    const avatarHtml = hasImg ? `<img src="${escapeHtml(cachedStu.photo)}" alt="" />` : initials;
+    $("admin-student-profile-body").innerHTML = `
+      <div class="profile-header">
+        <div class="avatar-circle lg">${avatarHtml}</div>
+        <div>
+          <h2>${escapeHtml(cachedStu.student_name)}</h2>
+          <p class="muted">Roll No: <code>${escapeHtml(cachedStu.roll_no)}</code> &bull; ${escapeHtml(cachedStu.course)} &bull; Mobile: ${escapeHtml(cachedStu.mobile)}</p>
+          <p class="muted small">Father's Name: ${escapeHtml(cachedStu.father_name)} ${cachedStu.batch ? `&bull; Batch: ${escapeHtml(cachedStu.batch)}` : ""} &bull; Password: <code>${escapeHtml(cachedStu.admin_password || (cachedStu.has_password ? "Set (edit to view)" : "Not set"))}</code></p>
+        </div>
+      </div>
+      <div class="empty-state-rich compact"><span class="spinner"></span><p>Loading exam history...</p></div>
+    `;
+    renderAdminIdCard();
+    switchAdminProfileTab("profile");
+    openModal("student-profile-modal");
+  }
+
   const data = await api(`/api/students/${studentId}/profile`);
   const s = data.student;
   state.activeProfileStudent = s;
@@ -570,13 +594,17 @@ async function openAdminStudentProfile(studentId) {
     ${renderAuditLogsHtml(auditLogs)}
   `;
   renderAdminIdCard();
-  switchAdminProfileTab("profile");
-  openModal("student-profile-modal");
+  if (!cachedStu) {
+    switchAdminProfileTab("profile");
+    openModal("student-profile-modal");
+  }
 }
 
 async function openStudentModal(student = null) {
   $("student-form").reset();
-  await refreshCourses();
+  if (!state.courses.length) {
+    refreshCourses().catch(() => {});
+  }
   $("stu-id").value = student ? student.id : "";
   $("stu-name").value = student ? student.student_name : "";
   $("stu-father").value = student ? student.father_name : "";
