@@ -20,7 +20,7 @@ import {
 } from "./js/signature.js";
 import {
   cacheAdminAuth, cacheStudentAuth, enqueueOfflineSync, flushOfflineSyncQueue,
-  offlineAdminLogin, offlineStudentLogin, offlineStudentRegister, warmOfflinePack,
+  listOfflineSyncQueue, offlineAdminLogin, offlineStudentLogin, offlineStudentRegister, warmOfflinePack,
 } from "./js/offline.js";
 
 setUnauthorizedHandler(() => handleLogout());
@@ -33,6 +33,7 @@ const VIEW_META = {
   results: { title: "Result Reports", subtitle: "View scores, review answer sheets, and export CSV" },
   certificates: { title: "Certificates", subtitle: "Generate and print official achievement certificates" },
   settings: { title: "Exam Settings", subtitle: "Institute branding, strict exam rules, AI key, and backups" },
+  shortcuts: { title: "Shortcut Keys", subtitle: "Keyboard shortcuts and quick controls across the platform" },
 };
 
 /* ---------------- NAVIGATION & SHELLS ---------------- */
@@ -1660,18 +1661,45 @@ function renderAiStagedList(statusLabel = "") {
 /* ---------------- EVENT WIRING ---------------- */
 document.addEventListener("DOMContentLoaded", async () => {
   if ("serviceWorker" in navigator) {
-    const hadController = Boolean(navigator.serviceWorker.controller);
-    let swReloading = false;
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (state.exam.timerId || state.exam.isStarting || state.token) return;
-      if (hadController && !swReloading) {
-        swReloading = true;
-        window.location.reload();
-      }
-    });
     navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
   }
   initTheme();
+
+  // Global SPA Keyboard Shortcuts (Alt+1..7, Alt+K, Esc)
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const fsCert = $("cert-fullscreen-modal");
+      if (fsCert && !fsCert.classList.contains("hidden")) {
+        fsCert.classList.add("hidden");
+        return;
+      }
+      const openModals = Array.from(document.querySelectorAll(".modal-backdrop:not(.hidden)"));
+      if (openModals.length) {
+        const topModal = openModals[openModals.length - 1];
+        if (topModal.id) closeModal(topModal.id);
+      }
+      return;
+    }
+    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    if (state.role !== "admin" || !state.token || state.exam.timerId) return;
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
+    const key = e.key.toLowerCase();
+    const altMap = {
+      "1": "dashboard",
+      "2": "students",
+      "3": "questions",
+      "4": "exam",
+      "5": "results",
+      "6": "certificates",
+      "7": "settings",
+      "k": "shortcuts",
+    };
+    if (altMap[key]) {
+      e.preventDefault();
+      switchView(altMap[key]);
+    }
+  });
   if ($("login-illustration-slot")) $("login-illustration-slot").innerHTML = LOGIN_PORTAL_SVG;
   if ($("admin-illustration-slot")) $("admin-illustration-slot").innerHTML = LOGIN_PORTAL_SVG;
   if ($("dash-hero-art")) $("dash-hero-art").innerHTML = HERO_WORKSTATION_SVG;
@@ -3129,46 +3157,88 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!res) return;
     const tpl = $("cert-template-select")?.value || "classic-gold";
     const themes = {
-      "classic-gold": { bg1: "#dcfce7", bg2: "#fef3c7", bg3: "#dbeafe", border: "#d97706", wave1: "#0e9f6e", wave2: "#f59e0b", pill: "#047857" },
-      "executive-indigo": { bg1: "#dbeafe", bg2: "#e0e7ff", bg3: "#fef3c7", border: "#1d4ed8", wave1: "#1d63ed", wave2: "#0ea5e9", pill: "#1d4ed8" },
-      "heritage-emerald": { bg1: "#d1fae5", bg2: "#fef3c7", bg3: "#e0f2fe", border: "#047857", wave1: "#047857", wave2: "#d97706", pill: "#065f46" },
+      "classic-gold": {
+        bg1: "#dcfce7", bg2: "#fef3c7", bg3: "#dbeafe",
+        in1: "#fffdf4", in2: "#eff6ff", in3: "#fef9e7",
+        border: "#d97706", wave1: "#0e9f6e", wave2: "#f59e0b",
+        pill1: "#065f46", pill2: "#047857", stamp: "#b45309", stampRing: "#d97706",
+      },
+      "executive-indigo": {
+        bg1: "#dbeafe", bg2: "#e0e7ff", bg3: "#fef3c7",
+        in1: "#f5f9ff", in2: "#e0edff", in3: "#fffbeb",
+        border: "#1d4ed8", wave1: "#1d63ed", wave2: "#0ea5e9",
+        pill1: "#0f2354", pill2: "#1d4ed8", stamp: "#1d4ed8", stampRing: "#2563eb",
+      },
+      "heritage-emerald": {
+        bg1: "#d1fae5", bg2: "#fef3c7", bg3: "#e0f2fe",
+        in1: "#f0fdf6", in2: "#dcfce7", in3: "#fef9c3",
+        border: "#047857", wave1: "#047857", wave2: "#d97706",
+        pill1: "#064e3b", pill2: "#047857", stamp: "#047857", stampRing: "#059669",
+      },
     };
     const th = themes[tpl] || themes["classic-gold"];
 
+    const W = 1600;
+    const H = 1130;
     const canvas = document.createElement("canvas");
-    canvas.width = 1600;
-    canvas.height = 1130;
+    canvas.width = W;
+    canvas.height = H;
     const ctx = canvas.getContext("2d");
 
-    // Outer gradient sheet
-    const bgGrad = ctx.createLinearGradient(0, 0, 1600, 1130);
+    // 1. Outer gradient sheet (matches .certificate-sheet)
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
     bgGrad.addColorStop(0, th.bg1);
     bgGrad.addColorStop(0.5, th.bg2);
     bgGrad.addColorStop(1, th.bg3);
     ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, 1600, 1130);
+    ctx.fillRect(0, 0, W, H);
 
-    // Decorative corner waves
-    ctx.fillStyle = th.wave1;
-    ctx.beginPath();
-    ctx.moveTo(650, 0); ctx.quadraticCurveTo(1080, 120, 1600, 160); ctx.lineTo(1600, 0); ctx.closePath(); ctx.fill();
+    // 2. Dual-layer decorative corner waves (top-right & bottom-left, matches SVG waves)
+    ctx.save();
+    ctx.globalAlpha = 0.88;
     ctx.fillStyle = th.wave2;
     ctx.beginPath();
-    ctx.moveTo(0, 960); ctx.quadraticCurveTo(480, 1080, 920, 1130); ctx.lineTo(0, 1130); ctx.closePath(); ctx.fill();
-
-    // Inner parchment card
-    ctx.fillStyle = "#fffdf7";
-    ctx.strokeStyle = th.border;
-    ctx.lineWidth = 6;
+    ctx.moveTo(860, 0); ctx.quadraticCurveTo(1230, 56, W, 118); ctx.lineTo(W, 0); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = th.wave1;
     ctx.beginPath();
-    ctx.roundRect(42, 42, 1516, 1046, 20);
+    ctx.moveTo(640, 0); ctx.quadraticCurveTo(1060, 108, W, 168); ctx.lineTo(W, 0); ctx.closePath(); ctx.fill();
+
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = th.wave1;
+    ctx.beginPath();
+    ctx.moveTo(0, H - 150); ctx.quadraticCurveTo(540, H - 64, 1100, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 0.88;
+    ctx.fillStyle = th.wave2;
+    ctx.beginPath();
+    ctx.moveTo(0, H - 108); ctx.quadraticCurveTo(450, H - 24, 920, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    // 3. Inner parchment frame with gradient (matches .cert-outer-frame + .cert-inner-frame + .cert-inner-glow)
+    const inGrad = ctx.createLinearGradient(34, 34, W - 34, H - 34);
+    inGrad.addColorStop(0, th.in1);
+    inGrad.addColorStop(0.52, th.in2);
+    inGrad.addColorStop(1, th.in3);
+    ctx.fillStyle = inGrad;
+    ctx.strokeStyle = th.border;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.roundRect(34, 34, W - 68, H - 68, 18);
     ctx.fill();
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(29, 78, 216, 0.25)";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([8, 6]);
-    ctx.strokeRect(64, 64, 1472, 1002);
+    ctx.strokeStyle = "rgba(180, 83, 9, 0.28)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(48, 48, W - 96, H - 96, 12);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(29, 78, 216, 0.22)";
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.roundRect(66, 66, W - 132, H - 132, 10);
+    ctx.stroke();
     ctx.setLineDash([]);
 
     const serial = $("cert-serial")?.textContent || "";
@@ -3182,120 +3252,299 @@ document.addEventListener("DOMContentLoaded", async () => {
     const leftLabel = $("cert-sign-left-label")?.textContent || "Controller of Examinations";
     const rightLabel = $("cert-sign-right-label")?.textContent || "Director / Principal";
 
-    // Serial & Date
+    // 4. Serial & Date Row
     ctx.fillStyle = "#475569";
-    ctx.font = "bold 20px 'Segoe UI', sans-serif";
+    ctx.font = "700 20px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(serial, 95, 110);
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(serial, 94, 114);
     ctx.textAlign = "right";
-    ctx.fillText(dateTop, 1505, 110);
+    ctx.fillText(dateTop, W - 94, 114);
 
-    // Kicker pill
-    ctx.fillStyle = th.pill;
+    // 5. Top-left Institute Logo inside rounded white card with drop shadow
+    const logoBoxX = 100;
+    const logoBoxY = 158;
+    const logoBoxS = 132;
+    ctx.save();
+    ctx.shadowColor = "rgba(15, 23, 42, 0.12)";
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 5;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.roundRect(560, 130, 480, 44, 22);
+    ctx.roundRect(logoBoxX, logoBoxY, logoBoxS, logoBoxS, 24);
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.stroke();
+    ctx.restore();
+
+    // 6. Top-right ISO 9001:2015 Certified circular badge (matches ISO_BADGE_SVG)
+    const isoX = W - 166;
+    const isoY = 224;
+    const isoR = 62;
+    ctx.save();
+    ctx.shadowColor = "rgba(15, 23, 42, 0.10)";
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#1d4ed8";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(isoX, isoY, isoR, 0, Math.PI * 2); ctx.fill(); ctx.shadowColor = "transparent"; ctx.stroke();
+    ctx.fillStyle = "#eff6ff";
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.arc(isoX, isoY, isoR - 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#1d4ed8";
+    ctx.font = "800 10.5px 'Segoe UI', sans-serif";
+    ctx.fillText("QUALITY MGMT", isoX, isoY - 24);
+    ctx.fillStyle = "#0f2354";
+    ctx.font = "900 26px 'Segoe UI', sans-serif";
+    ctx.fillText("ISO", isoX, isoY + 4);
+    ctx.fillStyle = "#1d4ed8";
+    ctx.font = "800 13.5px 'Segoe UI', sans-serif";
+    ctx.fillText("9001:2015", isoX, isoY + 22);
+    ctx.fillStyle = "#d97706";
+    ctx.font = "800 10.5px 'Segoe UI', sans-serif";
+    ctx.fillText("CERTIFIED", isoX, isoY + 38);
+    ctx.restore();
+
+    // 7. Center Kicker Pill + Institute Brand Lockup
+    const pillW = 420;
+    const pillH = 44;
+    const pillGrad = ctx.createLinearGradient(800 - pillW / 2, 152, 800 + pillW / 2, 152);
+    pillGrad.addColorStop(0, th.pill1);
+    pillGrad.addColorStop(1, th.pill2);
+    ctx.fillStyle = pillGrad;
+    ctx.beginPath();
+    ctx.roundRect(800 - pillW / 2, 152, pillW, pillH, 22);
     ctx.fill();
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 20px 'Segoe UI', sans-serif";
+    ctx.font = "700 19px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("CERTIFICATE OF ACHIEVEMENT", 800, 159);
+    ctx.fillText("C E R T I F I C A T E   O F   A C H I E V E M E N T", 800, 181);
 
-    // Institute Name
     ctx.fillStyle = "#0b1b4d";
-    ctx.font = "900 58px 'Segoe UI', sans-serif";
-    ctx.fillText(inst, 800, 245);
+    ctx.font = "900 60px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(inst, 800, 260);
     ctx.fillStyle = "#1d4ed8";
-    ctx.font = "800 21px 'Segoe UI', sans-serif";
-    ctx.fillText(instSub, 800, 282);
+    ctx.font = "800 20px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(instSub.split("").join(" "), 800, 298);
 
-    // Presented to
+    // 8. Ornamental Divider with Center Diamond (matches .cert-ornament-line)
+    const ornY = 342;
+    const leftLineGrad = ctx.createLinearGradient(540, ornY, 780, ornY);
+    leftLineGrad.addColorStop(0, "rgba(37, 99, 235, 0)");
+    leftLineGrad.addColorStop(0.55, "#2563eb");
+    leftLineGrad.addColorStop(1, "#f59e0b");
+    ctx.fillStyle = leftLineGrad;
+    ctx.fillRect(540, ornY - 1.5, 240, 3);
+
+    const rightLineGrad = ctx.createLinearGradient(820, ornY, 1060, ornY);
+    rightLineGrad.addColorStop(0, "#f59e0b");
+    rightLineGrad.addColorStop(0.45, "#2563eb");
+    rightLineGrad.addColorStop(1, "rgba(37, 99, 235, 0)");
+    ctx.fillStyle = rightLineGrad;
+    ctx.fillRect(820, ornY - 1.5, 240, 3);
+
+    ctx.save();
+    ctx.translate(800, ornY);
+    ctx.rotate(Math.PI / 4);
+    const diaGrad = ctx.createLinearGradient(-8, -8, 8, 8);
+    diaGrad.addColorStop(0, "#1d4ed8");
+    diaGrad.addColorStop(1, "#f59e0b");
+    ctx.fillStyle = diaGrad;
+    ctx.beginPath();
+    ctx.roundRect(-8, -8, 16, 16, 3);
+    ctx.fill();
+    ctx.restore();
+
+    // 9. Presented to + Student Name
     ctx.fillStyle = "#475569";
-    ctx.font = "italic 24px Georgia, serif";
-    ctx.fillText("This certificate is proudly presented to", 800, 360);
+    ctx.font = "italic 25px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText("This certificate is proudly presented to", 800, 404);
 
-    // Student Name
+    ctx.save();
+    ctx.shadowColor = "rgba(255, 255, 255, 0.85)";
+    ctx.shadowOffsetY = 2;
     ctx.fillStyle = "#0b1b4d";
-    ctx.font = "bold 64px Georgia, serif";
-    ctx.fillText(stuName, 800, 442);
+    ctx.font = "700 68px Georgia, serif";
+    ctx.fillText(stuName, 800, 488);
+    ctx.restore();
 
-    // Details text (wrapped)
+    // 10. Rich inline body paragraph (with highlighted blue subject pill & bold inline segments)
     const g = getGradeInfo(res.percentage);
     const dateStr = (res.created_at ? new Date(res.created_at) : new Date()).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-    const bodyText = `has successfully completed the prescribed examination in ${res.subject} under the ${res.course} programme and is hereby awarded Grade ${g.letter} (${g.division}) with ${res.percentage}% marks on ${dateStr}.`;
-    ctx.fillStyle = "#1e293b";
-    ctx.font = "26px 'Segoe UI', sans-serif";
-    const words = bodyText.split(" ");
-    let line = "";
-    let y = 515;
-    for (const w of words) {
-      const test = line ? `${line} ${w}` : w;
-      if (ctx.measureText(test).width > 1180) {
-        ctx.fillText(line, 800, y);
-        line = w;
-        y += 40;
-      } else {
-        line = test;
-      }
-    }
-    if (line) ctx.fillText(line, 800, y);
-
-    // 3 Meta Boxes
-    const boxes = [
-      { label: "ROLL / REGD. NO.", val: roll, bg: "#dbeafe", bd: "#60a5fa" },
-      { label: "COURSE", val: course, bg: "#d1fae5", bd: "#34d399" },
-      { label: "GRADE & DIVISION", val: grade, bg: "#fef3c7", bd: "#fbbf24" },
+    const segments = [
+      { text: "has successfully completed the prescribed examination in ", style: "normal" },
+      { text: String(res.subject || "All Subjects"), style: "pill" },
+      { text: " under the ", style: "normal" },
+      { text: String(res.course || ""), style: "bold" },
+      { text: " programme and is hereby awarded ", style: "normal" },
+      { text: `Grade ${g.letter}`, style: "bold" },
+      { text: ` (${g.division}) with `, style: "normal" },
+      { text: `${res.percentage}%`, style: "bold" },
+      { text: ` marks on ${dateStr}.`, style: "normal" },
     ];
+    const tokens = [];
+    segments.forEach((seg) => {
+      if (seg.style === "pill") {
+        tokens.push({ text: seg.text, style: "pill" });
+      } else {
+        seg.text.split(/(\s+)/).filter(Boolean).forEach((part) => {
+          tokens.push({ text: part, style: seg.style });
+        });
+      }
+    });
+    const fontNormal = "26px 'Segoe UI', system-ui, sans-serif";
+    const fontBold = "700 26px 'Segoe UI', system-ui, sans-serif";
+    const measureToken = (tok) => {
+      ctx.font = tok.style === "normal" ? fontNormal : fontBold;
+      const w = ctx.measureText(tok.text).width;
+      return tok.style === "pill" ? w + 28 : w;
+    };
+    const lines = [];
+    let curLine = [];
+    let curW = 0;
+    const maxLineW = 1120;
+    tokens.forEach((tok) => {
+      if (!curLine.length && /^\s+$/.test(tok.text)) return;
+      const tw = measureToken(tok);
+      if (curLine.length && curW + tw > maxLineW && !/^\s+$/.test(tok.text)) {
+        while (curLine.length && /^\s+$/.test(curLine[curLine.length - 1].text)) {
+          curW -= curLine.pop().w;
+        }
+        lines.push({ items: curLine, width: curW });
+        curLine = [{ ...tok, w: tw }];
+        curW = tw;
+      } else {
+        curLine.push({ ...tok, w: tw });
+        curW += tw;
+      }
+    });
+    if (curLine.length) {
+      while (curLine.length && /^\s+$/.test(curLine[curLine.length - 1].text)) {
+        curW -= curLine.pop().w;
+      }
+      if (curLine.length) lines.push({ items: curLine, width: curW });
+    }
+    let bodyY = 560;
+    ctx.textAlign = "left";
+    lines.forEach((ln) => {
+      let x = 800 - ln.width / 2;
+      ln.items.forEach((tok) => {
+        if (tok.style === "pill") {
+          ctx.fillStyle = "rgba(219, 234, 254, 0.82)";
+          ctx.strokeStyle = "rgba(59, 130, 246, 0.32)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(x + 2, bodyY - 28, tok.w - 4, 38, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#0f2354";
+          ctx.font = fontBold;
+          ctx.fillText(tok.text, x + 14, bodyY);
+        } else {
+          ctx.fillStyle = tok.style === "bold" ? "#0f172a" : "#1e293b";
+          ctx.font = tok.style === "bold" ? fontBold : fontNormal;
+          ctx.fillText(tok.text, x, bodyY);
+        }
+        x += tok.w;
+      });
+      bodyY += 44;
+    });
+
+    // 11. 3 Pastel Gradient Meta Cards (matches .cert-meta-card tone-blue/teal/amber)
+    const boxes = [
+      { label: "ROLL / REGD. NO.", val: roll, c1: "#eff6ff", c2: "#dbeafe", bd: "#93c5fd" },
+      { label: "COURSE", val: course, c1: "#ecfdf5", c2: "#d1fae5", bd: "#6ee7b7" },
+      { label: "GRADE & DIVISION", val: grade, c1: "#fffbeb", c2: "#fef3c7", bd: "#fcd34d" },
+    ];
+    const boxY = Math.max(708, bodyY + 24);
+    ctx.textAlign = "center";
     boxes.forEach((b, idx) => {
-      const bx = 135 + idx * 455;
-      ctx.fillStyle = b.bg;
+      const bx = 115 + idx * 465;
+      const bw = 440;
+      const bh = 116;
+      ctx.save();
+      ctx.shadowColor = "rgba(15, 23, 42, 0.06)";
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 4;
+      const cardGrad = ctx.createLinearGradient(bx, boxY, bx + bw, boxY + bh);
+      cardGrad.addColorStop(0, b.c1);
+      cardGrad.addColorStop(1, b.c2);
+      ctx.fillStyle = cardGrad;
       ctx.strokeStyle = b.bd;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(bx, 680, 420, 110, 16);
+      ctx.roundRect(bx, boxY, bw, bh, 18);
       ctx.fill();
+      ctx.shadowColor = "transparent";
       ctx.stroke();
+      ctx.restore();
       ctx.fillStyle = "#475569";
-      ctx.font = "bold 17px 'Segoe UI', sans-serif";
-      ctx.fillText(b.label, bx + 210, 720);
+      ctx.font = "800 17px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(b.label, bx + bw / 2, boxY + 42);
       ctx.fillStyle = "#0b1b4d";
-      ctx.font = "bold 26px 'Segoe UI', sans-serif";
-      ctx.fillText(String(b.val || "—"), bx + 210, 762);
+      ctx.font = "800 26px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(String(b.val || "—"), bx + bw / 2, boxY + 86);
     });
 
     // Helper to safely draw data-URL or local images
     const drawImg = (src, x, y, w, h) => new Promise((resolve) => {
       if (!src) { resolve(); return; }
       const img = new Image();
-      img.onload = () => { try { ctx.drawImage(img, x, y, w, h); } catch {} resolve(); };
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          const ratio = Math.min(w / img.width, h / img.height);
+          const dw = img.width * ratio;
+          const dh = img.height * ratio;
+          ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+        } catch {}
+        resolve();
+      };
       img.onerror = () => resolve();
       img.src = src;
     });
 
     const logoSrc = getEffectiveLogoUrl(state.settings.institute_logo || state.branding?.institute_logo || "");
     const authSig = state.settings.auth_signature ?? state.branding?.auth_signature ?? "";
-    await drawImg(logoSrc, 100, 140, 130, 130);
-    if (authSig) await drawImg(authSig, 1210, 845, 220, 85);
+    await drawImg(logoSrc, logoBoxX + 10, logoBoxY + 10, logoBoxS - 20, logoBoxS - 20);
+    const sigLineY = 965;
+    if (authSig) await drawImg(authSig, 1200, sigLineY - 92, 240, 84);
 
-    // Signature Lines & Seal
-    ctx.strokeStyle = "#334155";
+    // 12. Signature Lines & Center Rotated ISO Verified Seal
+    ctx.strokeStyle = "#475569";
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(150, 945); ctx.lineTo(430, 945); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(1170, 945); ctx.lineTo(1450, 945); ctx.stroke();
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "bold 20px 'Segoe UI', sans-serif";
-    ctx.fillText(leftLabel, 290, 980);
-    ctx.fillText(rightLabel, 1310, 980);
+    ctx.beginPath(); ctx.moveTo(135, sigLineY); ctx.lineTo(435, sigLineY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(1165, sigLineY); ctx.lineTo(1465, sigLineY); ctx.stroke();
+    ctx.fillStyle = "#334155";
+    ctx.font = "600 20px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(leftLabel, 285, sigLineY + 34);
+    ctx.fillText(rightLabel, 1315, sigLineY + 34);
 
-    // Gold Seal
-    ctx.strokeStyle = "#d97706";
+    // Center Rotated Stamp
+    ctx.save();
+    ctx.translate(800, sigLineY - 22);
+    ctx.rotate(-0.14);
+    ctx.strokeStyle = th.stampRing;
     ctx.lineWidth = 4;
-    ctx.setLineDash([6, 4]);
-    ctx.beginPath(); ctx.arc(800, 920, 62, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath(); ctx.arc(0, 0, 66, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = "#b45309";
-    ctx.font = "bold 16px 'Segoe UI', sans-serif";
-    ctx.fillText("ISO 9001:2015", 800, 914);
-    ctx.fillText("VERIFIED", 800, 938);
+    ctx.fillStyle = th.stamp;
+    ctx.textAlign = "center";
+    ctx.font = "800 17px 'Segoe UI', sans-serif";
+    ctx.fillText("ISO", 0, -18);
+    ctx.fillText("9001:2015", 0, 6);
+    ctx.fillText("VERIFIED", 0, 30);
+    ctx.restore();
 
     const safeName = (res.student_name || "Certificate").replace(/[^a-z0-9]+/gi, "_");
     const filename = `${safeName}_Certificate.png`;
@@ -3666,22 +3915,64 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  window.addEventListener("online", async () => {
+  async function updateNetStatusPill(syncing = false) {
+    const pill = $("net-status-pill");
+    if (!pill) return;
+    const pending = (await listOfflineSyncQueue().catch(() => [])).length;
+    if (syncing) {
+      pill.className = "net-status-pill is-syncing";
+      pill.innerHTML = `<span class="net-dot"></span>Syncing${pending ? ` (${pending})` : "..."}`;
+      return;
+    }
+    if (!navigator.onLine) {
+      pill.className = "net-status-pill is-offline";
+      pill.innerHTML = `<span class="net-dot"></span>Offline Mode${pending ? ` &bull; ${pending} pending` : ""}`;
+      return;
+    }
+    if (pending > 0) {
+      pill.className = "net-status-pill is-syncing";
+      pill.innerHTML = `<span class="net-dot"></span>${pending} pending sync`;
+      return;
+    }
+    pill.className = "net-status-pill hidden";
+  }
+
+  async function runAutoOfflineSync(notifyOnline = false) {
+    if (!navigator.onLine) {
+      await updateNetStatusPill(false);
+      return;
+    }
+    const pendingBefore = (await listOfflineSyncQueue().catch(() => [])).length;
+    if (pendingBefore > 0) await updateNetStatusPill(true);
     const syncRes = await flushOfflineSyncQueue().catch(() => ({ synced: 0 }));
     if (syncRes.token) state.token = syncRes.token;
     if (syncRes.synced > 0) {
+      invalidateApiCache();
       showToast(`Auto-synced ${syncRes.synced} offline record(s) to cloud!`, "success");
-      if (state.role === "admin") loadDashboard().catch(() => {});
-      else if (state.role === "student") loadStudentProfileAndHistory().catch(() => {});
+      if (state.role === "admin" && !state.exam.timerId) {
+        switchView(_activeViewName || "dashboard").catch(() => {});
+      } else if (state.role === "student" && !state.exam.timerId) {
+        loadStudentProfileAndHistory().catch(() => {});
+      }
+    } else if (notifyOnline) {
+      invalidateApiCache();
+      showToast("Back online — live sync active.", "info");
     }
+    await updateNetStatusPill(false);
+  }
+
+  window.addEventListener("offline", () => {
+    updateNetStatusPill(false);
+    showToast("You are offline. Changes will be saved locally and auto-synced when online.", "info");
   });
 
+  window.addEventListener("online", () => {
+    runAutoOfflineSync(true);
+  });
+
+  await updateNetStatusPill(false);
   if (navigator.onLine) {
-    const syncRes = await flushOfflineSyncQueue().catch(() => ({ synced: 0 }));
-    if (syncRes.token) state.token = syncRes.token;
-    if (syncRes.synced > 0) {
-      showToast(`Auto-synced ${syncRes.synced} offline record(s) to cloud!`, "success");
-    }
+    await runAutoOfflineSync(false);
   }
 
   if (state.token && state.role) {

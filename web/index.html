@@ -695,6 +695,7 @@
           <p id="page-subtitle" class="muted small"></p>
         </div>
         <div class="topbar-right">
+          <span id="net-status-pill" class="net-status-pill hidden" title="Offline / Sync Status"></span>
           <div class="theme-switcher" role="group" aria-label="Theme">
             <button type="button" class="theme-btn" data-theme-set="light">Light</button>
             <button type="button" class="theme-btn" data-theme-set="dark">Dark</button>
@@ -723,6 +724,10 @@
                 </button>
                 <button type="button" id="dash-btn-ai-studio" class="btn btn-hero-ghost">
                   <span data-i18n="hero_cta_ai">AI Question Studio</span>
+                </button>
+                <button type="button" id="dash-btn-shortcuts" class="btn btn-hero-ghost" data-goto="shortcuts" title="View all keyboard shortcuts (Alt + K)">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
+                  <span>Shortcut Keys</span>
                 </button>
               </div>
 
@@ -1494,6 +1499,78 @@
                 </div>
               </div>
             </form>
+          </div>
+        </section>
+
+        <!-- ===== KEYBOARD SHORTCUTS PAGE ===== -->
+        <section id="view-shortcuts" class="view">
+          <div class="shortcuts-page-shell stack-md">
+            <div class="card shortcuts-hero-bar">
+              <div class="actions-between" style="flex-wrap:wrap;gap:0.75rem;">
+                <div>
+                  <h3 style="margin:0 0 0.2rem;">Keyboard Shortcuts &amp; Power Controls</h3>
+                  <p class="muted small" style="margin:0;">Work faster across Digital Tech using instant keyboard shortcuts. Press <kbd class="dt-kbd">Alt</kbd> + <kbd class="dt-kbd">K</kbd> anytime to open this page.</p>
+                </div>
+                <button type="button" class="btn btn-secondary" data-goto="dashboard">&larr; Back to Dashboard</button>
+              </div>
+            </div>
+
+            <div class="shortcuts-grid">
+              <div class="card shortcut-group-card">
+                <div class="shortcut-group-head">
+                  <span class="shortcut-cat-dot blue"></span>
+                  <h4>Quick Navigation (SPA)</h4>
+                </div>
+                <div class="shortcut-list">
+                  <div class="shortcut-row"><span>Open Dashboard</span><span class="kbd-combo"><kbd class="dt-kbd">Alt</kbd> + <kbd class="dt-kbd">1</kbd></span></div>
+                  <div class="shortcut-row"><span>Open Students</span><span class="kbd-combo"><kbd class="dt-kbd">Alt</kbd> + <kbd class="dt-kbd">2</kbd></span></div>
+                  <div class="shortcut-row"><span>Open Question Bank</span><span class="kbd-combo"><kbd class="dt-kbd">Alt</kbd> + <kbd class="dt-kbd">3</kbd></span></div>
+                  <div class="shortcut-row"><span>Open Conduct Exam</span><span class="kbd-combo"><kbd class="dt-kbd">Alt</kbd> + <kbd class="dt-kbd">4</kbd></span></div>
+                  <div class="shortcut-row"><span>Open Result Reports</span><span class="kbd-combo"><kbd class="dt-kbd">Alt</kbd> + <kbd class="dt-kbd">5</kbd></span></div>
+                  <div class="shortcut-row"><span>Open Certificates</span><span class="kbd-combo"><kbd class="dt-kbd">Alt</kbd> + <kbd class="dt-kbd">6</kbd></span></div>
+                  <div class="shortcut-row"><span>Open Exam Settings</span><span class="kbd-combo"><kbd class="dt-kbd">Alt</kbd> + <kbd class="dt-kbd">7</kbd></span></div>
+                  <div class="shortcut-row"><span>Open Shortcut Keys Page</span><span class="kbd-combo"><kbd class="dt-kbd">Alt</kbd> + <kbd class="dt-kbd">K</kbd></span></div>
+                </div>
+              </div>
+
+              <div class="card shortcut-group-card">
+                <div class="shortcut-group-head">
+                  <span class="shortcut-cat-dot emerald"></span>
+                  <h4>Live Exam Runner</h4>
+                </div>
+                <div class="shortcut-list">
+                  <div class="shortcut-row"><span>Select Option A / B / C / D</span><span class="kbd-combo"><kbd class="dt-kbd">A</kbd> <kbd class="dt-kbd">B</kbd> <kbd class="dt-kbd">C</kbd> <kbd class="dt-kbd">D</kbd></span></div>
+                  <div class="shortcut-row"><span>Next Question</span><span class="kbd-combo"><kbd class="dt-kbd">&rarr;</kbd> or <kbd class="dt-kbd">Enter</kbd></span></div>
+                  <div class="shortcut-row"><span>Previous Question (when unlocked)</span><span class="kbd-combo"><kbd class="dt-kbd">&larr;</kbd></span></div>
+                </div>
+              </div>
+
+              <div class="card shortcut-group-card">
+                <div class="shortcut-group-head">
+                  <span class="shortcut-cat-dot amber"></span>
+                  <h4>Question Bank Studio</h4>
+                </div>
+                <div class="shortcut-list">
+                  <div class="shortcut-row"><span>Save Question &amp; Add Next</span><span class="kbd-combo"><kbd class="dt-kbd">Ctrl</kbd> + <kbd class="dt-kbd">Enter</kbd></span></div>
+                  <div class="shortcut-row"><span>Mark Option A as Correct</span><span class="kbd-combo"><kbd class="dt-kbd">Ctrl</kbd> + <kbd class="dt-kbd">1</kbd></span></div>
+                  <div class="shortcut-row"><span>Mark Option B as Correct</span><span class="kbd-combo"><kbd class="dt-kbd">Ctrl</kbd> + <kbd class="dt-kbd">2</kbd></span></div>
+                  <div class="shortcut-row"><span>Mark Option C as Correct</span><span class="kbd-combo"><kbd class="dt-kbd">Ctrl</kbd> + <kbd class="dt-kbd">3</kbd></span></div>
+                  <div class="shortcut-row"><span>Mark Option D as Correct</span><span class="kbd-combo"><kbd class="dt-kbd">Ctrl</kbd> + <kbd class="dt-kbd">4</kbd></span></div>
+                </div>
+              </div>
+
+              <div class="card shortcut-group-card">
+                <div class="shortcut-group-head">
+                  <span class="shortcut-cat-dot violet"></span>
+                  <h4>Certificates, Printing &amp; Portal</h4>
+                </div>
+                <div class="shortcut-list">
+                  <div class="shortcut-row"><span>Print Active Certificate or Student ID Card</span><span class="kbd-combo"><kbd class="dt-kbd">Ctrl</kbd> + <kbd class="dt-kbd">P</kbd></span></div>
+                  <div class="shortcut-row"><span>Open Institute Admin Login (from Portal)</span><span class="kbd-combo"><kbd class="dt-kbd">Ctrl</kbd> + <kbd class="dt-kbd">Shift</kbd> + <kbd class="dt-kbd">A</kbd></span></div>
+                  <div class="shortcut-row"><span>Close Any Open Modal / Preview</span><span class="kbd-combo"><kbd class="dt-kbd">Esc</kbd></span></div>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
       </main>

@@ -2468,6 +2468,135 @@ td.empty-state { border-width: 0 0 1px; }
   border-color: #059669 !important;
 }
 
+/* Network / Offline Sync Status Pill */
+.net-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.net-status-pill .net-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.net-status-pill.is-offline {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+.net-status-pill.is-syncing {
+  background: #dbeafe;
+  color: #1d4ed8;
+  border-color: #93c5fd;
+}
+[data-theme="dark"] .net-status-pill.is-offline {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.4);
+}
+[data-theme="dark"] .net-status-pill.is-syncing {
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.45);
+}
+
+/* Shortcut Keys Reference Page */
+.shortcuts-page-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+.shortcuts-header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 1rem;
+}
+.shortcut-group-card {
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 16px;
+  padding: 1.1rem 1.2rem;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.shortcut-group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text, #0f172a);
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+}
+.shortcut-cat-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.shortcut-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.52rem;
+}
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.42rem 0.55rem;
+  border-radius: 10px;
+  background: var(--surface-muted, #f8fafc);
+  font-size: 0.85rem;
+  color: var(--text, #1e293b);
+}
+.kbd-combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  color: var(--muted, #64748b);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.dt-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  padding: 0.16rem 0.48rem;
+  border-radius: 7px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #cbd5e1);
+  border-bottom-width: 2.5px;
+  color: var(--text, #0f172a);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.25;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
 /* Full-Screen Certificate Preview Overlay */
 .cert-fullscreen-backdrop {
   position: fixed;

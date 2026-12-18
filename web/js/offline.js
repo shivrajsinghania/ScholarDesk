@@ -207,7 +207,9 @@ export async function offlineMutate(url, method, bodyStr) {
   if (url === "/api/students" && method === "POST") {
     const stu = { id: -Date.now(), ...data, has_password: Boolean(data.password), admin_password: data.password || "" };
     const list = (await offlineCacheGet("/api/students")) || [];
-    await offlineCacheSet("/api/students", [stu, ...list]);
+    const next = [stu, ...list];
+    await offlineCacheSet("/api/students", next);
+    await offlineCacheSet("/api/students?compact=1", next.map(({ id, student_name, roll_no, course, batch }) => ({ id, student_name, roll_no, course, batch })));
     if (data.password) await cacheStudentAuth(stu, data.password);
     await enqueueOfflineSync({ url, method, body: bodyStr, label: "Add student" });
     return { ok: true, id: stu.id };
@@ -217,14 +219,24 @@ export async function offlineMutate(url, method, bodyStr) {
     const list = (await offlineCacheGet("/api/students")) || [];
     const next = list.map((s) => (Number(s.id) === id ? { ...s, ...data, admin_password: data.password || s.admin_password } : s));
     await offlineCacheSet("/api/students", next);
+    await offlineCacheSet("/api/students?compact=1", next.map(({ id: sid, student_name, roll_no, course, batch }) => ({ id: sid, student_name, roll_no, course, batch })));
     await enqueueOfflineSync({ url, method, body: bodyStr, label: "Update student" });
     return { ok: true };
   }
   if (url.startsWith("/api/students/") && method === "DELETE") {
     const id = Number(url.split("/").pop());
     const list = (await offlineCacheGet("/api/students")) || [];
-    await offlineCacheSet("/api/students", list.filter((s) => Number(s.id) !== id));
+    const next = list.filter((s) => Number(s.id) !== id);
+    await offlineCacheSet("/api/students", next);
+    await offlineCacheSet("/api/students?compact=1", next.map(({ id: sid, student_name, roll_no, course, batch }) => ({ id: sid, student_name, roll_no, course, batch })));
     await enqueueOfflineSync({ url, method, body: bodyStr, label: "Delete student" });
+    return { ok: true };
+  }
+  if (url.startsWith("/api/results/") && method === "DELETE") {
+    const id = Number(url.split("/").pop());
+    const list = (await offlineCacheGet("/api/results")) || [];
+    await offlineCacheSet("/api/results", list.filter((r) => Number(r.id) !== id));
+    await enqueueOfflineSync({ url, method, body: bodyStr, label: "Delete result" });
     return { ok: true };
   }
   if (url === "/api/courses" && method === "POST") {
@@ -362,32 +374,46 @@ export async function warmOfflinePack(role, isBusyFn = null) {
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   if (role === "admin") {
     const urls = [
-      "/api/students?compact=1",
+      "/api/branding",
+      "/api/dashboard",
+      "/api/subjects",
       "/api/courses",
+      "/api/students",
+      "/api/questions?subject=ALL",
       "/api/results",
       "/api/settings",
+      "/api/exam/questions?subject=ALL",
     ];
     for (const u of urls) {
       if (!navigator.onLine || (typeof isBusyFn === "function" && isBusyFn())) break;
-      await fetchJson(u);
-      await pause(350);
+      const d = await fetchJson(u);
+      if (u === "/api/students" && Array.isArray(d)) {
+        await offlineCacheSet("/api/students?compact=1", d.map(({ id, student_name, roll_no, course, batch }) => ({ id, student_name, roll_no, course, batch })));
+        await syncAdminStudentsToOfflineAuth(d);
+      }
+      if (u === "/api/exam/questions?subject=ALL" && d) {
+        await offlineCacheSet("/api/exam/questions?subject=ALL&issue=1", d);
+      }
+      await pause(280);
     }
   } else if (role === "student") {
     if (typeof isBusyFn === "function" && isBusyFn()) return;
+    await fetchJson("/api/branding");
+    await pause(200);
     const subjects = await fetchJson("/api/subjects");
-    await pause(300);
+    await pause(220);
     await fetchJson("/api/courses");
-    await pause(300);
+    await pause(220);
     await fetchJson("/api/student/profile");
     const list = Array.isArray(subjects?.subjects) ? subjects.subjects : (Array.isArray(subjects) ? subjects : []);
-    const targets = ["ALL", ...list.slice(0, 6)];
+    const targets = ["ALL", ...list.slice(0, 10)];
     for (const subj of targets) {
       if (!navigator.onLine || (typeof isBusyFn === "function" && isBusyFn())) break;
       const name = typeof subj === "string" ? subj : subj?.name;
       if (!name) continue;
       const data = await fetchJson(`/api/exam/questions?subject=${encodeURIComponent(name)}`);
       if (data) await offlineCacheSet(`/api/exam/questions?subject=${encodeURIComponent(name)}&issue=1`, data);
-      await pause(450);
+      await pause(280);
     }
   }
 }

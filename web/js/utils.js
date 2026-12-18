@@ -121,12 +121,26 @@ export async function api(url, options = {}) {
   const isSilent = Boolean(options.silent);
   const skipDedupe = Boolean(options.noDedupe) || url.includes("issue=1");
 
+  const readOfflineFallback = async () => {
+    const mem = getCachedApi(url, 0);
+    if (mem !== null) return mem;
+    const cached = await offlineCacheGet(url);
+    if (cached !== null) return cached;
+    if (url === "/api/students?compact=1") {
+      const fullStu = await offlineCacheGet("/api/students");
+      if (fullStu !== null) return fullStu;
+    }
+    if (url.includes("&issue=1")) {
+      const baseExam = await offlineCacheGet(url.replace("&issue=1", ""));
+      if (baseExam !== null) return baseExam;
+    }
+    return null;
+  };
+
   if (!navigator.onLine) {
     if (method === "GET") {
-      const mem = getCachedApi(url, 0);
-      if (mem !== null) return mem;
-      const cached = await offlineCacheGet(url);
-      if (cached !== null) return cached;
+      const fallback = await readOfflineFallback();
+      if (fallback !== null) return fallback;
       throw new Error("Offline: data not cached yet.");
     }
     invalidateApiCache();
@@ -164,19 +178,18 @@ export async function api(url, options = {}) {
       }
       return data;
     } catch (err) {
-      if (err && err.name === "AbortError") {
-        throw new Error("Server took too long to respond. Please try again.");
-      }
-      if (!navigator.onLine || err instanceof TypeError) {
+      const isNetFail = !navigator.onLine || err instanceof TypeError || (err && err.name === "AbortError");
+      if (isNetFail) {
         if (method === "GET") {
-          const mem = getCachedApi(url, 0);
-          if (mem !== null) return mem;
-          const cached = await offlineCacheGet(url);
-          if (cached !== null) return cached;
+          const fallback = await readOfflineFallback();
+          if (fallback !== null) return fallback;
         } else {
           invalidateApiCache();
           return offlineMutate(url, method, options.body);
         }
+      }
+      if (err && err.name === "AbortError") {
+        throw new Error("Server took too long to respond. Please try again.");
       }
       throw err;
     } finally {

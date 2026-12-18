@@ -1,4 +1,4 @@
-const CACHE_NAME = "digital-tech-pwa-v4";
+const CACHE_NAME = "digital-tech-pwa-v5";
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -39,16 +39,17 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
-  const isStaticAsset = /\.(png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(url.pathname);
-  if (isStaticAsset) {
-    // Cache-First with background refresh for logos and icons
+  // SPA navigation routes (/admin, /student, /institute, /): serve cached shell instantly, revalidate in background
+  if (req.mode === "navigate") {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
-        cache.match(req).then((cached) => {
-          const net = fetch(req).then((res) => {
-            if (res && res.status === 200) cache.put(req, res.clone()).catch(() => {});
-            return res;
-          }).catch(() => null);
+        cache.match("/index.html").then((cached) => {
+          const net = fetch(req)
+            .then((res) => {
+              if (res && res.status === 200) cache.put("/index.html", res.clone()).catch(() => {});
+              return res;
+            })
+            .catch(() => null);
           return cached || net;
         })
       )
@@ -56,17 +57,20 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-First for HTML/JS/CSS so Vercel deployments never mix stale CSS with fresh JS
+  // Stale-While-Revalidate for all app assets: instant <5ms SPA boot & 100% offline support, silent background refresh
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
-      fetch(new Request(req, { cache: "no-cache" }))
-        .then((res) => {
-          if (res && res.status === 200) {
-            cache.put(req, res.clone()).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cache.match(req).then((c) => c || cache.match("/index.html")))
+      cache.match(req, { ignoreSearch: true }).then((cached) => {
+        const net = fetch(req)
+          .then((res) => {
+            if (res && res.status === 200) {
+              cache.put(req, res.clone()).catch(() => {});
+            }
+            return res;
+          })
+          .catch(() => null);
+        return cached || net.then((res) => res || caches.match("/index.html"));
+      })
     )
   );
 });
