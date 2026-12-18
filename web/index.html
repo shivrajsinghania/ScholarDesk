@@ -10,6 +10,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" href="/assets/icon-192.png" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <link rel="preload" as="image" href="/assets/digital-tech-logo.jpg" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -323,7 +324,7 @@
   <section id="login-view" class="login-screen">
     <div class="login-topbar">
       <div class="login-topbar-brand">
-        <div class="brand-badge sm brand-logo-slot">DT</div>
+        <div class="brand-badge sm brand-logo-slot"><img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH" /></div>
         <div>
           <strong>DIGITAL TECH</strong>
           <span>Computer Training Centre &bull; ISO 9001:2015</span>
@@ -339,7 +340,7 @@
     <div class="auth-showcase-shell">
       <aside class="auth-showcase-panel">
         <div class="showcase-brand-row">
-          <div class="brand-badge lg brand-logo-slot">DT</div>
+          <div class="brand-badge lg brand-logo-slot"><img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH" /></div>
           <div>
             <span class="showcase-eyebrow">ISO 9001:2015 Certified Centre</span>
             <strong id="login-showcase-institute">DIGITAL TECH</strong>
@@ -371,7 +372,7 @@
 
       <div class="login-card">
         <div class="login-brand">
-          <div class="brand-badge brand-logo-slot">DT</div>
+          <div class="brand-badge brand-logo-slot"><img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH" /></div>
           <div>
             <h1 id="login-software-title">DIGITAL TECH</h1>
             <p id="login-institute-name" class="muted small">Computer Training Centre &bull; Exam Portal</p>
@@ -514,7 +515,7 @@
   <section id="admin-gate-view" class="login-screen hidden">
     <div class="login-topbar">
       <div class="login-topbar-brand">
-        <div class="brand-badge sm brand-logo-slot">DT</div>
+        <div class="brand-badge sm brand-logo-slot"><img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH" /></div>
         <div>
           <strong>DIGITAL TECH</strong>
           <span>Computer Training Centre &bull; ISO 9001:2015</span>
@@ -530,7 +531,7 @@
     <div class="auth-showcase-shell">
       <aside class="auth-showcase-panel">
         <div class="showcase-brand-row">
-          <div class="brand-badge lg brand-logo-slot">DT</div>
+          <div class="brand-badge lg brand-logo-slot"><img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH" /></div>
           <div>
             <span class="showcase-eyebrow">Institute &amp; Educator Portal</span>
             <strong id="admin-showcase-institute">DIGITAL TECH</strong>
@@ -562,7 +563,7 @@
 
       <div class="login-card">
         <div class="login-brand">
-          <div class="brand-badge brand-logo-slot">DT</div>
+          <div class="brand-badge brand-logo-slot"><img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH" /></div>
           <div>
             <h1 id="admin-gate-title">DIGITAL TECH</h1>
             <p id="admin-gate-sub" class="muted small">Protected Teacher &amp; Institute Portal</p>
@@ -594,7 +595,7 @@
   <div id="student-shell" class="student-shell hidden">
     <header class="topbar">
       <div class="topbar-brand-inline">
-        <div class="brand-badge sm brand-logo-slot">DT</div>
+        <div class="brand-badge sm brand-logo-slot"><img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH" /></div>
         <div>
           <strong id="stu-shell-title">DIGITAL TECH</strong>
           <span id="stu-shell-meta" class="muted small"></span>
@@ -641,7 +642,7 @@
   <div id="app-shell" class="app-shell hidden">
     <aside class="sidebar">
       <div class="sidebar-brand">
-        <div class="brand-badge brand-logo-slot">DT</div>
+        <div class="brand-badge brand-logo-slot"><img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH" /></div>
         <div class="brand-text">
           <strong id="sidebar-title">DIGITAL TECH</strong>
           <span id="sidebar-subtitle" class="muted small">Computer Training &amp; Assessment</span>
@@ -881,7 +882,10 @@
                 <option value="ALL">All Courses</option>
               </select>
             </div>
-            <button id="btn-add-student" class="btn btn-primary">+ Register Student</button>
+            <div class="btn-group">
+              <button id="btn-export-students" type="button" class="btn btn-secondary">Export Student Data (.xlsx)</button>
+              <button id="btn-add-student" class="btn btn-primary">+ Register Student</button>
+            </div>
           </div>
           <div class="card">
             <div class="table-wrap">
@@ -893,7 +897,6 @@
                     <th>Father's Name</th>
                     <th>Course</th>
                     <th>Mobile</th>
-                    <th>Password</th>
                     <th class="text-right">Actions</th>
                   </tr>
                 </thead>

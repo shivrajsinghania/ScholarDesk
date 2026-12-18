@@ -65,12 +65,20 @@ export async function copyToClipboard(text) {
   return true;
 }
 
-import { offlineCacheGet, offlineCacheSet } from "./offline.js";
+import { offlineCacheGet, offlineCacheSet, offlineMutate } from "./offline.js";
 
 export async function api(url, options = {}) {
   const method = (options.method || "GET").toUpperCase();
   const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
   if (state.token) headers["Authorization"] = `Bearer ${state.token}`;
+  if (!navigator.onLine) {
+    if (method === "GET") {
+      const cached = await offlineCacheGet(url);
+      if (cached !== null) return cached;
+      throw new Error("Offline: data not cached yet.");
+    }
+    return offlineMutate(url, method, options.body);
+  }
   try {
     const res = await fetch(url, { ...options, headers });
     const data = await res.json().catch(() => ({}));
@@ -83,9 +91,13 @@ export async function api(url, options = {}) {
     }
     return data;
   } catch (err) {
-    if (method === "GET" && (!navigator.onLine || err instanceof TypeError)) {
-      const cached = await offlineCacheGet(url);
-      if (cached !== null) return cached;
+    if (!navigator.onLine || err instanceof TypeError) {
+      if (method === "GET") {
+        const cached = await offlineCacheGet(url);
+        if (cached !== null) return cached;
+      } else {
+        return offlineMutate(url, method, options.body);
+      }
     }
     throw err;
   }

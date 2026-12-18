@@ -43,6 +43,15 @@ export function getBrandInitials(name, fallback = "DT") {
 
 let lastAppliedLogoSrc = "";
 
+export function getCachedBranding() {
+  try {
+    const raw = localStorage.getItem("dt_branding_cache");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function applyLogoBranding(logoDataUrl, instituteName = "") {
   const src = getEffectiveLogoUrl(logoDataUrl);
   const alt = escapeHtml(instituteName || "DIGITAL TECH");
@@ -60,6 +69,9 @@ export function applyLogoBranding(logoDataUrl, instituteName = "") {
 
 export function applyGlobalBranding(b = {}) {
   state.branding = { ...state.branding, ...b };
+  try {
+    localStorage.setItem("dt_branding_cache", JSON.stringify(state.branding));
+  } catch {}
   const rawInst = b.institute_name || state.settings?.institute_name || "";
   const instName = (!rawInst || rawInst === "My Educational Institute") ? "DIGITAL TECH" : rawInst;
   const tagline = b.institute_tagline ?? state.settings?.institute_tagline ?? "";

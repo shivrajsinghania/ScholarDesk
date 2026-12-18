@@ -1,4 +1,4 @@
-const CACHE_NAME = "digital-tech-pwa-v2";
+const CACHE_NAME = "digital-tech-pwa-v3";
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -8,6 +8,7 @@ const CORE_ASSETS = [
   "/assets/digital-tech-logo.jpg",
   "/assets/icon-192.png",
   "/assets/icon-512.png",
+  "/assets/apple-touch-icon.png",
   "/js/branding.js",
   "/js/i18n.js",
   "/js/illustrations.js",
@@ -38,16 +39,20 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
-  // Network-first with no-store so first online open always runs fresh code & syncs immediately
+  // Stale-While-Revalidate: instant <5ms UI + logo load, background refresh for updates
   event.respondWith(
-    fetch(new Request(req, { cache: "no-store" }))
-      .then((res) => {
-        if (res && res.status === 200) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-        }
-        return res;
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(req).then((cached) => {
+        const networkFetch = fetch(new Request(req, { cache: "no-store" }))
+          .then((res) => {
+            if (res && res.status === 200) {
+              cache.put(req, res.clone()).catch(() => {});
+            }
+            return res;
+          })
+          .catch(() => null);
+        return cached || networkFetch.then((res) => res || caches.match("/index.html"));
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match("/index.html")))
+    )
   );
 });

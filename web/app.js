@@ -6,7 +6,7 @@ import {
 } from "./js/utils.js";
 import {
   DEFAULT_LOGO_URL, ISO_BADGE_SVG, formatInstituteSplit, getEffectiveLogoUrl,
-  getBrandInitials, applyLogoBranding, applyGlobalBranding,
+  getBrandInitials, getCachedBranding, applyLogoBranding, applyGlobalBranding,
   applyTheme, initTheme, startClock, refreshCourses, refreshSubjects,
 } from "./js/branding.js";
 import {
@@ -17,7 +17,10 @@ import {
   prepareSignatureCanvas, processSignatureCanvas,
   getStudentCustomSig, setStudentCustomSig, renderStudentIdCardHtml,
 } from "./js/signature.js";
-import { enqueueOfflineSync, flushOfflineSyncQueue } from "./js/offline.js";
+import {
+  cacheAdminAuth, cacheStudentAuth, enqueueOfflineSync, flushOfflineSyncQueue,
+  offlineAdminLogin, offlineStudentLogin, offlineStudentRegister, warmOfflinePack,
+} from "./js/offline.js";
 
 setUnauthorizedHandler(() => handleLogout());
 
@@ -219,6 +222,7 @@ async function enterSession() {
     $("btn-view-all-results").classList.remove("hidden");
     await Promise.all([refreshSubjects(), switchView("dashboard")]);
   }
+  warmOfflinePack(state.role).catch(() => {});
 }
 
 async function handleLogout() {
@@ -237,6 +241,7 @@ async function handleLogout() {
   sessionStorage.removeItem("dt_token");
   sessionStorage.removeItem("dt_role");
   sessionStorage.removeItem("dt_student");
+  sessionStorage.removeItem("dt_offline_reauth");
   $("app-shell").classList.add("hidden");
   $("student-shell").classList.add("hidden");
   $("admin-gate-view").classList.add("hidden");
@@ -457,7 +462,7 @@ async function loadStudents(query = "") {
   const tbody = $("students-tbody");
 
   if (!visibleStudents.length) {
-    tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No students found. Click <strong>+ Register Student</strong> to add one.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No students found. Click <strong>+ Register Student</strong> to add one.</td></tr>`;
     return;
   }
 
@@ -466,9 +471,6 @@ async function loadStudents(query = "") {
     const hasDataImg = s.photo && s.photo.startsWith("data:image/");
     const avatar = hasDataImg ? `<img src="${escapeHtml(s.photo)}" alt="" />` : initials;
     const editBadge = s.edit_count > 0 ? `<span class="badge badge-info" title="Student edited their profile ${s.edit_count} time(s)">${s.edit_count} edit${s.edit_count === 1 ? "" : "s"}</span>` : "";
-    const pwdCell = s.admin_password
-      ? `<code>${escapeHtml(s.admin_password)}</code>`
-      : (s.has_password ? `<span class="muted small" title="Set a new password via Edit to make it visible">Set (hidden)</span>` : `<span class="muted small">Not set</span>`);
     return `
       <tr>
         <td>
@@ -484,7 +486,6 @@ async function loadStudents(query = "") {
         <td>${escapeHtml(s.father_name)}</td>
         <td><span class="badge badge-info">${escapeHtml(s.course)}</span></td>
         <td>${escapeHtml(s.mobile)}</td>
-        <td>${pwdCell}</td>
         <td class="text-right">
           <button class="btn btn-sm btn-secondary" data-view-student="${s.id}">Profile</button>
           <button class="btn btn-sm btn-secondary" data-edit-student="${s.id}">Edit</button>
@@ -1470,11 +1471,20 @@ function renderAiStagedList(statusLabel = "") {
 /* ---------------- EVENT WIRING ---------------- */
 document.addEventListener("DOMContentLoaded", async () => {
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let swReloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadController && !swReloading) {
+        swReloading = true;
+        window.location.reload();
+      }
+    });
+    navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
   }
   initTheme();
   initLanguage();
   startClock();
+  applyGlobalBranding(getCachedBranding() || {});
 
   if ($("login-illustration-slot")) $("login-illustration-slot").innerHTML = LOGIN_PORTAL_SVG;
   if ($("admin-illustration-slot")) $("admin-illustration-slot").innerHTML = LOGIN_PORTAL_SVG;
@@ -1595,19 +1605,33 @@ document.addEventListener("DOMContentLoaded", async () => {
         setup_password: $("stu-setup-password").value,
         exam_pin: $("stu-login-pin").value,
       };
-      const res = await fetch("/api/student-login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (data.needs_password_setup) {
-          $("stu-setup-pwd-group").classList.remove("hidden");
-          $("stu-login-pwd-group").classList.add("hidden");
-          setTimeout(() => $("stu-setup-password").focus(), 50);
+      let data;
+      try {
+        if (!navigator.onLine) throw new TypeError("Offline");
+        const res = await fetch("/api/student-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (data.needs_password_setup) {
+            $("stu-setup-pwd-group").classList.remove("hidden");
+            $("stu-login-pwd-group").classList.add("hidden");
+            setTimeout(() => $("stu-setup-password").focus(), 50);
+          }
+          throw new Error(data.error || "Login failed");
         }
-        throw new Error(data.error || "Login failed");
+        await cacheStudentAuth(data.student, payload.password || payload.setup_password);
+        sessionStorage.removeItem("dt_offline_reauth");
+      } catch (netErr) {
+        if (!navigator.onLine || netErr instanceof TypeError) {
+          data = await offlineStudentLogin(payload.roll_no, payload.password);
+          sessionStorage.setItem("dt_offline_reauth", JSON.stringify({ role: "student", payload }));
+          showToast("Signed in offline using cached student profile.", "info");
+        } else {
+          throw netErr;
+        }
       }
       $("stu-setup-pwd-group").classList.add("hidden");
       $("stu-login-pwd-group").classList.remove("hidden");
@@ -1633,20 +1657,41 @@ document.addEventListener("DOMContentLoaded", async () => {
     const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
     setBtnLoading(submitBtn, true, "Creating Account...");
     try {
-      const res = await api("/api/student-register", {
-        method: "POST",
-        body: JSON.stringify({
-          student_name: $("reg-stu-name").value,
-          father_name: $("reg-stu-father").value,
-          mobile: $("reg-stu-mobile").value,
-          roll_no: $("reg-stu-roll").value,
-          course: $("reg-stu-course").value,
-          batch: $("reg-stu-batch").value,
-          password: $("reg-stu-password").value,
-          photo: $("reg-stu-photo").value,
-          exam_pin: $("reg-stu-pin").value,
-        }),
-      });
+      const regPayload = {
+        student_name: $("reg-stu-name").value,
+        father_name: $("reg-stu-father").value,
+        mobile: $("reg-stu-mobile").value,
+        roll_no: $("reg-stu-roll").value,
+        course: $("reg-stu-course").value,
+        batch: $("reg-stu-batch").value,
+        password: $("reg-stu-password").value,
+        photo: $("reg-stu-photo").value,
+        exam_pin: $("reg-stu-pin").value,
+      };
+      let res;
+      try {
+        if (!navigator.onLine) throw new TypeError("Offline");
+        const r = await fetch("/api/student-register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(regPayload),
+        });
+        res = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(res.error || "Registration failed");
+        await cacheStudentAuth(res.student, regPayload.password);
+        sessionStorage.removeItem("dt_offline_reauth");
+      } catch (netErr) {
+        if (!navigator.onLine || netErr instanceof TypeError) {
+          res = await offlineStudentRegister(regPayload);
+          sessionStorage.setItem("dt_offline_reauth", JSON.stringify({
+            role: "student",
+            payload: { roll_no: regPayload.roll_no, password: regPayload.password, exam_pin: regPayload.exam_pin },
+          }));
+          showToast("Registered offline! Will auto-sync to cloud when internet connects.", "info");
+        } else {
+          throw netErr;
+        }
+      }
       $("student-register-form").reset();
       $("reg-photo-preview").innerHTML = "?";
       $("reg-photo-name").textContent = "No file selected";
@@ -1673,13 +1718,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
     setBtnLoading(submitBtn, true, "Signing In...");
     try {
-      const res = await api("/api/login", {
-        method: "POST",
-        body: JSON.stringify({
-          username: $("login-username").value,
-          password: $("login-password").value,
-        }),
-      });
+      const loginPayload = {
+        username: $("login-username").value,
+        password: $("login-password").value,
+      };
+      let res;
+      try {
+        if (!navigator.onLine) throw new TypeError("Offline");
+        const r = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(loginPayload),
+        });
+        res = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(res.error || "Invalid admin username or password");
+        await cacheAdminAuth(loginPayload.username, loginPayload.password);
+        sessionStorage.removeItem("dt_offline_reauth");
+      } catch (netErr) {
+        if (!navigator.onLine || netErr instanceof TypeError) {
+          res = await offlineAdminLogin(loginPayload.username, loginPayload.password);
+          sessionStorage.setItem("dt_offline_reauth", JSON.stringify({ role: "admin", payload: loginPayload }));
+          showToast("Signed in offline as Institute Admin.", "info");
+        } else {
+          throw netErr;
+        }
+      }
       state.token = res.token;
       state.role = "admin";
       state.studentUser = null;
@@ -1844,6 +1907,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("student-course-filter").addEventListener("change", () => loadStudents($("student-search").value));
   }
   $("btn-add-student").addEventListener("click", () => openStudentModal());
+  if ($("btn-export-students")) {
+    $("btn-export-students").addEventListener("click", async () => {
+      try {
+        if (!navigator.onLine) throw new Error("Connect to internet to export Excel (.xlsx) from server.");
+        await downloadWithAuth("/api/students/export", "Digital_Tech_Students.xlsx");
+        showToast("Student data exported to Excel (.xlsx)!", "success");
+      } catch (err) {
+        showToast(err.message || "Export failed.", "error");
+      }
+    });
+  }
   $("stu-photo-file").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -2869,22 +2943,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   window.addEventListener("online", async () => {
-    if (!state.token) return;
     const syncRes = await flushOfflineSyncQueue().catch(() => ({ synced: 0 }));
+    if (syncRes.token) state.token = syncRes.token;
     if (syncRes.synced > 0) {
-      showToast(`Auto-synced ${syncRes.synced} offline submission(s) to cloud!`, "success");
+      showToast(`Auto-synced ${syncRes.synced} offline record(s) to cloud!`, "success");
       if (state.role === "admin") loadDashboard().catch(() => {});
       else if (state.role === "student") loadStudentProfileAndHistory().catch(() => {});
     }
   });
 
-  if (state.token && state.role) {
-    if (navigator.onLine) {
-      const syncRes = await flushOfflineSyncQueue().catch(() => ({ synced: 0 }));
-      if (syncRes.synced > 0) {
-        showToast(`Auto-synced ${syncRes.synced} offline submission(s) to cloud!`, "success");
-      }
+  if (navigator.onLine) {
+    const syncRes = await flushOfflineSyncQueue().catch(() => ({ synced: 0 }));
+    if (syncRes.token) state.token = syncRes.token;
+    if (syncRes.synced > 0) {
+      showToast(`Auto-synced ${syncRes.synced} offline record(s) to cloud!`, "success");
     }
+  }
+
+  if (state.token && state.role) {
     await enterSession();
   }
 });
