@@ -1,96 +1,44 @@
 import { escapeHtml } from "./utils.js";
 
 export const HERO_WORKSTATION_SVG = `
-<svg class="hero-edu-svg" viewBox="0 0 420 260" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <defs>
-    <linearGradient id="hw-screen" x1="65" y1="36" x2="295" y2="195" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="100%" stop-color="#eef4ff"/>
-    </linearGradient>
-    <linearGradient id="hw-blue" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#2563eb"/>
-      <stop offset="100%" stop-color="#1d4ed8"/>
-    </linearGradient>
-    <linearGradient id="hw-navy" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#101b3e"/>
-      <stop offset="100%" stop-color="#1e3a8a"/>
-    </linearGradient>
-  </defs>
-
-  <!-- Soft sky-wave aura -->
-  <ellipse cx="215" cy="140" rx="175" ry="102" fill="rgba(255,255,255,0.12)"/>
-  <circle cx="352" cy="54" r="36" fill="rgba(96,165,250,0.18)"/>
-  <circle cx="52" cy="195" r="28" fill="rgba(245,158,11,0.18)"/>
-
-  <!-- Laptop Frame -->
-  <rect x="64" y="34" width="238" height="162" rx="14" fill="#0d1530" stroke="rgba(255,255,255,0.28)" stroke-width="2"/>
-  <rect x="74" y="44" width="218" height="142" rx="8" fill="url(#hw-screen)"/>
-  <!-- Laptop Base -->
-  <path d="M44 198h278c4 0 7 4 5 8-3 5-9 8-16 8H55c-7 0-13-3-16-8-2-4 1-8 5-8z" fill="#cbd5e1"/>
-  <rect x="155" y="198" width="56" height="5" rx="2.5" fill="#94a3b8"/>
-
-  <!-- Screen Topbar inside laptop -->
-  <rect x="74" y="44" width="218" height="24" rx="8" fill="#e2ebfc"/>
-  <rect x="74" y="60" width="218" height="8" fill="#e2ebfc"/>
-  <circle cx="88" cy="56" r="4" fill="#ef4444"/>
-  <circle cx="100" cy="56" r="4" fill="#f59e0b"/>
-  <circle cx="112" cy="56" r="4" fill="#10b981"/>
-  <rect x="218" y="51" width="62" height="10" rx="5" fill="#1d63ed"/>
-
-  <!-- Question Card inside screen -->
-  <rect x="88" y="78" width="124" height="12" rx="4" fill="#1e293b" opacity="0.82"/>
-  <rect x="88" y="95" width="96" height="7" rx="3.5" fill="#64748b" opacity="0.5"/>
-
-  <!-- Option rows inside screen -->
-  <rect x="88" y="112" width="126" height="18" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
-  <circle cx="99" cy="121" r="5" fill="#e2e8f0"/>
-  <rect x="110" y="118.5" width="76" height="5" rx="2.5" fill="#94a3b8"/>
-
-  <rect x="88" y="135" width="126" height="18" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
-  <circle cx="99" cy="144" r="5" fill="#2563eb"/>
-  <path d="M96.8 144.2l1.6 1.6 3.2-3.3" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="110" y="141.5" width="86" height="5" rx="2.5" fill="#1d4ed8"/>
-
-  <rect x="88" y="158" width="126" height="18" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
-  <circle cx="99" cy="167" r="5" fill="#e2e8f0"/>
-  <rect x="110" y="164.5" width="68" height="5" rx="2.5" fill="#94a3b8"/>
-
-  <!-- Question Palette mini grid on right side of screen -->
-  <rect x="224" y="78" width="56" height="98" rx="8" fill="#ffffff" stroke="#dbe5f8" stroke-width="1.2"/>
-  <rect x="232" y="87" width="11" height="11" rx="3" fill="#10b981"/>
-  <rect x="246" y="87" width="11" height="11" rx="3" fill="#10b981"/>
-  <rect x="260" y="87" width="11" height="11" rx="3" fill="#2563eb"/>
-  <rect x="232" y="102" width="11" height="11" rx="3" fill="#e2e8f0"/>
-  <rect x="246" y="102" width="11" height="11" rx="3" fill="#10b981"/>
-  <rect x="260" y="102" width="11" height="11" rx="3" fill="#e2e8f0"/>
-  <rect x="232" y="117" width="11" height="11" rx="3" fill="#e2e8f0"/>
-  <rect x="246" y="117" width="11" height="11" rx="3" fill="#e2e8f0"/>
-  <rect x="260" y="117" width="11" height="11" rx="3" fill="#e2e8f0"/>
-  <rect x="232" y="142" width="40" height="8" rx="4" fill="#dbeafe"/>
-  <rect x="232" y="142" width="26" height="8" rx="4" fill="#10b981"/>
-  <rect x="232" y="156" width="40" height="12" rx="6" fill="url(#hw-blue)"/>
-
-  <!-- Connected Student Tablet (Multi-PC LAN sync) -->
-  <rect x="312" y="106" width="76" height="104" rx="11" fill="#0f172a" stroke="rgba(255,255,255,0.35)" stroke-width="1.8"/>
-  <rect x="319" y="115" width="62" height="82" rx="6" fill="#f8fafc"/>
-  <circle cx="350" cy="203" r="2.5" fill="#64748b"/>
-  <circle cx="350" cy="143" r="16" fill="#d1fae5"/>
-  <path d="M342 143l5.5 5.5 11-11" stroke="#059669" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="330" y="167" width="40" height="6" rx="3" fill="#1e293b" opacity="0.75"/>
-  <rect x="335" y="178" width="30" height="5" rx="2.5" fill="#10b981"/>
-
-  <!-- Graduation Cap Badge Top-Left -->
-  <g transform="translate(22, 24)">
-    <rect width="54" height="54" rx="16" fill="#ffffff" opacity="0.96"/>
-    <path d="M27 14L11 22l16 8 16-8-16-8z" fill="#1d63ed"/>
-    <path d="M17 26v8c0 3.2 4.5 6 10 6s10-2.8 10-6v-8l-10 5-10-5z" fill="#1e3a8a"/>
-    <path d="M40 23.5V34" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/>
-    <circle cx="40" cy="35" r="2.2" fill="#f59e0b"/>
-  </g>
-
-  <!-- LAN Signal Link Arc -->
-  <path d="M304 114c12-10 22-10 30-4" stroke="#93c5fd" stroke-width="2" stroke-dasharray="4 4" stroke-linecap="round"/>
-</svg>
+<div class="hero-laptop-wrap" aria-label="Digital Tech Computer Training Centre">
+  <div class="hero-laptop-logo-float brand-logo-slot">
+    <img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH" />
+  </div>
+  <div class="hero-laptop-lid">
+    <div class="hero-laptop-cam" aria-hidden="true"></div>
+    <div class="hero-ad-card">
+      <div class="hero-ad-topbar">
+        <span class="hero-ad-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="hero-ad-title">DIGITAL TECH &bull; LIVE LAB</span>
+        <span class="hero-ad-live-pill">LIVE</span>
+      </div>
+      <div class="hero-ad-screen">
+        <div class="hero-ad-slide ad-s1">
+          <span class="ad-badge">ADMISSIONS OPEN</span>
+          <strong>ADCA &bull; DCA &bull; Tally Prime</strong>
+          <small>Python &bull; Typing &bull; Practical Lab</small>
+          <div class="ad-tags"><span>ISO 9001:2015</span><span>Job-Ready</span></div>
+        </div>
+        <div class="hero-ad-slide ad-s2">
+          <span class="ad-badge green">SMART MCQ PORTAL</span>
+          <strong>Live LAN Examinations</strong>
+          <small>Instant Results &amp; Auto Grading</small>
+          <div class="ad-tags"><span>AI Studio</span><span>Live Score</span></div>
+        </div>
+        <div class="hero-ad-slide ad-s3">
+          <span class="ad-badge gold">OFFICIAL CREDENTIALS</span>
+          <strong>Certificates &amp; PVC IDs</strong>
+          <small>Simli, Patna City &bull; Skill Assessment</small>
+          <div class="ad-tags"><span>CR80 PVC</span><span>Print &amp; PNG</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="hero-laptop-base" aria-hidden="true">
+    <div class="hero-laptop-notch"></div>
+  </div>
+</div>
 `;
 
 export const LOGIN_PORTAL_SVG = `

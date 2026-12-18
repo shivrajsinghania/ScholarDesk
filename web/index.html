@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="/assets/icon-192.png" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="preload" as="image" href="/assets/digital-tech-logo.jpg" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261218" />
 </head>
 <body>
   <div id="top-loading-bar" class="top-loading-bar" aria-hidden="true"></div>
@@ -1155,9 +1155,22 @@
                     <button type="button" class="tab-btn" data-cert-side="3d">3D View</button>
                   </div>
                 </div>
-                <button id="btn-print-cert" class="btn btn-primary" disabled>Print / Save as PDF</button>
+                <div class="btn-group">
+                  <button id="btn-preview-cert" type="button" class="btn btn-secondary" disabled title="Preview Certificate (Front &amp; Back)">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <span>Preview</span>
+                  </button>
+                  <button id="btn-download-cert" type="button" class="btn btn-success" disabled title="Download High-Res Certificate Image (PNG)">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Download</span>
+                  </button>
+                  <button id="btn-print-cert" type="button" class="btn btn-primary" disabled title="Print / Save as PDF (Ctrl+P)">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                    <span>Print / PDF</span>
+                  </button>
+                </div>
               </div>
-              <p id="cert-3d-hint" class="muted small text-center no-print hidden" style="margin:0 0 0.5rem;">Move cursor over certificate to inspect in 3D &bull; <button type="button" id="btn-flip-3d-cert" class="btn-icon small" style="color:var(--accent);font-weight:700;">Flip Front / Back</button></p>
+              <p id="cert-3d-hint" class="muted small text-center no-print hidden" style="margin:0 0 0.5rem;">Drag or move cursor to inspect in 3D &bull; <button type="button" id="btn-flip-3d-cert" class="btn-icon small" style="color:var(--accent);font-weight:700;">Flip Front / Back</button> &bull; <button type="button" id="btn-spin-3d-cert" class="btn-icon small" style="color:#059669;font-weight:700;">Auto Spin</button></p>
 
               <div class="card-3d-stage" id="cert-3d-stage" data-3d-stage="cert">
                 <div id="certificate-flip-wrap" class="cert-flip-wrap side-front">
@@ -1674,6 +1687,57 @@
     </div>
   </div>
 
-  <script src="app.js" type="module"></script>
+  <!-- Certificate Full-Screen Preview Modal -->
+  <div id="cert-preview-modal" class="modal-backdrop cert-fullscreen-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="cert-preview-modal-title">
+    <div class="cert-fullscreen-shell">
+      <div class="cert-fullscreen-bar">
+        <div class="btn-group" style="align-items:center;">
+          <strong id="cert-preview-modal-title" style="color:#fff;margin-right:0.5rem;">Certificate Preview</strong>
+          <div class="tab-bar compact" role="tablist">
+            <button type="button" class="tab-btn active" data-fs-cert-side="front">Front</button>
+            <button type="button" class="tab-btn" data-fs-cert-side="back">Back</button>
+            <button type="button" class="tab-btn" data-fs-cert-side="3d">3D View</button>
+          </div>
+          <button type="button" id="btn-fs-flip-cert" class="btn btn-sm btn-secondary">Flip</button>
+          <button type="button" id="btn-fs-spin-cert" class="btn btn-sm btn-secondary">Auto Spin</button>
+        </div>
+        <div class="btn-group">
+          <button type="button" id="btn-modal-download-cert" class="btn btn-sm btn-success">Download PNG</button>
+          <button type="button" id="btn-modal-print-cert" class="btn btn-sm btn-primary">Print / PDF</button>
+          <button type="button" class="btn btn-sm btn-secondary" data-close-modal="cert-preview-modal">Close</button>
+        </div>
+      </div>
+      <div id="cert-preview-modal-body" class="cert-fullscreen-stage"></div>
+    </div>
+  </div>
+
+  <!-- Certificate Print Choice Modal (Front / Back / Both Sides) -->
+  <div id="cert-print-choice-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="cert-print-choice-title">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div>
+          <h3 id="cert-print-choice-title">Print Certificate</h3>
+          <span class="muted small">Choose which side(s) to print (A4 Landscape)</span>
+        </div>
+        <button type="button" class="btn-icon" data-close-modal="cert-print-choice-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="stack-sm">
+        <button type="button" id="btn-cert-print-both" class="btn btn-primary" style="justify-content:center;padding:0.7rem 1rem;">
+          Print Both Sides (Front + Back, 2 Pages)
+        </button>
+        <button type="button" id="btn-cert-print-front" class="btn btn-secondary" style="justify-content:center;padding:0.62rem 1rem;">
+          Print Front Side Only
+        </button>
+        <button type="button" id="btn-cert-print-back" class="btn btn-secondary" style="justify-content:center;padding:0.62rem 1rem;">
+          Print Back Side Only
+        </button>
+        <p class="muted small" style="margin:0.35rem 0 0;line-height:1.45;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:0.55rem 0.7rem;color:#1e3a8a;">
+          <strong>How to print both sides:</strong> On a duplex printer, choose <em>Print Both Sides</em> with Flip on Short Edge. On a single-sided printer, print <em>Front Side Only</em> first, flip the sheet in your printer tray, then print <em>Back Side Only</em>.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=20261218" type="module"></script>
 </body>
 </html>

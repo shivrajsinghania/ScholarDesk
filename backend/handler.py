@@ -230,6 +230,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         ct = f"{mime_type}; charset=utf-8" if mime_type.startswith("text/") or mime_type == "application/javascript" else mime_type
         self.send_header("Content-Type", ct)
+        if rel_path.endswith((".html", ".css", ".js")):
+            self.send_header("Cache-Control", "no-cache, must-revalidate")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -1200,6 +1202,26 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "created_at": created_at,
                     "review": review,
                 })
+
+            elif path == "/api/certificates/download":
+                if not self._require_role(conn, "admin"):
+                    return
+                import base64
+                raw_name = os.path.basename(str(data.get("filename") or "Certificate.png"))
+                safe_name = "".join(c for c in raw_name if c.isalnum() or c in ("_", "-", ".", " ")).strip() or "Certificate.png"
+                if not safe_name.lower().endswith(".png"):
+                    safe_name += ".png"
+                data_url = str(data.get("data_url") or "")
+                if not data_url.startswith("data:image/png;base64,"):
+                    self._send_json(400, {"error": "Invalid PNG data"})
+                    return
+                b64 = data_url.split(",", 1)[1]
+                downloads_dir = os.path.join(os.path.expanduser("~"), "Downloads")
+                os.makedirs(downloads_dir, exist_ok=True)
+                out_path = os.path.join(downloads_dir, safe_name)
+                with open(out_path, "wb") as f:
+                    f.write(base64.b64decode(b64))
+                self._send_json(200, {"ok": True, "path": out_path, "filename": safe_name})
 
             else:
                 self._send_json(404, {"error": "Endpoint not found"})

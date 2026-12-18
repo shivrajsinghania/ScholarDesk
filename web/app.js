@@ -1365,6 +1365,8 @@ function renderCertificate(res) {
   $("cert-empty").classList.add("hidden");
   $("cert-content").classList.remove("hidden");
   $("btn-print-cert").disabled = false;
+  if ($("btn-preview-cert")) $("btn-preview-cert").disabled = false;
+  if ($("btn-download-cert")) $("btn-download-cert").disabled = false;
 
   $("cert-serial").textContent = `CERT NO: ${certSerial}`;
   $("cert-date-top").textContent = `DATE: ${dateStr.toUpperCase()}`;
@@ -1510,13 +1512,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
   }
   initTheme();
-  initLanguage();
-  startClock();
-  applyGlobalBranding(getCachedBranding() || {});
-
   if ($("login-illustration-slot")) $("login-illustration-slot").innerHTML = LOGIN_PORTAL_SVG;
   if ($("admin-illustration-slot")) $("admin-illustration-slot").innerHTML = LOGIN_PORTAL_SVG;
   if ($("dash-hero-art")) $("dash-hero-art").innerHTML = HERO_WORKSTATION_SVG;
+
+  initLanguage();
+  startClock();
+  applyGlobalBranding(getCachedBranding() || {});
 
   api("/api/branding").then((b) => {
     applyGlobalBranding(b);
@@ -1862,13 +1864,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     const idSideBtn = e.target.closest("[data-idcard-side]");
     if (idSideBtn) {
       const side = idSideBtn.dataset.idcardSide;
-      if (e.target.closest("#stu-idcard-view-panel") && state.studentUser) {
+      const scope = idSideBtn.closest("#stu-idcard-view-panel") || idSideBtn.closest("#admin-student-idcard-body") || document;
+      if (idSideBtn.closest("#stu-idcard-view-panel") && state.studentUser) {
         state.stuIdCardUi = { ...(state.stuIdCardUi || {}), viewSide: side };
-        $("stu-idcard-view-panel").innerHTML = renderStudentIdCardHtml(state.studentUser, state.stuBrandingCache || state.branding, false, state.stuIdCardUi);
       } else {
         state.idCardUi = { ...(state.idCardUi || {}), viewSide: side };
-        renderAdminIdCard();
       }
+      scope.querySelectorAll("[data-idcard-side]").forEach((b) => b.classList.toggle("active", b.dataset.idcardSide === side));
+      const wrap = scope.querySelector("#student-id-card-sheet");
+      const stage = scope.querySelector("[data-3d-stage='idcard']");
+      if (wrap && stage) {
+        wrap.classList.remove("side-front", "side-back", "side-3d", "flipped-3d", "auto-spin-3d", "flip-anim");
+        wrap.classList.add(`side-${side}`);
+        wrap.style.transform = "";
+        const fFace = wrap.querySelector(".cert-front");
+        const bFace = wrap.querySelector(".cert-back");
+        if (fFace) fFace.style.display = (side === "back") ? "none" : "";
+        if (bFace) bFace.style.display = (side === "front") ? "none" : "";
+        stage.classList.toggle("mode-3d", side === "3d");
+        if (side !== "3d") {
+          void wrap.offsetWidth;
+          wrap.classList.add("flip-anim");
+        }
+      }
+      const ctrl3d = scope.querySelector("#idcard-3d-controls");
+      if (ctrl3d) ctrl3d.classList.toggle("hidden", side !== "3d");
       return;
     }
 
@@ -1880,13 +1900,42 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     if (e.target.closest("#btn-flip-3d-idcard")) {
-      const wrap = e.target.closest(".stack-md")?.querySelector(".idcard-flip-wrap");
-      if (wrap) wrap.classList.toggle("flipped-3d");
+      const wrap = e.target.closest("#stu-idcard-view-panel, #admin-student-idcard-body")?.querySelector(".idcard-flip-wrap")
+        || document.querySelector(".idcard-flip-wrap");
+      if (wrap) {
+        wrap.classList.remove("auto-spin-3d");
+        wrap.style.transform = "";
+        wrap.classList.toggle("flipped-3d");
+      }
+      return;
+    }
+
+    if (e.target.closest("#btn-spin-3d-idcard")) {
+      const wrap = e.target.closest("#stu-idcard-view-panel, #admin-student-idcard-body")?.querySelector(".idcard-flip-wrap")
+        || document.querySelector(".idcard-flip-wrap");
+      if (wrap) {
+        wrap.style.transform = "";
+        wrap.classList.toggle("auto-spin-3d");
+      }
       return;
     }
 
     if (e.target.closest("#btn-flip-3d-cert")) {
-      $("certificate-flip-wrap")?.classList.toggle("flipped-3d");
+      const wrap = $("certificate-flip-wrap");
+      if (wrap) {
+        wrap.classList.remove("auto-spin-3d");
+        wrap.style.transform = "";
+        wrap.classList.toggle("flipped-3d");
+      }
+      return;
+    }
+
+    if (e.target.closest("#btn-spin-3d-cert")) {
+      const wrap = $("certificate-flip-wrap");
+      if (wrap) {
+        wrap.style.transform = "";
+        wrap.classList.toggle("auto-spin-3d");
+      }
       return;
     }
 
@@ -1897,10 +1946,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       const wrap = $("certificate-flip-wrap");
       const stage = $("cert-3d-stage");
       if (wrap && stage) {
-        wrap.classList.remove("side-front", "side-back", "side-3d", "flipped-3d");
+        wrap.classList.remove("side-front", "side-back", "side-3d", "flipped-3d", "auto-spin-3d", "flip-anim");
         wrap.classList.add(`side-${side}`);
+        wrap.style.transform = "";
+        const fFace = wrap.querySelector(".cert-front");
+        const bFace = wrap.querySelector(".cert-back");
+        if (fFace) fFace.style.display = (side === "back") ? "none" : "";
+        if (bFace) bFace.style.display = (side === "front") ? "none" : "";
         stage.classList.toggle("mode-3d", side === "3d");
         stage.style.transform = "";
+        if (side !== "3d") {
+          void wrap.offsetWidth;
+          wrap.classList.add("flip-anim");
+        }
       }
       if ($("cert-3d-hint")) $("cert-3d-hint").classList.toggle("hidden", side !== "3d");
       return;
@@ -1918,7 +1976,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const closeBtn = e.target.closest("[data-close-modal]");
-    if (closeBtn) closeModal(closeBtn.dataset.closeModal);
+    if (closeBtn) {
+      closeModal(closeBtn.dataset.closeModal);
+      if (closeBtn.dataset.closeModal === "cert-preview-modal" && $("cert-preview-modal-body")) {
+        $("cert-preview-modal-body").innerHTML = "";
+      }
+    }
 
     const revBtn = e.target.closest("[data-review-id]");
     if (revBtn) await openReviewModal(revBtn.dataset.reviewId);
@@ -2514,45 +2577,156 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  function printIntoSandbox(cloneNode, modeClass) {
+  function setDynamicPrintPageRule(pageCss) {
+    let styleEl = $("dynamic-print-page-style");
+    if (!styleEl) {
+      styleEl = document.createElement("style");
+      styleEl.id = "dynamic-print-page-style";
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = `@media print { @page { ${pageCss} } }`;
+  }
+
+  let printCleanupTimer = null;
+
+  function clearPrintSandbox() {
+    if (printCleanupTimer) { clearTimeout(printCleanupTimer); printCleanupTimer = null; }
+    const box = $("print-sandbox");
+    document.body.classList.remove("printing-sandbox");
+    if (box) {
+      box.className = "print-sandbox";
+      box.innerHTML = "";
+    }
+  }
+
+  function printIntoSandbox(cloneNode, modeClass, pageCss = "size: A4 portrait; margin: 8mm;") {
+    clearPrintSandbox();
+    setDynamicPrintPageRule(pageCss);
     const box = $("print-sandbox");
     if (!box || !cloneNode) { window.print(); return; }
-    box.innerHTML = "";
     box.className = `print-sandbox ${modeClass}`;
     box.appendChild(cloneNode);
     document.body.classList.add("printing-sandbox");
-    const cleanup = () => {
-      document.body.classList.remove("printing-sandbox");
-      box.className = "print-sandbox";
-      box.innerHTML = "";
+
+    const scheduleCleanup = () => {
+      if (printCleanupTimer) clearTimeout(printCleanupTimer);
+      printCleanupTimer = setTimeout(clearPrintSandbox, 1200);
     };
-    window.addEventListener("afterprint", cleanup, { once: true });
-    window.print();
-    setTimeout(cleanup, 1500);
+    window.addEventListener("afterprint", scheduleCleanup, { once: true });
+
+    // Small 40ms commit tick ensures WebView2 applies @page & print-sandbox CSS reliably every single time
+    setTimeout(() => {
+      window.print();
+      if (!printCleanupTimer) {
+        printCleanupTimer = setTimeout(clearPrintSandbox, 60000);
+      }
+    }, 40);
   }
 
   function triggerIdCardPrint() {
-    const wrap = document.querySelector("#student-profile-modal:not(.hidden) #student-id-card-sheet")
+    const scope = document.querySelector("#student-profile-modal:not(.hidden) #admin-student-idcard-body:not(.hidden)")
+      || document.querySelector("#stu-idcard-view-panel:not(.hidden)");
+    const wrap = scope?.querySelector("#student-id-card-sheet")
+      || document.querySelector("#student-profile-modal:not(.hidden) #student-id-card-sheet")
       || document.querySelector("#stu-idcard-view-panel:not(.hidden) #student-id-card-sheet");
     if (!wrap) return;
-    const isBack = wrap.classList.contains("side-back") || wrap.classList.contains("flipped-3d");
-    const face = wrap.querySelector(isBack ? ".idcard-back" : ".idcard-front");
-    if (!face) return;
-    const clone = face.cloneNode(true);
-    clone.classList.remove("idcard-face", "idcard-back", "idcard-front");
+
     const sizeCls = wrap.classList.contains("size-student") ? "print-size-student" : "print-size-pvc";
-    printIntoSandbox(clone, `print-mode-idcard ${sizeCls}`);
+    const isLarge = sizeCls === "print-size-student";
+    const layoutSelect = scope?.querySelector("#idcard-layout-select") || $("idcard-layout-select");
+    const layout = layoutSelect?.value || "both-side";
+
+    const frontFace = wrap.querySelector(".idcard-front");
+    const backFace = wrap.querySelector(".idcard-back");
+    if (!frontFace) return;
+
+    const cleanFace = (face) => {
+      const c = face.cloneNode(true);
+      c.classList.remove("idcard-face", "idcard-back", "idcard-front");
+      return c;
+    };
+
+    if (layout === "single" || !backFace) {
+      const isBack = wrap.classList.contains("side-back") || wrap.classList.contains("flipped-3d");
+      const target = isBack && backFace ? backFace : frontFace;
+      printIntoSandbox(cleanFace(target), `print-mode-idcard ${sizeCls}`, "size: A4 portrait; margin: 8mm;");
+      return;
+    }
+
+    if (layout === "both-duplex") {
+      const container = document.createElement("div");
+      container.className = "cyber-cafe-sheet";
+      const p1 = document.createElement("div");
+      p1.className = "cyber-duplex-page";
+      p1.appendChild(cleanFace(frontFace));
+      const p2 = document.createElement("div");
+      p2.className = "cyber-duplex-page";
+      p2.appendChild(cleanFace(backFace));
+      container.appendChild(p1);
+      container.appendChild(p2);
+      printIntoSandbox(container, `print-mode-idcard print-layout-duplex ${sizeCls}`, "size: A4 portrait; margin: 8mm;");
+      return;
+    }
+
+    // Default: "both-side" (Cyber Cafe Lamination / Cut Sheet: Clean Front + Back Side-by-Side, zero extra text)
+    const sheet = document.createElement("div");
+    sheet.className = "cyber-cafe-sheet";
+    const pair = document.createElement("div");
+    pair.className = "cyber-cafe-pair";
+
+    const slotFront = document.createElement("div");
+    slotFront.className = "cyber-cut-slot";
+    slotFront.appendChild(cleanFace(frontFace));
+
+    const slotBack = document.createElement("div");
+    slotBack.className = "cyber-cut-slot";
+    slotBack.appendChild(cleanFace(backFace));
+
+    pair.appendChild(slotFront);
+    pair.appendChild(slotBack);
+    sheet.appendChild(pair);
+
+    const pageRule = isLarge ? "size: A4 landscape; margin: 6mm;" : "size: A4 portrait; margin: 8mm;";
+    printIntoSandbox(sheet, `print-mode-idcard print-layout-side ${sizeCls}`, pageRule);
+  }
+
+  function executeCertificatePrint(mode = "front") {
+    const wrap = $("certificate-flip-wrap");
+    if (!wrap) return;
+    const front = wrap.querySelector(".cert-front");
+    const back = wrap.querySelector(".cert-back");
+    const prepCert = (node) => {
+      const c = node.cloneNode(true);
+      c.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+      c.classList.remove("cert-face", "cert-back", "cert-front");
+      c.style.display = "flex";
+      c.style.transform = "none";
+      return c;
+    };
+
+    if (mode === "both" && front && back) {
+      const container = document.createElement("div");
+      container.style.width = "100%";
+      const p1 = document.createElement("div");
+      p1.className = "cert-print-page";
+      p1.appendChild(prepCert(front));
+      const p2 = document.createElement("div");
+      p2.className = "cert-print-page";
+      p2.appendChild(prepCert(back));
+      container.appendChild(p1);
+      container.appendChild(p2);
+      printIntoSandbox(container, "print-mode-cert", "size: A4 landscape; margin: 6mm;");
+      return;
+    }
+
+    const target = (mode === "back" && back) ? back : front;
+    if (!target) return;
+    printIntoSandbox(prepCert(target), "print-mode-cert", "size: A4 landscape; margin: 6mm;");
   }
 
   function triggerCertificatePrint() {
-    const wrap = $("certificate-flip-wrap");
-    if (!wrap) return;
-    const isBack = wrap.classList.contains("side-back") || wrap.classList.contains("flipped-3d");
-    const face = wrap.querySelector(isBack ? ".cert-back" : ".cert-front");
-    if (!face) return;
-    const clone = face.cloneNode(true);
-    clone.classList.remove("cert-face", "cert-back", "cert-front");
-    printIntoSandbox(clone, "print-mode-cert");
+    if (!state.activeCertResult) return;
+    openModal("cert-print-choice-modal");
   }
 
   document.body.addEventListener("change", (e) => {
@@ -2565,26 +2739,83 @@ document.addEventListener("DOMContentLoaded", async () => {
         state.idCardUi = { ...(state.idCardUi || {}), sizeMode };
         renderAdminIdCard();
       }
+    } else if (e.target && e.target.id === "idcard-layout-select") {
+      const printLayout = e.target.value;
+      if (e.target.closest("#stu-idcard-view-panel") && state.studentUser) {
+        state.stuIdCardUi = { ...(state.stuIdCardUi || {}), printLayout };
+      } else {
+        state.idCardUi = { ...(state.idCardUi || {}), printLayout };
+      }
     }
   });
 
-  // Smooth interactive 3D card tilt (GPU-only transform, zero layout thrash)
-  document.body.addEventListener("mousemove", (e) => {
+  // Ultra-lightweight Interactive 3D Card Showcase (RAF-throttled, zero lag)
+  const drag3d = { active: false, stage: null, inner: null, startX: 0, startY: 0, baseX: 0, baseY: 0, curX: 0, curY: 0, raf: 0 };
+  document.body.addEventListener("mousedown", (e) => {
+    if (e.button !== 0 || e.target.closest("button, select, input, a")) return;
     const stage = e.target.closest(".card-3d-stage.mode-3d");
     if (!stage) return;
     const inner = stage.firstElementChild;
     if (!inner) return;
-    const rect = stage.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
-    const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
-    const rotY = (nx * 14).toFixed(2);
-    const rotX = (-ny * 10).toFixed(2);
-    const baseFlip = inner.classList.contains("flipped-3d") ? 180 : 0;
-    inner.style.transform = `rotateY(${baseFlip + Number(rotY)}deg) rotateX(${rotX}deg)`;
+    inner.classList.remove("auto-spin-3d");
+    drag3d.active = true;
+    drag3d.stage = stage;
+    drag3d.inner = inner;
+    drag3d.startX = e.clientX;
+    drag3d.startY = e.clientY;
+    drag3d.baseY = inner.dataset.rotY ? Number(inner.dataset.rotY) : (inner.classList.contains("flipped-3d") ? 180 : 0);
+    drag3d.baseX = inner.dataset.rotX ? Number(inner.dataset.rotX) : 0;
+    stage.classList.add("is-dragging");
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (drag3d.raf) return;
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    const target = e.target;
+    drag3d.raf = requestAnimationFrame(() => {
+      drag3d.raf = 0;
+      if (drag3d.active && drag3d.inner) {
+        const dx = clientX - drag3d.startX;
+        const dy = clientY - drag3d.startY;
+        const rotY = drag3d.baseY + dx * 0.45;
+        const rotX = Math.max(-35, Math.min(35, drag3d.baseX - dy * 0.35));
+        drag3d.curY = rotY;
+        drag3d.curX = rotX;
+        drag3d.inner.style.transform = `rotateY(${rotY.toFixed(1)}deg) rotateX(${rotX.toFixed(1)}deg)`;
+        return;
+      }
+      const stage = target?.closest?.(".card-3d-stage.mode-3d");
+      if (!stage) return;
+      const inner = stage.firstElementChild;
+      if (!inner || inner.classList.contains("auto-spin-3d")) return;
+      const rect = stage.getBoundingClientRect();
+      const nx = ((clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
+      const ny = ((clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
+      const rotY = (nx * 16).toFixed(1);
+      const rotX = (-ny * 11).toFixed(1);
+      const baseFlip = inner.classList.contains("flipped-3d") ? 180 : 0;
+      inner.style.transform = `rotateY(${baseFlip + Number(rotY)}deg) rotateX(${rotX}deg)`;
+    });
+  });
+  window.addEventListener("mouseup", () => {
+    if (!drag3d.active) return;
+    if (drag3d.inner) {
+      drag3d.inner.dataset.rotY = String(drag3d.curY || drag3d.baseY);
+      drag3d.inner.dataset.rotX = String(drag3d.curX || drag3d.baseX);
+    }
+    if (drag3d.stage) drag3d.stage.classList.remove("is-dragging");
+    drag3d.active = false;
+    drag3d.stage = null;
+    drag3d.inner = null;
   });
   document.body.addEventListener("mouseleave", (e) => {
+    if (drag3d.active) return;
     const stage = e.target?.closest?.(".card-3d-stage.mode-3d");
-    if (stage && stage.firstElementChild) stage.firstElementChild.style.transform = "";
+    if (stage && stage.firstElementChild && !stage.firstElementChild.classList.contains("auto-spin-3d")) {
+      delete stage.firstElementChild.dataset.rotY;
+      delete stage.firstElementChild.dataset.rotX;
+      stage.firstElementChild.style.transform = "";
+    }
   }, true);
 
   // Global Ctrl+P Print Handler for ID Card & Certificate (using capture phase so WebView intercepts cleanly)
@@ -2639,6 +2870,294 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("cert-search").addEventListener("input", debounce(() => renderCertEligibleList(), 150));
   }
   $("btn-print-cert").addEventListener("click", triggerCertificatePrint);
+
+  function openCertificatePreviewModal() {
+    const wrap = $("certificate-flip-wrap");
+    const body = $("cert-preview-modal-body");
+    if (!wrap || !body || !state.activeCertResult) return;
+    body.innerHTML = "";
+    const stage = document.createElement("div");
+    stage.className = "card-3d-stage";
+    stage.id = "fs-cert-3d-stage";
+    const cloneWrap = wrap.cloneNode(true);
+    cloneWrap.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    cloneWrap.id = "fs-certificate-flip-wrap";
+    cloneWrap.classList.remove("side-back", "side-3d", "flipped-3d", "auto-spin-3d");
+    cloneWrap.classList.add("side-front");
+    cloneWrap.style.transform = "";
+    const fsFront = cloneWrap.querySelector(".cert-front");
+    const fsBack = cloneWrap.querySelector(".cert-back");
+    if (fsFront) fsFront.style.display = "";
+    if (fsBack) fsBack.style.display = "none";
+    stage.appendChild(cloneWrap);
+    body.appendChild(stage);
+
+    document.querySelectorAll("[data-fs-cert-side]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.fsCertSide === "front");
+    });
+    openModal("cert-preview-modal");
+  }
+
+  document.body.addEventListener("click", (e) => {
+    const fsSide = e.target.closest("[data-fs-cert-side]");
+    if (fsSide) {
+      const side = fsSide.dataset.fsCertSide;
+      document.querySelectorAll("[data-fs-cert-side]").forEach((b) => b.classList.toggle("active", b.dataset.fsCertSide === side));
+      const wrap = $("fs-certificate-flip-wrap");
+      const stage = $("fs-cert-3d-stage");
+      if (wrap && stage) {
+        wrap.classList.remove("side-front", "side-back", "side-3d", "flipped-3d", "auto-spin-3d", "flip-anim");
+        wrap.classList.add(`side-${side}`);
+        wrap.style.transform = "";
+        const fFace = wrap.querySelector(".cert-front");
+        const bFace = wrap.querySelector(".cert-back");
+        if (fFace) fFace.style.display = (side === "back") ? "none" : "";
+        if (bFace) bFace.style.display = (side === "front") ? "none" : "";
+        stage.classList.toggle("mode-3d", side === "3d");
+        if (side !== "3d") {
+          void wrap.offsetWidth;
+          wrap.classList.add("flip-anim");
+        }
+      }
+      return;
+    }
+    if (e.target.closest("#btn-fs-flip-cert")) {
+      const wrap = $("fs-certificate-flip-wrap");
+      if (wrap) {
+        wrap.classList.remove("auto-spin-3d");
+        wrap.style.transform = "";
+        wrap.classList.toggle("flipped-3d");
+      }
+      return;
+    }
+    if (e.target.closest("#btn-fs-spin-cert")) {
+      const wrap = $("fs-certificate-flip-wrap");
+      const stage = $("fs-cert-3d-stage");
+      if (wrap && stage) {
+        stage.classList.add("mode-3d");
+        wrap.classList.remove("side-front", "side-back");
+        wrap.classList.add("side-3d");
+        const fsFront = wrap.querySelector(".cert-front");
+        const fsBack = wrap.querySelector(".cert-back");
+        if (fsFront) fsFront.style.display = "";
+        if (fsBack) fsBack.style.display = "";
+        wrap.style.transform = "";
+        wrap.classList.toggle("auto-spin-3d");
+      }
+    }
+  });
+
+  async function downloadCertificatePng() {
+    const res = state.activeCertResult;
+    if (!res) return;
+    const tpl = $("cert-template-select")?.value || "classic-gold";
+    const themes = {
+      "classic-gold": { bg1: "#dcfce7", bg2: "#fef3c7", bg3: "#dbeafe", border: "#d97706", wave1: "#0e9f6e", wave2: "#f59e0b", pill: "#047857" },
+      "executive-indigo": { bg1: "#dbeafe", bg2: "#e0e7ff", bg3: "#fef3c7", border: "#1d4ed8", wave1: "#1d63ed", wave2: "#0ea5e9", pill: "#1d4ed8" },
+      "heritage-emerald": { bg1: "#d1fae5", bg2: "#fef3c7", bg3: "#e0f2fe", border: "#047857", wave1: "#047857", wave2: "#d97706", pill: "#065f46" },
+    };
+    const th = themes[tpl] || themes["classic-gold"];
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 1600;
+    canvas.height = 1130;
+    const ctx = canvas.getContext("2d");
+
+    // Outer gradient sheet
+    const bgGrad = ctx.createLinearGradient(0, 0, 1600, 1130);
+    bgGrad.addColorStop(0, th.bg1);
+    bgGrad.addColorStop(0.5, th.bg2);
+    bgGrad.addColorStop(1, th.bg3);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1600, 1130);
+
+    // Decorative corner waves
+    ctx.fillStyle = th.wave1;
+    ctx.beginPath();
+    ctx.moveTo(650, 0); ctx.quadraticCurveTo(1080, 120, 1600, 160); ctx.lineTo(1600, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = th.wave2;
+    ctx.beginPath();
+    ctx.moveTo(0, 960); ctx.quadraticCurveTo(480, 1080, 920, 1130); ctx.lineTo(0, 1130); ctx.closePath(); ctx.fill();
+
+    // Inner parchment card
+    ctx.fillStyle = "#fffdf7";
+    ctx.strokeStyle = th.border;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(42, 42, 1516, 1046, 20);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(29, 78, 216, 0.25)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.strokeRect(64, 64, 1472, 1002);
+    ctx.setLineDash([]);
+
+    const serial = $("cert-serial")?.textContent || "";
+    const dateTop = $("cert-date-top")?.textContent || "";
+    const inst = $("cert-institute")?.textContent || "DIGITAL TECH";
+    const instSub = $("cert-institute-sub")?.textContent || "COMPUTER TRAINING CENTRE";
+    const stuName = $("cert-student-name")?.textContent || res.student_name;
+    const roll = $("cert-roll")?.textContent || res.roll_no;
+    const course = $("cert-course")?.textContent || res.course;
+    const grade = $("cert-grade")?.textContent || "";
+    const leftLabel = $("cert-sign-left-label")?.textContent || "Controller of Examinations";
+    const rightLabel = $("cert-sign-right-label")?.textContent || "Director / Principal";
+
+    // Serial & Date
+    ctx.fillStyle = "#475569";
+    ctx.font = "bold 20px 'Segoe UI', sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(serial, 95, 110);
+    ctx.textAlign = "right";
+    ctx.fillText(dateTop, 1505, 110);
+
+    // Kicker pill
+    ctx.fillStyle = th.pill;
+    ctx.beginPath();
+    ctx.roundRect(560, 130, 480, 44, 22);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 20px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("CERTIFICATE OF ACHIEVEMENT", 800, 159);
+
+    // Institute Name
+    ctx.fillStyle = "#0b1b4d";
+    ctx.font = "900 58px 'Segoe UI', sans-serif";
+    ctx.fillText(inst, 800, 245);
+    ctx.fillStyle = "#1d4ed8";
+    ctx.font = "800 21px 'Segoe UI', sans-serif";
+    ctx.fillText(instSub, 800, 282);
+
+    // Presented to
+    ctx.fillStyle = "#475569";
+    ctx.font = "italic 24px Georgia, serif";
+    ctx.fillText("This certificate is proudly presented to", 800, 360);
+
+    // Student Name
+    ctx.fillStyle = "#0b1b4d";
+    ctx.font = "bold 64px Georgia, serif";
+    ctx.fillText(stuName, 800, 442);
+
+    // Details text (wrapped)
+    const g = getGradeInfo(res.percentage);
+    const dateStr = (res.created_at ? new Date(res.created_at) : new Date()).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    const bodyText = `has successfully completed the prescribed examination in ${res.subject} under the ${res.course} programme and is hereby awarded Grade ${g.letter} (${g.division}) with ${res.percentage}% marks on ${dateStr}.`;
+    ctx.fillStyle = "#1e293b";
+    ctx.font = "26px 'Segoe UI', sans-serif";
+    const words = bodyText.split(" ");
+    let line = "";
+    let y = 515;
+    for (const w of words) {
+      const test = line ? `${line} ${w}` : w;
+      if (ctx.measureText(test).width > 1180) {
+        ctx.fillText(line, 800, y);
+        line = w;
+        y += 40;
+      } else {
+        line = test;
+      }
+    }
+    if (line) ctx.fillText(line, 800, y);
+
+    // 3 Meta Boxes
+    const boxes = [
+      { label: "ROLL / REGD. NO.", val: roll, bg: "#dbeafe", bd: "#60a5fa" },
+      { label: "COURSE", val: course, bg: "#d1fae5", bd: "#34d399" },
+      { label: "GRADE & DIVISION", val: grade, bg: "#fef3c7", bd: "#fbbf24" },
+    ];
+    boxes.forEach((b, idx) => {
+      const bx = 135 + idx * 455;
+      ctx.fillStyle = b.bg;
+      ctx.strokeStyle = b.bd;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(bx, 680, 420, 110, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#475569";
+      ctx.font = "bold 17px 'Segoe UI', sans-serif";
+      ctx.fillText(b.label, bx + 210, 720);
+      ctx.fillStyle = "#0b1b4d";
+      ctx.font = "bold 26px 'Segoe UI', sans-serif";
+      ctx.fillText(String(b.val || "—"), bx + 210, 762);
+    });
+
+    // Helper to safely draw data-URL or local images
+    const drawImg = (src, x, y, w, h) => new Promise((resolve) => {
+      if (!src) { resolve(); return; }
+      const img = new Image();
+      img.onload = () => { try { ctx.drawImage(img, x, y, w, h); } catch {} resolve(); };
+      img.onerror = () => resolve();
+      img.src = src;
+    });
+
+    const logoSrc = getEffectiveLogoUrl(state.settings.institute_logo || state.branding?.institute_logo || "");
+    const authSig = state.settings.auth_signature ?? state.branding?.auth_signature ?? "";
+    await drawImg(logoSrc, 100, 140, 130, 130);
+    if (authSig) await drawImg(authSig, 1210, 845, 220, 85);
+
+    // Signature Lines & Seal
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(150, 945); ctx.lineTo(430, 945); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(1170, 945); ctx.lineTo(1450, 945); ctx.stroke();
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 20px 'Segoe UI', sans-serif";
+    ctx.fillText(leftLabel, 290, 980);
+    ctx.fillText(rightLabel, 1310, 980);
+
+    // Gold Seal
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 4;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.arc(800, 920, 62, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#b45309";
+    ctx.font = "bold 16px 'Segoe UI', sans-serif";
+    ctx.fillText("ISO 9001:2015", 800, 914);
+    ctx.fillText("VERIFIED", 800, 938);
+
+    const safeName = (res.student_name || "Certificate").replace(/[^a-z0-9]+/gi, "_");
+    const filename = `${safeName}_Certificate.png`;
+    const dataUrl = canvas.toDataURL("image/png");
+    try {
+      const saved = await api("/api/certificates/download", {
+        method: "POST",
+        body: JSON.stringify({ filename, data_url: dataUrl }),
+      });
+      showToast(`Saved to Downloads: ${saved.filename}`, "success");
+    } catch {
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = filename;
+      a.click();
+      showToast("Certificate downloaded as PNG!", "success");
+    }
+  }
+
+  if ($("btn-preview-cert")) $("btn-preview-cert").addEventListener("click", openCertificatePreviewModal);
+  if ($("btn-download-cert")) $("btn-download-cert").addEventListener("click", downloadCertificatePng);
+  if ($("btn-modal-download-cert")) $("btn-modal-download-cert").addEventListener("click", downloadCertificatePng);
+  if ($("btn-modal-print-cert")) $("btn-modal-print-cert").addEventListener("click", () => {
+    closeModal("cert-preview-modal");
+    if ($("cert-preview-modal-body")) $("cert-preview-modal-body").innerHTML = "";
+    triggerCertificatePrint();
+  });
+  if ($("btn-cert-print-both")) $("btn-cert-print-both").addEventListener("click", () => {
+    closeModal("cert-print-choice-modal");
+    executeCertificatePrint("both");
+  });
+  if ($("btn-cert-print-front")) $("btn-cert-print-front").addEventListener("click", () => {
+    closeModal("cert-print-choice-modal");
+    executeCertificatePrint("front");
+  });
+  if ($("btn-cert-print-back")) $("btn-cert-print-back").addEventListener("click", () => {
+    closeModal("cert-print-choice-modal");
+    executeCertificatePrint("back");
+  });
 
   // Settings & Logo Upload & Backup
   $("set-logo-file").addEventListener("change", async (e) => {

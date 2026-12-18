@@ -151,6 +151,7 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
   const activeSig = sigMode === "new" ? (customSig || savedSig) : savedSig;
   const sizeMode = uiOpts.sizeMode || "pvc"; // "pvc" | "student"
   const viewSide = uiOpts.viewSide || "front"; // "front" | "back" | "3d"
+  const printLayout = uiOpts.printLayout || "both-side"; // "both-side" | "both-duplex" | "single"
   const signLabel = branding.cert_sign_right || "Auth. Signature";
 
   const hasPhoto = Boolean(student.photo && student.photo.startsWith("data:image/"));
@@ -177,6 +178,12 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
           <option value="student" ${sizeMode === "student" ? "selected" : ""}>Student Large (105 &times; 68 mm)</option>
         </select>
 
+        <select id="idcard-layout-select" class="compact-select" title="Cyber Cafe Print Layout">
+          <option value="both-side" ${printLayout === "both-side" ? "selected" : ""}>Both Sides (Lamination / Cut)</option>
+          <option value="both-duplex" ${printLayout === "both-duplex" ? "selected" : ""}>Both Sides (2 Pages • PVC Tray)</option>
+          <option value="single" ${printLayout === "single" ? "selected" : ""}>Current Side Only</option>
+        </select>
+
         ${showAdminControls ? `
           <div class="tab-bar compact" role="group" aria-label="Signature Source">
             <button type="button" class="tab-btn ${sigMode === "saved" ? "active" : ""}" data-idcard-sigmode="saved">Saved Sign</button>
@@ -193,7 +200,7 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
 
     <div class="idcard-size-note no-print">
       <span>${sizeMode === "pvc" ? "Exact PAN / CR80 PVC Card Size: 85.6 mm &times; 54.0 mm (ISO/IEC 7810 ID-1)" : "Student Large Lanyard Size: 105.0 mm &times; 68.0 mm"}</span>
-      ${viewSide === "3d" ? `<span> &bull; Move cursor over card to tilt &bull; <button type="button" id="btn-flip-3d-idcard" class="btn-icon small" style="color:var(--accent);font-weight:700;">Flip Front / Back</button></span>` : ""}
+      <span id="idcard-3d-controls" class="${viewSide === "3d" ? "" : "hidden"}"> &bull; Drag or move cursor to tilt &bull; <button type="button" id="btn-flip-3d-idcard" class="btn-icon small" style="color:var(--accent);font-weight:700;">Flip Front / Back</button> &bull; <button type="button" id="btn-spin-3d-idcard" class="btn-icon small" style="color:#059669;font-weight:700;">Auto Spin</button></span>
     </div>
 
     <div class="card-3d-stage ${viewSide === "3d" ? "mode-3d" : ""}" data-3d-stage="idcard">
