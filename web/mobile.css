@@ -1,0 +1,265 @@
+/* ==========================================================================
+   DIGITAL TECH — Responsive Mobile, Tablet & Touch Ergonomics Layer
+   Lightweight pure CSS — zero desktop regressions, safe-area & print-safe
+   ========================================================================== */
+
+html, body {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+button, a, select, input, .option-card, .exam-subj-tile, .portal-choice-btn, .workflow-step, .cert-item {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 1020px) {
+  .auth-showcase-shell { grid-template-columns: 1fr; max-width: 560px; gap: 1rem; }
+  .auth-showcase-shell .login-card { order: -1; }
+  .edu-hero-card { grid-template-columns: 1fr; padding: 1.35rem; }
+  .hero-float-stack { position: static; transform: none; flex-direction: row; flex-wrap: wrap; justify-content: center; margin-top: 0.75rem; }
+  .edu-hero-visual { flex-direction: column; }
+  .dash-analytics-grid { grid-template-columns: 1fr; }
+  .shortcuts-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 900px) {
+  .app-shell { flex-direction: column; }
+  .sidebar {
+    width: 100%;
+    height: auto;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    flex-direction: row;
+    align-items: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    padding: 0.55rem 0.75rem;
+    gap: 0.35rem;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar::-webkit-scrollbar { display: none; }
+  .sidebar-brand, .sidebar-footer { display: none; }
+  .sidebar-nav {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    padding: 0;
+    width: max-content;
+  }
+  .sidebar-nav .nav-item {
+    white-space: nowrap;
+    flex-shrink: 0;
+    scroll-snap-align: center;
+    padding: 0.5rem 0.85rem;
+    min-height: 40px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+  }
+  .mobile-only-logout { display: inline-flex; }
+  .main-wrapper { min-width: 0; width: 100%; }
+  .main-content { padding: 1rem; }
+  .topbar {
+    padding: 0.75rem 1rem;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    height: auto;
+  }
+  .topbar h2 { font-size: 1.15rem; }
+  .topbar-right {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-left: auto;
+  }
+  .exam-layout,
+  .cert-layout,
+  .form-grid-2,
+  .cert-meta-row,
+  .quick-answer-pills { grid-template-columns: 1fr; }
+  .exam-palette-card { position: static; }
+  .stats-grid,
+  .mini-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .workflow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .toolbar { flex-direction: column; align-items: stretch; gap: 0.75rem; }
+  .toolbar-filters { flex-direction: column; align-items: stretch; width: 100%; }
+  .toolbar-filters .search-input,
+  .toolbar-filters select { width: 100%; min-width: 0; }
+  .toolbar .btn-group { width: 100%; justify-content: flex-start; }
+  .cert-preview-wrap { min-width: 0; width: 100%; }
+  .card-3d-stage { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+
+@media (max-width: 768px) {
+  input[type="text"],
+  input[type="password"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="search"],
+  select,
+  textarea {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .btn { min-height: 42px; }
+  .btn-sm { min-height: 36px; }
+
+  .student-shell .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 45;
+    padding: 0.65rem 0.9rem;
+    gap: 0.5rem;
+  }
+  .student-shell .topbar-brand-inline { min-width: 0; flex: 1 1 auto; }
+  .student-shell .topbar-brand-inline > div:last-child { min-width: 0; }
+  #stu-shell-meta {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 58vw;
+    font-size: 0.74rem;
+  }
+  .student-shell .topbar-right { gap: 0.4rem; flex-shrink: 0; }
+
+  .student-shell .student-nav-tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.35rem;
+    padding: 0.45rem 0.65rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08);
+    border-radius: 0;
+    margin: 0;
+    width: 100%;
+  }
+  .student-shell .stu-tab {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+    text-align: center;
+    padding: 0.5rem 0.35rem;
+    font-size: 0.84rem;
+    font-weight: 700;
+    border-radius: 10px;
+  }
+  .student-shell .student-main {
+    padding: 0.85rem 0.85rem calc(5.4rem + env(safe-area-inset-bottom, 0px));
+  }
+  body.exam-live-active .student-shell .student-nav-tabs { display: none !important; }
+  body.exam-live-active .student-shell .student-main { padding-bottom: 1.5rem; }
+
+  .student-hero-banner { flex-direction: column; align-items: stretch; padding: 1.1rem; gap: 0.85rem; }
+  .student-hero-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; width: 100%; }
+  .exam-subject-picker-grid { grid-template-columns: 1fr; gap: 0.6rem; }
+  .exam-subj-tile { padding: 0.85rem; min-height: 60px; }
+  .inst-meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+
+  .exam-question-card { padding: 1rem; }
+  .exam-runner-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--surface);
+    padding: 0.65rem 0;
+    margin-bottom: 0.75rem;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .question-prompt { font-size: 1rem; line-height: 1.5; }
+  .option-card { min-height: 52px; padding: 0.85rem 0.9rem; font-size: 0.94rem; }
+  .exam-runner-footer { flex-direction: column; align-items: stretch; gap: 0.65rem; }
+  .exam-runner-footer .btn-group { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.5rem; width: 100%; }
+  #btn-submit-exam { width: 100%; min-height: 46px; }
+  .palette-grid { grid-template-columns: repeat(6, 1fr); gap: 0.45rem; }
+  .palette-btn { min-height: 40px; font-size: 0.86rem; }
+  .palette-legend { flex-direction: row; flex-wrap: wrap; gap: 0.75rem; }
+
+  .result-banner h2 { font-size: clamp(2rem, 8vw, 2.75rem); }
+  .result-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .review-item { padding: 0.8rem; }
+  .review-item-head { flex-direction: column; align-items: flex-start; gap: 0.4rem; }
+  .review-answers { flex-direction: column; gap: 0.35rem; }
+
+  #stu-idcard-view-panel,
+  #admin-student-idcard-body {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 640px) {
+  .login-screen { padding: 0.75rem; justify-content: flex-start; }
+  .login-topbar { padding: 0.6rem 0.85rem; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem; }
+  .login-topbar-brand span { display: none; }
+  .auth-showcase-panel { padding: 1.1rem; }
+  .showcase-illustration { display: none; }
+  .showcase-copy h2 { font-size: 1.15rem; }
+  .showcase-features { grid-template-columns: 1fr; gap: 0.45rem; }
+  .login-card { padding: 1.15rem; border-radius: 16px; }
+  .portal-choice-btn { padding: 0.9rem; gap: 0.75rem; }
+  .portal-choice-icon { width: 42px; height: 42px; }
+  .portal-back-bar { flex-wrap: wrap; gap: 0.5rem; }
+
+  #live-clock { display: none; }
+  .theme-switcher { padding: 2px; }
+  .theme-btn { padding: 0.28rem 0.48rem; font-size: 0.72rem; }
+
+  .card { padding: 0.95rem; border-radius: 14px; }
+  .card-header { flex-wrap: wrap; gap: 0.5rem; }
+  .edu-hero-title { font-size: 1.35rem; }
+  .edu-hero-actions { flex-direction: column; align-items: stretch; }
+  .edu-hero-actions .btn { width: 100%; }
+  .lan-inline-bar { flex-direction: column; align-items: stretch; gap: 0.5rem; }
+  .lan-inline-bar code { word-break: break-all; font-size: 0.78rem; }
+  .workflow-grid,
+  .subject-cards-grid,
+  .subject-catalog-grid { grid-template-columns: 1fr; }
+  .analytics-donut-layout { grid-template-columns: 1fr; text-align: center; }
+
+  .actions-between, .actions-end { flex-wrap: wrap; gap: 0.55rem; }
+  .actions-end .btn, .settings-save-bar .btn { width: 100%; }
+  .api-key-input-row, .logo-upload-row, .file-picker-wrap { flex-wrap: wrap; }
+
+  .modal-backdrop { padding: 0.6rem; align-items: flex-end; }
+  .modal-card, .modal-card.modal-lg, .modal-card.modal-sm {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    overflow-y: auto;
+    padding: 1rem;
+    border-radius: 18px 18px 14px 14px;
+  }
+  .modal-header { flex-wrap: wrap; gap: 0.5rem; }
+  .modal-actions { flex-wrap: wrap; justify-content: stretch; }
+  .modal-actions .btn { flex: 1 1 auto; }
+  .cert-fullscreen-bar { flex-wrap: wrap; gap: 0.5rem; padding: 0.65rem; }
+
+  .idcard-body { grid-template-columns: 1fr; }
+  .cert-seal-header, .cert-meta-row.cert-meta-3 { grid-template-columns: 1fr; text-align: center; }
+  .toast-container { left: 0.75rem; right: 0.75rem; bottom: calc(4.8rem + env(safe-area-inset-bottom, 0px)); }
+  .toast { max-width: 100%; }
+}
+
+@media (max-width: 400px) {
+  .stats-grid, .mini-kpi-strip { grid-template-columns: 1fr; }
+  .palette-grid { grid-template-columns: repeat(5, 1fr); }
+  .student-shell .stu-tab { font-size: 0.78rem; padding: 0.45rem 0.25rem; }
+}

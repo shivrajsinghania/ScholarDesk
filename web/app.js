@@ -1,7 +1,7 @@
 import { getLang, t, applyLanguage, initLanguage } from "./js/i18n.js";
 import {
   state, $, setUnauthorizedHandler, escapeHtml, copyToClipboard, api, getCachedApi,
-  invalidateApiCache, withButtonLock, downloadWithAuth,
+  fetchSWR, prefetchApi, invalidateApiCache, withButtonLock, downloadWithAuth,
   showToast, confirmDialog, openModal, closeModal, debounce, compressImageFile,
   openLightbox, promptAdminCredentials, generateStudentPassword, renderAuditLogsHtml,
 } from "./js/utils.js";
@@ -48,16 +48,35 @@ function renderTableSkeleton(tbodyEl, cols = 6, rows = 4) {
   `).join("");
 }
 
-async function switchView(viewName) {
+const ADMIN_VIEWS = new Set(Object.keys(VIEW_META));
+const STUDENT_TABS = new Set(["exam", "results", "profile"]);
+let _activeStudentTab = "exam";
+
+function syncSpaHash(hashName, pushHash = true) {
+  if (!pushHash || !hashName) return;
+  const target = `#${hashName}`;
+  if (window.location.hash !== target) {
+    try { history.pushState({ spa: hashName }, "", `${window.location.pathname}${target}`); } catch {}
+  }
+}
+
+async function switchView(viewName, { pushHash = true } = {}) {
+  if (!ADMIN_VIEWS.has(viewName)) viewName = "dashboard";
   if (state.exam.timerId && viewName !== "exam") {
     showToast("An exam is currently running. Submit it before leaving Conduct Exam.", "error");
     return;
   }
   const seq = ++_viewNavSeq;
   _activeViewName = viewName;
+  let activeNavBtn = null;
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.view === viewName);
+    const isAct = btn.dataset.view === viewName;
+    btn.classList.toggle("active", isAct);
+    if (isAct) activeNavBtn = btn;
   });
+  if (activeNavBtn && window.innerWidth <= 900) {
+    activeNavBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }
   document.querySelectorAll(".view").forEach((sec) => {
     sec.classList.toggle("active", sec.id === `view-${viewName}`);
   });
@@ -65,15 +84,17 @@ async function switchView(viewName) {
   const meta = VIEW_META[viewName] || { title: viewName, subtitle: "" };
   $("page-title").textContent = meta.title;
   $("page-subtitle").textContent = meta.subtitle;
+  syncSpaHash(viewName, pushHash);
+  if (window.scrollY > 120) window.scrollTo({ top: 0, behavior: "instant" });
 
   try {
     if (viewName === "dashboard") await loadDashboard(seq);
     else if (viewName === "students") await loadStudents($("student-search")?.value || "", seq);
-    else if (viewName === "questions") await loadQuestions();
+    else if (viewName === "questions") await loadQuestions(seq);
     else if (viewName === "exam") await initExamSetup(seq);
     else if (viewName === "results") await loadResults($("result-search")?.value || "", seq);
     else if (viewName === "certificates") await loadCertificates(null, seq);
-    else if (viewName === "settings") await loadSettings();
+    else if (viewName === "settings") await loadSettings(seq);
   } catch (err) {
     if (seq === _viewNavSeq && err?.message) {
       showToast(err.message, "error");
@@ -81,24 +102,33 @@ async function switchView(viewName) {
   }
 }
 
-async function switchStudentTab(tabName) {
+async function switchStudentTab(tabName, { pushHash = true } = {}) {
+  if (!STUDENT_TABS.has(tabName)) tabName = "exam";
   if (state.exam.timerId && tabName !== "exam") {
     showToast("Please submit your active exam before switching tabs.", "error");
     return;
   }
+  const seq = ++_viewNavSeq;
+  _activeStudentTab = tabName;
   document.querySelectorAll(".stu-tab").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.stuTab === tabName);
   });
   $("exam-module-root").classList.toggle("hidden", tabName !== "exam");
   $("stu-tab-results").classList.toggle("hidden", tabName !== "results");
   $("stu-tab-profile").classList.toggle("hidden", tabName !== "profile");
+  syncSpaHash(tabName, pushHash);
+  if (window.scrollY > 80) window.scrollTo({ top: 0, behavior: "instant" });
 
-  if (tabName === "exam") await initExamSetup();
-  if (tabName === "results" || tabName === "profile") await loadStudentProfileAndHistory();
+  try {
+    if (tabName === "exam") await initExamSetup(seq);
+    if (tabName === "results" || tabName === "profile") await loadStudentProfileAndHistory(seq);
+  } catch (err) {
+    if (seq === _viewNavSeq && err?.message) showToast(err.message, "error");
+  }
 }
 
-async function loadStudentProfileAndHistory() {
-  const data = await api("/api/student/profile");
+function renderStudentProfileAndHistory(data) {
+  if (!data || !data.student) return;
   const s = data.student;
   const results = data.results || [];
   const auditLogs = data.audit_logs || [];
@@ -199,6 +229,13 @@ async function loadStudentProfileAndHistory() {
   `;
 }
 
+async function loadStudentProfileAndHistory(navSeq = null) {
+  await fetchSWR("/api/student/profile", renderStudentProfileAndHistory, {
+    freshMs: 25_000,
+    isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
+  });
+}
+
 function setTopLoading(active) {
   const bar = $("top-loading-bar");
   if (bar) bar.classList.toggle("active", Boolean(active));
@@ -229,7 +266,9 @@ function setBtnLoading(btn, isLoading, busyLabel = "Please wait...") {
 async function enterSession() {
   $("login-view").classList.add("hidden");
   $("admin-gate-view").classList.add("hidden");
-  api("/api/branding").then(applyGlobalBranding).catch(() => {});
+  document.body.classList.remove("exam-live-active");
+  api("/api/branding", { freshMs: 60_000, silent: true }).then(applyGlobalBranding).catch(() => {});
+  const initialHash = window.location.hash.replace(/^#/, "");
 
   if (state.role === "student" && state.studentUser) {
     $("app-shell").classList.add("hidden");
@@ -238,14 +277,25 @@ async function enterSession() {
     $("student-main-host").prepend($("exam-module-root"));
     $("exam-student-picker-group").classList.add("hidden");
     $("btn-view-all-results").classList.add("hidden");
-    await Promise.all([refreshSubjects(), switchStudentTab("exam")]);
+    const startTab = STUDENT_TABS.has(initialHash) ? initialHash : "exam";
+    await Promise.all([refreshSubjects(), switchStudentTab(startTab, { pushHash: false })]);
+    setTimeout(() => {
+      prefetchApi("/api/student/profile", 30_000);
+      prefetchApi("/api/exam/questions?subject=ALL", 30_000);
+    }, 300);
   } else {
     $("student-shell").classList.add("hidden");
     $("app-shell").classList.remove("hidden");
     $("view-exam").appendChild($("exam-module-root"));
     $("exam-student-picker-group").classList.remove("hidden");
     $("btn-view-all-results").classList.remove("hidden");
-    await Promise.all([refreshSubjects(), switchView("dashboard")]);
+    const startView = ADMIN_VIEWS.has(initialHash) ? initialHash : "dashboard";
+    await Promise.all([refreshSubjects(), switchView(startView, { pushHash: false })]);
+    setTimeout(() => {
+      if (state.exam.timerId) return;
+      prefetchApi("/api/students?compact=1", 45_000);
+      prefetchApi("/api/results", 45_000);
+    }, 600);
   }
   setTimeout(() => warmOfflinePack(state.role, () => Boolean(state.exam.timerId || state.exam.isStarting)).catch(() => {}), 8000);
 }
@@ -255,6 +305,7 @@ async function handleLogout() {
     clearInterval(state.exam.timerId);
     state.exam.timerId = null;
   }
+  document.body.classList.remove("exam-live-active");
   document.body.classList.add("signing-out");
   await Promise.all([
     api("/api/logout", { method: "POST" }).catch(() => {}),
@@ -287,7 +338,13 @@ async function handleLogout() {
 /* ---------------- DASHBOARD ---------------- */
 function countUp(id, target) {
   const el = $(id);
+  if (!el) return;
   const end = Number(target) || 0;
+  if (el.dataset.lastVal === String(end)) {
+    el.textContent = end;
+    return;
+  }
+  el.dataset.lastVal = String(end);
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || end === 0) {
     el.textContent = end;
     return;
@@ -455,11 +512,10 @@ function renderDashboardData(data) {
 }
 
 async function loadDashboard(navSeq = null) {
-  const cached = getCachedApi("/api/dashboard", 60_000);
-  if (cached) renderDashboardData(cached);
-  const fresh = await api("/api/dashboard", { silent: Boolean(cached) });
-  if (navSeq !== null && navSeq !== _viewNavSeq) return;
-  renderDashboardData(fresh);
+  await fetchSWR("/api/dashboard", renderDashboardData, {
+    freshMs: 25_000,
+    isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
+  });
 }
 
 /* ---------------- STUDENTS ---------------- */
@@ -520,17 +576,16 @@ function renderStudentsTable(list) {
 
 async function loadStudents(query = "", navSeq = null) {
   const url = query ? `/api/students?q=${encodeURIComponent(query)}` : "/api/students";
-  const cached = getCachedApi(url, 60_000);
-  if (cached) {
-    state.students = cached;
-    renderStudentsTable(cached);
-  } else if (!state.students.length) {
-    renderTableSkeleton($("students-tbody"), 6, 4);
-  }
-  const fresh = await api(url, { silent: Boolean(cached) });
-  if (navSeq !== null && navSeq !== _viewNavSeq) return;
-  state.students = fresh;
-  renderStudentsTable(fresh);
+  await fetchSWR(url, (list) => {
+    state.students = list;
+    renderStudentsTable(list);
+  }, {
+    freshMs: query ? 10_000 : 25_000,
+    isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
+    onLoading: () => {
+      if (!state.students.length) renderTableSkeleton($("students-tbody"), 6, 4);
+    },
+  });
 }
 
 function switchAdminProfileTab(tab) {
@@ -726,26 +781,8 @@ function renderSubjectCards() {
   }).join("");
 }
 
-async function loadQuestions() {
-  const subject = $("question-filter-subject").value || "ALL";
-  const q = $("question-search").value.trim();
-  const showCards = subject === "ALL" && !q && state.questionViewMode === "cards";
-
-  $("btn-toggle-q-view").textContent = state.questionViewMode === "cards" ? "All List View" : "Cards View";
-  $("subject-cards-wrap").classList.toggle("hidden", !showCards);
-  $("questions-list-wrap").classList.toggle("hidden", showCards);
-
-  if (showCards) {
-    renderSubjectCards();
-    return;
-  }
-
-  const params = new URLSearchParams();
-  if (subject && subject !== "ALL") params.set("subject", subject);
-  if (q) params.set("q", q);
-
-  state.questions = await api(`/api/questions?${params.toString()}`);
-
+function renderQuestionsTable(list, subject, q) {
+  state.questions = list || [];
   const totalMarks = state.questions.reduce((sum, item) => sum + (item.marks || 1), 0);
   $("questions-drill-title").textContent = subject === "ALL" ? (q ? `Search Results for "${q}"` : "All Questions") : subject;
   $("questions-drill-meta").textContent = `${state.questions.length} question(s) • ${totalMarks} total marks`;
@@ -758,7 +795,6 @@ async function loadQuestions() {
     tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No questions found. Add one, import CSV, or use <strong>AI Generate</strong>.</td></tr>`;
     return;
   }
-
   tbody.innerHTML = state.questions.map((item, idx) => `
     <tr>
       <td><input type="checkbox" class="q-row-chk" value="${item.id}" /></td>
@@ -778,6 +814,32 @@ async function loadQuestions() {
       </td>
     </tr>
   `).join("");
+}
+
+async function loadQuestions(navSeq = null) {
+  const subject = $("question-filter-subject").value || "ALL";
+  const q = $("question-search").value.trim();
+  const showCards = subject === "ALL" && !q && state.questionViewMode === "cards";
+
+  $("btn-toggle-q-view").textContent = state.questionViewMode === "cards" ? "All List View" : "Cards View";
+  $("subject-cards-wrap").classList.toggle("hidden", !showCards);
+  $("questions-list-wrap").classList.toggle("hidden", showCards);
+
+  if (showCards) {
+    renderSubjectCards();
+    return;
+  }
+
+  const params = new URLSearchParams();
+  if (subject && subject !== "ALL") params.set("subject", subject);
+  if (q) params.set("q", q);
+  const url = `/api/questions?${params.toString()}`;
+
+  await fetchSWR(url, (list) => renderQuestionsTable(list, subject, q), {
+    freshMs: q ? 10_000 : 25_000,
+    isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
+    onLoading: () => renderTableSkeleton($("questions-tbody"), 7, 5),
+  });
 }
 
 function setQuickAnswerValue(val) {
@@ -858,9 +920,13 @@ function showExamPanel(panelId) {
   ["exam-setup-panel", "exam-instructions-panel", "exam-runner-panel", "exam-result-panel"].forEach((id) => {
     $(id).classList.toggle("hidden", id !== panelId);
   });
+  document.body.classList.toggle("exam-live-active", panelId === "exam-runner-panel");
   if ($("student-welcome-banner")) {
     const showBanner = panelId === "exam-setup-panel" && state.role === "student" && Boolean(state.studentUser);
     $("student-welcome-banner").classList.toggle("hidden", !showBanner);
+  }
+  if (window.innerWidth <= 900) {
+    window.scrollTo({ top: 0, behavior: "instant" });
   }
 }
 
@@ -954,7 +1020,7 @@ async function initExamSetup(navSeq = null, forceResetToSetup = false) {
   const tasks = [refreshSubjects()];
   if (state.role === "admin") {
     tasks.push(
-      api("/api/students?compact=1").then((list) => {
+      api("/api/students?compact=1", { freshMs: 30_000, silent: Boolean(state.examStudents?.length) }).then((list) => {
         if (mySeq !== _examSetupSeq) return;
         if (Array.isArray(list)) {
           state.examStudents = list;
@@ -968,7 +1034,7 @@ async function initExamSetup(navSeq = null, forceResetToSetup = false) {
       $("stu-welcome-title").textContent = `Welcome, ${state.studentUser.student_name}!`;
     }
     tasks.push(
-      api("/api/student/profile").then((prof) => {
+      api("/api/student/profile", { freshMs: 25_000, silent: true }).then((prof) => {
         if (mySeq !== _examSetupSeq) return;
         const resList = prof.results || [];
         const passed = resList.filter((r) => r.result_status === "PASS").length;
@@ -1004,7 +1070,6 @@ async function updateExamAvailability() {
   const url = `/api/exam/questions?subject=${encodeURIComponent(subject)}`;
   const note = $("exam-availability-note");
   const btn = $("btn-to-instructions");
-  const cached = getCachedApi(url, 60_000);
 
   const applyAvail = (res) => {
     if (mySeq !== _examAvailSeq || isExamBeyondSetup()) return;
@@ -1022,15 +1087,15 @@ async function updateExamAvailability() {
     }
   };
 
-  if (cached) {
-    applyAvail(cached);
-  } else {
-    note.className = "alert alert-info";
-    note.textContent = "Loading questions for selected subject...";
-    btn.disabled = true;
-  }
-  const res = await api(url, { silent: Boolean(cached) });
-  applyAvail(res);
+  await fetchSWR(url, applyAvail, {
+    freshMs: 30_000,
+    isStale: () => mySeq !== _examAvailSeq || isExamBeyondSetup(),
+    onLoading: () => {
+      note.className = "alert alert-info";
+      note.textContent = "Loading questions for selected subject...";
+      btn.disabled = true;
+    },
+  });
 }
 
 function goToInstructions() {
@@ -1421,17 +1486,16 @@ function renderResultsView(filter = "") {
 }
 
 async function loadResults(filter = "", navSeq = null) {
-  const cached = getCachedApi("/api/results", 60_000) || (state.results.length ? state.results : null);
-  if (cached) {
-    state.results = cached;
+  await fetchSWR("/api/results", (list) => {
+    state.results = list;
     renderResultsView(filter);
-  } else {
-    renderTableSkeleton($("results-tbody"), 8, 5);
-  }
-  const fresh = await api("/api/results", { silent: Boolean(cached) });
-  if (navSeq !== null && navSeq !== _viewNavSeq) return;
-  state.results = fresh;
-  renderResultsView(filter);
+  }, {
+    freshMs: 25_000,
+    isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
+    onLoading: () => {
+      if (!state.results.length) renderTableSkeleton($("results-tbody"), 8, 5);
+    },
+  });
 }
 
 /* ---------------- CERTIFICATES ---------------- */
@@ -1487,21 +1551,18 @@ function renderCertEligibleList(preselectId = null) {
 }
 
 async function loadCertificates(preselectId = null, navSeq = null) {
-  const cached = getCachedApi("/api/results", 60_000) || (state.results.length ? state.results : null);
-  if (cached) {
-    state.results = cached;
+  await fetchSWR("/api/results", (results) => {
+    state.results = results;
     renderCertEligibleList(preselectId || state.activeCertResult?.id || null);
-  } else if ($("cert-eligible-list")) {
-    $("cert-eligible-list").innerHTML = `<div class="stack-sm" style="padding:0.5rem;"><span class="skeleton-line" style="width:88%;height:42px;"></span><span class="skeleton-line" style="width:80%;height:42px;"></span><span class="skeleton-line" style="width:84%;height:42px;"></span></div>`;
-  }
-  const results = await api("/api/results", { silent: Boolean(cached) });
-  if (navSeq !== null && navSeq !== _viewNavSeq) return;
-  const prevSig = JSON.stringify((state.results || []).map((r) => `${r.id}:${r.percentage}:${r.result_status}`));
-  const nextSig = JSON.stringify((results || []).map((r) => `${r.id}:${r.percentage}:${r.result_status}`));
-  state.results = results;
-  if (!cached || prevSig !== nextSig || preselectId) {
-    renderCertEligibleList(preselectId || state.activeCertResult?.id || null);
-  }
+  }, {
+    freshMs: 25_000,
+    isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
+    onLoading: () => {
+      if ($("cert-eligible-list")) {
+        $("cert-eligible-list").innerHTML = `<div class="stack-sm" style="padding:0.5rem;"><span class="skeleton-line" style="width:88%;height:42px;"></span><span class="skeleton-line" style="width:80%;height:42px;"></span><span class="skeleton-line" style="width:84%;height:42px;"></span></div>`;
+      }
+    },
+  });
 }
 
 function renderCertificate(res) {
@@ -1567,10 +1628,9 @@ function renderCertificate(res) {
 }
 
 /* ---------------- SETTINGS ---------------- */
-async function loadSettings() {
-  const s = await api("/api/settings");
+function renderSettingsForm(s) {
+  if (!s) return;
   state.settings = s;
-  await refreshCourses();
   $("set-institute").value = (!s.institute_name || s.institute_name === "My Educational Institute") ? "DIGITAL TECH" : s.institute_name;
   if ($("set-title")) $("set-title").value = s.software_title || "DIGITAL TECH";
   if ($("set-tagline")) $("set-tagline").value = s.institute_tagline || "";
@@ -1608,6 +1668,16 @@ async function loadSettings() {
   $("set-gemini-key").value = "";
   $("set-groq-key").value = "";
   $("set-new-password").value = "";
+}
+
+async function loadSettings(navSeq = null) {
+  await Promise.all([
+    fetchSWR("/api/settings", renderSettingsForm, {
+      freshMs: 30_000,
+      isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
+    }),
+    refreshCourses(),
+  ]);
 }
 
 /* ---------------- AI HELPERS ---------------- */
@@ -1756,7 +1826,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
   syncPortalFromPath();
-  window.addEventListener("popstate", syncPortalFromPath);
+  const handleSpaHistory = () => {
+    if (!state.token) {
+      syncPortalFromPath();
+      return;
+    }
+    const h = window.location.hash.replace(/^#/, "");
+    if (state.role === "student" && STUDENT_TABS.has(h) && h !== _activeStudentTab) {
+      switchStudentTab(h, { pushHash: false });
+    } else if (state.role === "admin" && ADMIN_VIEWS.has(h) && h !== _activeViewName) {
+      switchView(h, { pushHash: false });
+    }
+  };
+  window.addEventListener("popstate", handleSpaHistory);
+  window.addEventListener("hashchange", handleSpaHistory);
 
   if ($("btn-choose-institute")) $("btn-choose-institute").addEventListener("click", () => showAdminGate(true));
   if ($("btn-choose-student")) $("btn-choose-student").addEventListener("click", () => showStudentPortal(true));
@@ -3970,12 +4053,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     runAutoOfflineSync(true);
   });
 
-  await updateNetStatusPill(false);
-  if (navigator.onLine) {
-    await runAutoOfflineSync(false);
-  }
-
   if (state.token && state.role) {
-    await enterSession();
+    enterSession().catch(() => {});
+  }
+  updateNetStatusPill(false).catch(() => {});
+  if (navigator.onLine) {
+    runAutoOfflineSync(false).catch(() => {});
   }
 });

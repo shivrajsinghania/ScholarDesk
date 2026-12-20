@@ -168,9 +168,9 @@ export function startClock() {
   setInterval(update, 1000);
 }
 
-export async function refreshCourses() {
+export async function refreshCourses(force = false) {
   try {
-    const data = await api("/api/courses");
+    const data = await api("/api/courses", { freshMs: force ? 0 : 60_000, silent: !force });
     const list = data.courses || [];
     state.courses = list;
 
@@ -202,9 +202,9 @@ export async function refreshCourses() {
   } catch {}
 }
 
-export async function refreshSubjects() {
+export async function refreshSubjects(force = false) {
   try {
-    const data = await api("/api/subjects");
+    const data = await api("/api/subjects", { freshMs: force ? 0 : 45_000, silent: !force });
     const list = data.subjects || [];
     state.subjects = list;
     state.subjectCounts = data.counts || {};

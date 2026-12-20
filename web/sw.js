@@ -1,8 +1,9 @@
-const CACHE_NAME = "digital-tech-pwa-v5";
+const CACHE_NAME = "digital-tech-pwa-v6";
 const CORE_ASSETS = [
   "/",
   "/index.html",
   "/styles.css",
+  "/mobile.css",
   "/app.js",
   "/manifest.json",
   "/assets/digital-tech-logo.jpg",

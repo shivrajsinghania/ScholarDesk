@@ -83,6 +83,67 @@ export function getCachedApi(url, maxAgeMs = 120_000) {
   return entry.data;
 }
 
+export function prefetchApi(url, freshMs = 30_000) {
+  if (!navigator.onLine) return;
+  if (getCachedApi(url, freshMs) !== null) return;
+  api(url, { silent: true, freshMs }).catch(() => {});
+}
+
+export async function fetchSWR(url, onData, options = {}) {
+  const {
+    freshMs = 25_000,
+    staleMs = 300_000,
+    isStale = () => false,
+    onLoading = null,
+    forceNetwork = false,
+  } = options;
+
+  let renderedSig = null;
+  const emit = (payload) => {
+    if (isStale()) return;
+    let sig = null;
+    try {
+      sig = JSON.stringify(payload);
+    } catch {}
+    if (sig !== null && sig === renderedSig) return;
+    renderedSig = sig;
+    onData(payload);
+  };
+
+  if (!forceNetwork) {
+    const freshHit = getCachedApi(url, freshMs);
+    if (freshHit !== null) {
+      emit(freshHit);
+      return freshHit;
+    }
+
+    const staleHit = getCachedApi(url, staleMs);
+    if (staleHit !== null) {
+      emit(staleHit);
+      if (navigator.onLine) {
+        api(url, { silent: true }).then((netData) => emit(netData)).catch(() => {});
+      }
+      return staleHit;
+    }
+
+    // Try persistent IndexedDB cache for instant 0ms first-paint before network
+    const idbHit = await offlineCacheGet(url).catch(() => null);
+    if (isStale()) return null;
+    if (idbHit !== null) {
+      emit(idbHit);
+      if (navigator.onLine) {
+        api(url, { silent: true }).then((netData) => emit(netData)).catch(() => {});
+      }
+      return idbHit;
+    }
+  }
+
+  if (onLoading && !isStale()) onLoading();
+  const netData = await api(url, { silent: false });
+  emit(netData);
+  return netData;
+}
+
 export function invalidateApiCache(prefix = "") {
   if (!prefix) {
     _memApiCache.clear();
@@ -120,6 +181,12 @@ export async function api(url, options = {}) {
   if (state.token) headers["Authorization"] = `Bearer ${state.token}`;
   const isSilent = Boolean(options.silent);
   const skipDedupe = Boolean(options.noDedupe) || url.includes("issue=1");
+  const freshMs = Number(options.freshMs || 0);
+
+  if (method === "GET" && freshMs > 0 && !skipDedupe) {
+    const fresh = getCachedApi(url, freshMs);
+    if (fresh !== null) return fresh;
+  }
 
   const readOfflineFallback = async () => {
     const mem = getCachedApi(url, 0);
