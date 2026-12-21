@@ -22,6 +22,7 @@ import {
   cacheAdminAuth, cacheStudentAuth, enqueueOfflineSync, flushOfflineSyncQueue,
   listOfflineSyncQueue, offlineAdminLogin, offlineStudentLogin, offlineStudentRegister, warmOfflinePack,
 } from "./js/offline.js";
+import { initModalSwipeGestures } from "./js/mobile-gestures.js";
 
 setUnauthorizedHandler(() => handleLogout());
 
@@ -1734,6 +1735,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
   }
   initTheme();
+  initModalSwipeGestures();
 
   // Global SPA Keyboard Shortcuts (Alt+1..7, Alt+K, Esc)
   document.addEventListener("keydown", (e) => {
@@ -2148,8 +2150,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         wrap.classList.remove("side-front", "side-back", "side-3d", "flipped-3d", "auto-spin-3d", "flip-anim");
         wrap.classList.add(`side-${side}`);
         wrap.style.transform = "";
-        const fFace = wrap.querySelector(".cert-front");
-        const bFace = wrap.querySelector(".cert-back");
+        const fFace = wrap.querySelector(".idcard-front");
+        const bFace = wrap.querySelector(".idcard-back");
         if (fFace) fFace.style.display = (side === "back") ? "none" : "";
         if (bFace) bFace.style.display = (side === "front") ? "none" : "";
         stage.classList.toggle("mode-3d", side === "3d");

@@ -1,105 +1,388 @@
 /* ==========================================================================
-   DIGITAL TECH — Responsive Mobile, Tablet & Touch Ergonomics Layer
-   Lightweight pure CSS — zero desktop regressions, safe-area & print-safe
+   DIGITAL TECH — Native Mobile App, Tablet & Proportional Document Layer
+   Screen-only responsive layer: zero desktop regressions, safe-area & print-safe
    ========================================================================== */
 
-html, body {
-  overflow-x: clip;
-  -webkit-text-size-adjust: 100%;
-}
-button, a, select, input, .option-card, .exam-subj-tile, .portal-choice-btn, .workflow-step, .cert-item {
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-.table-wrap {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+@media screen {
+  html, body {
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Prevent accidental horizontal overflow from flex/grid children & media */
+  .main-wrapper,
+  .main-content,
+  .view,
+  .card,
+  .stack-md,
+  .stack-sm,
+  .student-main,
+  .cert-preview-wrap,
+  .idcard-flip-wrap,
+  .cert-flip-wrap {
+    min-width: 0;
+  }
+
+  img, svg, canvas, video {
+    max-width: 100%;
+  }
+
+  /* Use dynamic viewport height on mobile browsers (handles URL bar cleanly) */
+  .login-screen,
+  .app-shell,
+  .student-shell {
+    min-height: 100dvh;
+  }
+
+  /* Crisp touch feedback without 300ms tap delay */
+  button, a, select, input, .option-card, .exam-subj-tile, .portal-choice-btn, .workflow-step, .cert-item {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Smooth horizontal scrolling for wide data tables */
+  .table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Inline icon styling inside student nav tabs (clean on desktop & mobile) */
+  .stu-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .stu-tab-svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+
+  /* Safe wrapping/scroll for all tab bars so they never clip or overflow */
+  .tab-bar {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .tab-bar::-webkit-scrollbar { display: none; }
+
+  .profile-header {
+    flex-wrap: wrap;
+    gap: 0.9rem;
+  }
+
+  #cert-template-select {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Prevent clipping left edge when fullscreen preview overflows horizontally */
+  .cert-fullscreen-stage {
+    justify-content: safe center;
+  }
+  .card-3d-stage.mode-3d {
+    touch-action: none;
+  }
 }
 
-@media (max-width: 1020px) {
-  .auth-showcase-shell { grid-template-columns: 1fr; max-width: 560px; gap: 1rem; }
+/* ==================== TABLET & SMALL LAPTOP (<= 1020px) ==================== */
+@media screen and (max-width: 1020px) {
+  .auth-showcase-shell {
+    grid-template-columns: 1fr;
+    max-width: 560px;
+    gap: 1rem;
+  }
   .auth-showcase-shell .login-card { order: -1; }
-  .edu-hero-card { grid-template-columns: 1fr; padding: 1.35rem; }
-  .hero-float-stack { position: static; transform: none; flex-direction: row; flex-wrap: wrap; justify-content: center; margin-top: 0.75rem; }
-  .edu-hero-visual { flex-direction: column; }
+
+  .edu-hero-card {
+    grid-template-columns: 1fr;
+    padding: 1.35rem;
+  }
+  /* FIX: .edu-hero-visual is CSS Grid, so collapse columns instead of flex-direction */
+  .edu-hero-visual {
+    display: grid;
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 0.85rem;
+  }
+  .hero-float-stack {
+    position: static;
+    transform: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 0;
+    width: 100%;
+  }
   .dash-analytics-grid { grid-template-columns: 1fr; }
   .shortcuts-grid { grid-template-columns: 1fr; }
 }
 
-@media (max-width: 900px) {
-  .app-shell { flex-direction: column; }
+/* ==================== NATIVE BOTTOM-NAV ADMIN SHELL (<= 900px) ==================== */
+@media screen and (max-width: 900px) {
+  .app-shell {
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+
+  /* Fixed bottom navigation dock (all 7 tabs visible, modern social-app feel) */
   .sidebar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    z-index: 60;
     width: 100%;
     height: auto;
+    max-height: none;
+    flex-direction: row;
+    align-items: stretch;
+    overflow: hidden;
+    padding: 0.35rem 0.2rem calc(0.4rem + env(safe-area-inset-bottom, 0px));
+    background: var(--surface);
+    border-right: none;
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.12);
+    transform: translateZ(0);
+  }
+  [data-theme="dark"] .sidebar {
+    background: #0d1329;
+    border-top-color: rgba(148, 163, 184, 0.2);
+    box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.5);
+  }
+  /* Hide marketing showcase panel on phones/portrait tablets — show login card only */
+  .auth-showcase-panel { display: none !important; }
+  .auth-showcase-shell { max-width: 440px; }
+  .sidebar-brand,
+  .sidebar-footer { display: none; }
+
+  .sidebar-nav {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    width: 100%;
+    gap: 0.1rem;
+    padding: 0;
+    align-items: center;
+  }
+  .sidebar-nav .nav-item,
+  .sidebar-nav .nav-item:nth-child(n) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.22rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 50px;
+    padding: 0.32rem 0.1rem;
+    border-radius: 12px;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+    font-size: 0.61rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.1;
+    text-align: center;
+    transform: none;
+  }
+  .sidebar-nav .nav-item:hover {
+    background: var(--surface-hover);
+    transform: none;
+    filter: none;
+    box-shadow: none;
+  }
+  /* Hide verbose desktop text label; render crisp short label via data-mobile-label */
+  .sidebar-nav .nav-item > span {
+    display: none;
+  }
+  .sidebar-nav .nav-item::after {
+    content: attr(data-mobile-label);
+    display: block;
+    font-size: 0.6rem;
+    font-weight: 600;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .sidebar-nav .nav-item .nav-svg,
+  .sidebar-nav .nav-item:nth-child(n) .nav-svg {
+    width: 20px;
+    height: 20px;
+    color: currentColor;
+    transition: transform 0.16s ease;
+  }
+  /* Active Material-3 / iOS tab highlight */
+  .sidebar-nav .nav-item.active,
+  .sidebar-nav .nav-item:nth-child(n).active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    box-shadow: none;
+    border: none;
+  }
+  .sidebar-nav .nav-item.active::before { display: none; }
+  .sidebar-nav .nav-item.active .nav-svg {
+    color: var(--accent);
+    transform: translateY(-1px) scale(1.06);
+  }
+  .sidebar-nav .nav-item.active::after {
+    font-weight: 800;
+  }
+
+  /* Hide admin bottom bar while a live exam is running */
+  body.exam-live-active .sidebar { display: none !important; }
+  body.exam-live-active .main-content { padding-bottom: 1.5rem; }
+
+  .mobile-only-logout {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  .main-wrapper {
+    min-width: 0;
+    width: 100%;
+  }
+  .main-content {
+    padding: 0.9rem 0.9rem calc(5.8rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Sleek Sticky Native App Header Bar for Admin — NO backdrop-filter so fixed children are never trapped */
+  .topbar {
     position: sticky;
     top: 0;
-    z-index: 40;
-    flex-direction: row;
+    z-index: 45;
+    padding: calc(0.55rem + env(safe-area-inset-top, 0px)) 0.9rem 0.55rem;
+    flex-wrap: nowrap;
     align-items: center;
-    overflow-x: auto;
-    overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    scroll-snap-type: x proximity;
-    padding: 0.55rem 0.75rem;
-    gap: 0.35rem;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
+    gap: 0.55rem;
+    height: auto;
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.06);
   }
-  .sidebar::-webkit-scrollbar { display: none; }
-  .sidebar-brand, .sidebar-footer { display: none; }
-  .sidebar-nav {
-    flex-direction: row;
+  [data-theme="dark"] .topbar {
+    background: #0d1329;
+  }
+  .topbar > div:first-child {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .topbar h2 {
+    font-size: 1.04rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #page-subtitle {
+    display: none;
+  }
+  .topbar-right {
     flex-wrap: nowrap;
     gap: 0.35rem;
-    padding: 0;
-    width: max-content;
-  }
-  .sidebar-nav .nav-item {
-    white-space: nowrap;
-    flex-shrink: 0;
-    scroll-snap-align: center;
-    padding: 0.5rem 0.85rem;
-    min-height: 40px;
-    border-radius: 999px;
-    font-size: 0.84rem;
-  }
-  .mobile-only-logout { display: inline-flex; }
-  .main-wrapper { min-width: 0; width: 100%; }
-  .main-content { padding: 1rem; }
-  .topbar {
-    padding: 0.75rem 1rem;
-    flex-wrap: wrap;
-    gap: 0.65rem;
-    height: auto;
-  }
-  .topbar h2 { font-size: 1.15rem; }
-  .topbar-right {
-    flex-wrap: wrap;
-    gap: 0.45rem;
     margin-left: auto;
+    flex-shrink: 0;
+    align-items: center;
   }
+  #live-clock { display: none; }
+
   .exam-layout,
   .cert-layout,
-  .form-grid-2,
-  .cert-meta-row,
-  .quick-answer-pills { grid-template-columns: 1fr; }
+  .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .cert-eligible-scroll {
+    max-height: 260px;
+  }
+  .quick-answer-pills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
   .exam-palette-card { position: static; }
   .stats-grid,
-  .mini-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
-  .workflow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .toolbar { flex-direction: column; align-items: stretch; gap: 0.75rem; }
-  .toolbar-filters { flex-direction: column; align-items: stretch; width: 100%; }
+  .mini-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+  .workflow-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+
+  /* Clean, structured toolbars */
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+  .toolbar-filters {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+    width: 100%;
+    min-width: 0;
+  }
   .toolbar-filters .search-input,
-  .toolbar-filters select { width: 100%; min-width: 0; }
-  .toolbar .btn-group { width: 100%; justify-content: flex-start; }
-  .cert-preview-wrap { min-width: 0; width: 100%; }
-  .card-3d-stage { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .toolbar-filters select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .toolbar .btn-group {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    justify-content: flex-start;
+  }
+  .toolbar .btn-group > .btn {
+    flex: 1 1 auto;
+    min-width: 120px;
+  }
+  .toolbar .btn-group > select {
+    flex: 1 1 160px;
+    max-width: 100%;
+  }
+
+  .cert-preview-wrap {
+    min-width: 0;
+    width: 100%;
+  }
+  .card-3d-stage {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Toasts cleanly float ABOVE the bottom navigation dock */
+  .toast-container {
+    top: auto;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: calc(4.9rem + env(safe-area-inset-bottom, 0px));
+    align-items: stretch;
+    pointer-events: none;
+  }
+  .toast {
+    max-width: 100%;
+    text-align: center;
+    border-radius: 14px;
+    pointer-events: auto;
+  }
 }
 
-@media (max-width: 768px) {
+/* ==================== PHONES & STUDENT APP SHELL (<= 768px) ==================== */
+@media screen and (max-width: 768px) {
+  /* Prevent iOS Safari zoom on input focus & ensure comfortable touch targets */
   input[type="text"],
   input[type="password"],
   input[type="tel"],
@@ -110,156 +393,768 @@ button, a, select, input, .option-card, .exam-subj-tile, .portal-choice-btn, .wo
     font-size: 16px;
     min-height: 44px;
   }
-  .btn { min-height: 42px; }
+  .btn { min-height: 40px; }
   .btn-sm { min-height: 36px; }
 
+  /* Student Portal Sticky Header */
   .student-shell .topbar {
     position: sticky;
     top: 0;
     z-index: 45;
-    padding: 0.65rem 0.9rem;
+    padding: calc(0.5rem + env(safe-area-inset-top, 0px)) 0.8rem 0.5rem;
+    gap: 0.45rem;
+    flex-wrap: nowrap;
+  }
+  .student-shell .topbar-brand-inline {
+    min-width: 0;
+    flex: 1 1 auto;
     gap: 0.5rem;
   }
-  .student-shell .topbar-brand-inline { min-width: 0; flex: 1 1 auto; }
   .student-shell .topbar-brand-inline > div:last-child { min-width: 0; }
+  .student-shell .topbar-brand-inline strong {
+    font-size: 0.9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   #stu-shell-meta {
     display: block;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 58vw;
-    font-size: 0.74rem;
+    max-width: 44vw;
+    font-size: 0.7rem;
   }
-  .student-shell .topbar-right { gap: 0.4rem; flex-shrink: 0; }
 
+  /* Native-style Fixed Bottom Navigation Bar for Students (with Icons + Labels) */
   .student-shell .student-nav-tabs {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
+    top: auto;
     z-index: 60;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 0.35rem;
-    padding: 0.45rem 0.65rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    gap: 0.25rem;
+    padding: 0.35rem 0.55rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
     background: var(--surface);
     border-top: 1px solid var(--border);
-    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.12);
     border-radius: 0;
     margin: 0;
     width: 100%;
+    transform: translateZ(0);
+  }
+  [data-theme="dark"] .student-shell .student-nav-tabs {
+    background: #0d1329;
+    border-top-color: rgba(148, 163, 184, 0.2);
+    box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.5);
   }
   .student-shell .stu-tab {
     width: 100%;
-    min-height: 44px;
+    min-height: 50px;
+    flex-direction: column;
     justify-content: center;
+    gap: 0.22rem;
     text-align: center;
-    padding: 0.5rem 0.35rem;
-    font-size: 0.84rem;
+    padding: 0.32rem 0.25rem;
+    font-size: 0.72rem;
     font-weight: 700;
-    border-radius: 10px;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-muted);
+    box-shadow: none;
+  }
+  .student-shell .stu-tab-svg {
+    width: 20px;
+    height: 20px;
+    transition: transform 0.16s ease;
+  }
+  .student-shell .stu-tab.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    box-shadow: none;
+  }
+  .student-shell .stu-tab.active .stu-tab-svg {
+    transform: translateY(-1px) scale(1.06);
   }
   .student-shell .student-main {
-    padding: 0.85rem 0.85rem calc(5.4rem + env(safe-area-inset-bottom, 0px));
+    padding: 0.85rem 0.8rem calc(5.5rem + env(safe-area-inset-bottom, 0px));
   }
   body.exam-live-active .student-shell .student-nav-tabs { display: none !important; }
   body.exam-live-active .student-shell .student-main { padding-bottom: 1.5rem; }
 
-  .student-hero-banner { flex-direction: column; align-items: stretch; padding: 1.1rem; gap: 0.85rem; }
-  .student-hero-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; width: 100%; }
-  .exam-subject-picker-grid { grid-template-columns: 1fr; gap: 0.6rem; }
-  .exam-subj-tile { padding: 0.85rem; min-height: 60px; }
-  .inst-meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
-
-  .exam-question-card { padding: 1rem; }
-  .exam-runner-header {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    background: var(--surface);
-    padding: 0.65rem 0;
-    margin-bottom: 0.75rem;
-    gap: 0.5rem;
-    flex-wrap: wrap;
+  /* Student Hero & Exam Setup Cards */
+  .student-hero-banner {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 1.05rem;
+    gap: 0.8rem;
   }
-  .question-prompt { font-size: 1rem; line-height: 1.5; }
-  .option-card { min-height: 52px; padding: 0.85rem 0.9rem; font-size: 0.94rem; }
-  .exam-runner-footer { flex-direction: column; align-items: stretch; gap: 0.65rem; }
-  .exam-runner-footer .btn-group { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.5rem; width: 100%; }
-  #btn-submit-exam { width: 100%; min-height: 46px; }
-  .palette-grid { grid-template-columns: repeat(6, 1fr); gap: 0.45rem; }
-  .palette-btn { min-height: 40px; font-size: 0.86rem; }
-  .palette-legend { flex-direction: row; flex-wrap: wrap; gap: 0.75rem; }
+  .student-hero-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+    width: 100%;
+  }
+  .exam-subject-picker-grid {
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+  }
+  .exam-subj-tile {
+    padding: 0.85rem;
+    min-height: 58px;
+  }
+  .inst-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
 
-  .result-banner h2 { font-size: clamp(2rem, 8vw, 2.75rem); }
-  .result-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  /* Live Exam Runner — FIX: no sticky collision underneath topbar */
+  .exam-question-card { padding: 0.95rem; }
+  .exam-runner-header {
+    position: relative;
+    top: auto;
+    z-index: 1;
+    background: var(--surface);
+    padding: 0.25rem 0 0.7rem;
+    margin-bottom: 0.75rem;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+  }
+  .question-prompt {
+    font-size: 0.98rem;
+    line-height: 1.5;
+  }
+  .option-card {
+    min-height: 50px;
+    padding: 0.8rem 0.85rem;
+    font-size: 0.92rem;
+  }
+  .exam-runner-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+  .exam-runner-footer .btn-group {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 0.45rem;
+    width: 100%;
+  }
+  .exam-runner-footer .btn-group .btn {
+    padding-inline: 0.6rem;
+    font-size: 0.82rem;
+  }
+  #btn-submit-exam {
+    width: 100%;
+    min-height: 46px;
+  }
+  /* FIX: palette buttons no longer squeezed by desktop 44px min-width */
+  .palette-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+  .palette-btn {
+    min-width: 0;
+    min-height: 38px;
+    width: 100%;
+    aspect-ratio: 1;
+    font-size: 0.82rem;
+    padding: 0;
+  }
+  .palette-legend {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+
+  /* Results & Review */
+  .result-banner h2 { font-size: clamp(1.9rem, 8vw, 2.7rem); }
+  .result-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
   .review-item { padding: 0.8rem; }
-  .review-item-head { flex-direction: column; align-items: flex-start; gap: 0.4rem; }
-  .review-answers { flex-direction: column; gap: 0.35rem; }
+  .review-item-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
+  .review-answers {
+    flex-direction: column;
+    gap: 0.35rem;
+  }
 
+  /* ID Card controls bar wraps cleanly */
+  .idcard-controls-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.55rem;
+  }
+  .idcard-controls-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    width: 100%;
+  }
+  .idcard-controls-group select {
+    flex: 1 1 140px;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .idcard-controls-group .btn {
+    flex: 1 1 auto;
+  }
+
+  #student-profile-modal .modal-card {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* =====================================================================
+     PROPORTIONAL VECTOR-STYLE SCALING FOR STUDENT ID CARDS (CR80 85.6x54)
+     Keeps the exact authentic 2-column landscape card with ZERO clipping!
+     ===================================================================== */
   #stu-idcard-view-panel,
   #admin-student-idcard-body {
     max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+    overflow-x: visible;
   }
+  .idcard-flip-wrap,
+  .idcard-flip-wrap.size-student {
+    width: 100%;
+    max-width: 540px;
+    margin-inline: auto;
+    container-type: inline-size;
+  }
+  .student-id-card {
+    aspect-ratio: 85.6 / 54;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 2.6cqi;
+  }
+  .idcard-header {
+    grid-template-columns: 11cqi 1fr 10.5cqi !important;
+    padding: 1.6cqi 2.4cqi !important;
+    gap: 1.4cqi !important;
+  }
+  .idcard-logo-box {
+    width: 10cqi !important;
+    height: 10cqi !important;
+    padding: 0.4cqi !important;
+    border-radius: 1.6cqi !important;
+  }
+  .idcard-verified-seal .iso-seal-svg {
+    width: 9.4cqi !important;
+    height: 9.4cqi !important;
+  }
+  .idcard-brand-text h2 {
+    font-size: 3.9cqi !important;
+    letter-spacing: 0.08em !important;
+    line-height: 1.05 !important;
+  }
+  .idcard-brand-text .brand-lockup span {
+    font-size: 1.45cqi !important;
+    letter-spacing: 0.13em !important;
+  }
+  .idcard-brand-text p {
+    font-size: 1.65cqi !important;
+    margin-top: 0.4cqi !important;
+  }
+  .idcard-subbar {
+    padding: 0.8cqi 2.4cqi !important;
+    font-size: 1.75cqi !important;
+    letter-spacing: 0.06em !important;
+  }
+  .idcard-body {
+    grid-template-columns: 1fr 22.5cqi !important;
+    padding: 2cqi 2.5cqi !important;
+    gap: 2cqi !important;
+    align-items: center !important;
+  }
+  .idcard-details-grid {
+    gap: 0.8cqi !important;
+  }
+  .idcard-field {
+    grid-template-columns: 18.5cqi 1fr !important;
+    gap: 1.1cqi !important;
+    font-size: 2.25cqi !important;
+    line-height: 1.2 !important;
+  }
+  .idcard-label {
+    font-size: 2cqi !important;
+    white-space: nowrap !important;
+  }
+  .idcard-val {
+    font-size: 2.2cqi !important;
+    line-height: 1.18 !important;
+  }
+  .idcard-right-col {
+    gap: 1.2cqi !important;
+  }
+  .idcard-photo-frame {
+    width: 18.5cqi !important;
+    height: 21.5cqi !important;
+    border-radius: 1.4cqi !important;
+  }
+  .idcard-photo-fallback {
+    font-size: 5cqi !important;
+  }
+  .idcard-sign-img {
+    max-height: 6.2cqi !important;
+    max-width: 18.5cqi !important;
+  }
+  .idcard-sign-placeholder {
+    height: 5cqi !important;
+    font-size: 1.6cqi !important;
+  }
+  .idcard-sign-label {
+    font-size: 1.75cqi !important;
+  }
+  .idcard-footer-ribbon {
+    padding: 0.9cqi 2.4cqi !important;
+    font-size: 1.7cqi !important;
+  }
+  .idcard-back {
+    min-height: 0 !important;
+    aspect-ratio: 85.6 / 54;
+    padding: 2cqi 2.5cqi !important;
+  }
+  .idcard-back-logo {
+    width: 12.5cqi !important;
+    height: 12.5cqi !important;
+  }
+  .idcard-back-iso .iso-seal-svg {
+    width: 10.5cqi !important;
+    height: 10.5cqi !important;
+  }
+  .idcard-back-brand h2 { font-size: 4.5cqi !important; }
+  .idcard-back-brand span { font-size: 1.8cqi !important; }
+  .idcard-back-brand p,
+  .idcard-back-addr,
+  .idcard-back-phone { font-size: 1.9cqi !important; }
+  .idcard-back-badges span {
+    font-size: 1.6cqi !important;
+    padding: 0.5cqi 1.4cqi !important;
+  }
+  .idcard-back-footer {
+    font-size: 1.65cqi !important;
+    flex-wrap: nowrap !important;
+  }
+
+  /* =====================================================================
+     PROPORTIONAL VECTOR-STYLE SCALING FOR CERTIFICATES (A4 Landscape)
+     Keeps symmetrical 3-column header, 3-col meta & signature row intact!
+     ===================================================================== */
+  .cert-flip-wrap {
+    width: 100%;
+    max-width: 900px;
+    margin-inline: auto;
+    container-type: inline-size;
+  }
+  .certificate-sheet {
+    aspect-ratio: 297 / 210;
+    width: 100%;
+    padding: 2.2cqi !important;
+    border-radius: 2cqi !important;
+    overflow: hidden;
+  }
+  .cert-inner-frame {
+    min-height: 0 !important;
+    height: 100% !important;
+    padding: 2.5cqi 3.4cqi !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    border-width: max(1px, 0.3cqi) !important;
+  }
+  .cert-top-row {
+    display: flex !important;
+    justify-content: space-between !important;
+    flex-wrap: nowrap !important;
+    gap: 1.2cqi !important;
+    font-size: 1.45cqi !important;
+    margin-bottom: 0.6cqi !important;
+  }
+  .cert-seal-header {
+    grid-template-columns: 10.5cqi 1fr 10.5cqi !important;
+    gap: 1.6cqi !important;
+    text-align: center !important;
+    align-items: center !important;
+  }
+  .cert-logo-box,
+  .cert-inst-logo,
+  .cert-iso-slot .iso-seal-svg {
+    width: 9.2cqi !important;
+    height: 9.2cqi !important;
+    aspect-ratio: 1 / 1 !important;
+    object-fit: contain !important;
+    padding: 0.45cqi !important;
+    border-radius: 1.4cqi !important;
+    margin: 0 auto !important;
+    display: block !important;
+  }
+  .cert-kicker { font-size: 1.2cqi !important; letter-spacing: 0.12em !important; }
+  .cert-institute {
+    font-size: 3.4cqi !important;
+    letter-spacing: 0.08em !important;
+    line-height: 1.08 !important;
+  }
+  .cert-institute-sub {
+    font-size: 1.1cqi !important;
+    letter-spacing: 0.12em !important;
+  }
+  .cert-title {
+    font-size: 2.3cqi !important;
+    margin: 0.5cqi 0 !important;
+  }
+  .cert-student {
+    font-size: 3.5cqi !important;
+    padding: 0 1.8cqi 0.35cqi !important;
+    margin: 0.3cqi auto !important;
+  }
+  .cert-body {
+    font-size: 1.55cqi !important;
+    line-height: 1.4 !important;
+    max-width: 88% !important;
+    margin: 0.4cqi auto 0.8cqi !important;
+  }
+  .cert-meta-row,
+  .cert-meta-row.cert-meta-3 {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 1.1cqi !important;
+    font-size: 1.4cqi !important;
+    padding: 0.7cqi 1cqi !important;
+    text-align: center !important;
+  }
+  .cert-sign-row {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: flex-end !important;
+    flex-wrap: nowrap !important;
+    gap: 1.5cqi !important;
+    margin-top: 0.8cqi !important;
+  }
+  .sign-line {
+    width: 19cqi !important;
+    min-width: 0 !important;
+    font-size: 1.3cqi !important;
+    padding-top: 0.45cqi !important;
+  }
+  .cert-gold-stamp {
+    width: 8.8cqi !important;
+    height: 8.8cqi !important;
+    font-size: 1cqi !important;
+    flex-shrink: 0 !important;
+  }
+  .cert-sign-img {
+    max-height: 5.5cqi !important;
+    max-width: 18cqi !important;
+  }
+  .cert-wave-top { height: 10cqi !important; }
+  .cert-wave-bottom { height: 11cqi !important; }
 }
 
-@media (max-width: 640px) {
-  .login-screen { padding: 0.75rem; justify-content: flex-start; }
-  .login-topbar { padding: 0.6rem 0.85rem; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem; }
+/* ==================== SMALL PHONES (<= 640px) ==================== */
+@media screen and (max-width: 640px) {
+  /* Login & Admin Gate — Native Focused Auth Experience (no extra marketing block) */
+  .login-screen {
+    padding: calc(0.65rem + env(safe-area-inset-top, 0px)) 0.85rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    justify-content: flex-start;
+  }
+  .auth-showcase-shell {
+    margin-block: auto;
+    width: 100%;
+    max-width: 420px;
+  }
+  .login-screen .login-topbar {
+    padding: 0.45rem 0.5rem;
+    margin-bottom: 0.85rem;
+    gap: 0.45rem;
+    flex-wrap: nowrap;
+  }
+  .login-topbar-brand {
+    min-width: 0;
+    gap: 0.5rem;
+  }
+  .login-topbar-brand strong {
+    font-size: 0.88rem;
+    white-space: nowrap;
+  }
   .login-topbar-brand span { display: none; }
-  .auth-showcase-panel { padding: 1.1rem; }
+
+  .auth-showcase-panel {
+    padding: 1.05rem;
+    border-radius: 18px;
+  }
   .showcase-illustration { display: none; }
-  .showcase-copy h2 { font-size: 1.15rem; }
-  .showcase-features { grid-template-columns: 1fr; gap: 0.45rem; }
-  .login-card { padding: 1.15rem; border-radius: 16px; }
-  .portal-choice-btn { padding: 0.9rem; gap: 0.75rem; }
-  .portal-choice-icon { width: 42px; height: 42px; }
-  .portal-back-bar { flex-wrap: wrap; gap: 0.5rem; }
+  .showcase-copy h2 { font-size: 1.12rem; }
+  .showcase-features {
+    grid-template-columns: 1fr;
+    gap: 0.45rem;
+  }
+  .login-card,
+  .auth-showcase-shell .login-card {
+    padding: 1.2rem 1.05rem;
+    border-radius: 20px;
+    gap: 1rem;
+  }
+  .portal-choice-btn {
+    padding: 0.9rem;
+    gap: 0.75rem;
+  }
+  .portal-choice-icon {
+    width: 42px;
+    height: 42px;
+  }
+  .portal-back-bar {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
 
-  #live-clock { display: none; }
-  .theme-switcher { padding: 2px; }
-  .theme-btn { padding: 0.28rem 0.48rem; font-size: 0.72rem; }
+  /* Compact Theme Switcher */
+  .theme-switcher {
+    padding: 2px;
+    flex-shrink: 0;
+  }
+  .theme-btn {
+    padding: 0.26rem 0.44rem;
+    font-size: 0.7rem;
+    min-height: 28px;
+  }
 
-  .card { padding: 0.95rem; border-radius: 14px; }
-  .card-header { flex-wrap: wrap; gap: 0.5rem; }
-  .edu-hero-title { font-size: 1.35rem; }
-  .edu-hero-actions { flex-direction: column; align-items: stretch; }
+  /* Cards, Hero & Grids */
+  .main-content {
+    padding: 0.85rem 0.72rem calc(5.8rem + env(safe-area-inset-bottom, 0px));
+  }
+  .card {
+    padding: 0.9rem;
+    border-radius: 16px;
+  }
+  .card h3 {
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  .card-header {
+    flex-wrap: wrap;
+    gap: 0.35rem 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .card-header .muted.small {
+    font-size: 0.76rem;
+    line-height: 1.35;
+  }
+  /* Compact KPI cards — always clean 2x2 grid */
+  .stats-grid,
+  .mini-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.55rem !important;
+  }
+  .stat-card,
+  .mini-kpi {
+    padding: 0.72rem 0.8rem !important;
+    border-radius: 12px !important;
+  }
+  .stat-label,
+  .mini-kpi .label,
+  .mini-kpi-label {
+    font-size: 0.72rem !important;
+    line-height: 1.25 !important;
+  }
+  .stat-value,
+  .mini-kpi .val,
+  .mini-kpi strong {
+    font-size: 1.22rem !important;
+    line-height: 1.2 !important;
+  }
+  .data-table th,
+  .data-table td {
+    padding: 0.52rem 0.6rem;
+    font-size: 0.78rem;
+  }
+  .api-key-card-head {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  .portal-chooser-foot {
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+    gap: 0.25rem 0.45rem;
+    font-size: 0.74rem;
+  }
+  .edu-hero-card {
+    padding: 1.1rem;
+    border-radius: 18px;
+  }
+  .edu-hero-title { font-size: 1.28rem; }
+  .edu-hero-sub { font-size: 0.84rem; }
+  .edu-hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
   .edu-hero-actions .btn { width: 100%; }
-  .lan-inline-bar { flex-direction: column; align-items: stretch; gap: 0.5rem; }
-  .lan-inline-bar code { word-break: break-all; font-size: 0.78rem; }
+  .lan-inline-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+  .lan-inline-bar code {
+    word-break: break-all;
+    font-size: 0.78rem;
+    text-align: center;
+  }
   .workflow-grid,
   .subject-cards-grid,
-  .subject-catalog-grid { grid-template-columns: 1fr; }
-  .analytics-donut-layout { grid-template-columns: 1fr; text-align: center; }
+  .subject-catalog-grid {
+    grid-template-columns: 1fr;
+  }
+  .analytics-donut-layout {
+    grid-template-columns: 1fr;
+    text-align: center;
+    justify-items: center;
+  }
+  .shortcut-row {
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
 
-  .actions-between, .actions-end { flex-wrap: wrap; gap: 0.55rem; }
-  .actions-end .btn, .settings-save-bar .btn { width: 100%; }
-  .api-key-input-row, .logo-upload-row, .file-picker-wrap { flex-wrap: wrap; }
+  /* Action Bars & Forms */
+  .actions-between,
+  .actions-end {
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+  .actions-end .btn,
+  .settings-save-bar .btn { width: 100%; }
+  .api-key-input-row,
+  .logo-upload-row,
+  .file-picker-wrap { flex-wrap: wrap; }
+  .logo-upload-row input[type="file"] { min-width: 0; }
 
-  .modal-backdrop { padding: 0.6rem; align-items: flex-end; }
-  .modal-card, .modal-card.modal-lg, .modal-card.modal-sm {
-    width: 100%;
-    max-width: 100%;
+  /* Native Instagram-style Bottom-Sheet Modals (with top drag handle & pinned X button) */
+  .modal-backdrop {
+    padding: 0;
+    align-items: flex-end;
+    justify-items: stretch;
+  }
+  .modal-card,
+  .modal-card.modal-lg,
+  .modal-card.modal-sm,
+  #student-profile-modal .modal-card {
+    position: relative;
+    width: 100% !important;
+    max-width: 100% !important;
     max-height: 92dvh;
     overflow-y: auto;
-    padding: 1rem;
-    border-radius: 18px 18px 14px 14px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 0.55rem 0.95rem calc(1.1rem + env(safe-area-inset-bottom, 0px));
+    border-radius: 24px 24px 0 0 !important;
+    border-bottom: none;
+    box-shadow: 0 -10px 38px rgba(15, 23, 42, 0.24);
   }
-  .modal-header { flex-wrap: wrap; gap: 0.5rem; }
-  .modal-actions { flex-wrap: wrap; justify-content: stretch; }
+  /* Centered swipe handle bar at the top of every mobile modal */
+  .modal-card::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text-muted) 42%, transparent);
+    margin: 0.15rem auto 0.7rem;
+    flex-shrink: 0;
+  }
+  /* Fallback color for older Android Chrome without color-mix() */
+  @supports not (background: color-mix(in srgb, red, blue)) {
+    .modal-card::before { background: rgba(100, 116, 139, 0.45); }
+  }
+  /* Keep X close button ALWAYS pinned cleanly at top-right (never wraps onto row 2!) */
+  .modal-header {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    gap: 0.65rem !important;
+    margin-bottom: 0.85rem !important;
+  }
+  .modal-header > div:first-child,
+  .profile-modal-head-left {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .modal-header h3 {
+    font-size: 1.05rem;
+    line-height: 1.25;
+  }
+  .modal-header [data-close-modal],
+  .modal-header .btn-icon[aria-label="Close"] {
+    flex: 0 0 auto !important;
+    width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: var(--surface-muted) !important;
+    color: var(--text) !important;
+    font-size: 1.25rem !important;
+    line-height: 1 !important;
+    margin-left: auto !important;
+  }
+  .modal-header .ai-status-lights {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    flex-shrink: 0;
+  }
+  .modal-actions {
+    flex-wrap: wrap;
+    justify-content: stretch;
+  }
   .modal-actions .btn { flex: 1 1 auto; }
-  .cert-fullscreen-bar { flex-wrap: wrap; gap: 0.5rem; padding: 0.65rem; }
+  .cert-fullscreen-bar {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    padding: 0.6rem;
+  }
 
-  .idcard-body { grid-template-columns: 1fr; }
-  .cert-seal-header, .cert-meta-row.cert-meta-3 { grid-template-columns: 1fr; text-align: center; }
-  .toast-container { left: 0.75rem; right: 0.75rem; bottom: calc(4.8rem + env(safe-area-inset-bottom, 0px)); }
-  .toast { max-width: 100%; }
+  /* Auth screen toasts sit neatly near bottom */
+  body:has(#login-view:not(.hidden)) .toast-container,
+  body:has(#admin-gate-view:not(.hidden)) .toast-container {
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 
-@media (max-width: 400px) {
-  .stats-grid, .mini-kpi-strip { grid-template-columns: 1fr; }
-  .palette-grid { grid-template-columns: repeat(5, 1fr); }
-  .student-shell .stu-tab { font-size: 0.78rem; padding: 0.45rem 0.25rem; }
+/* ==================== EXTRA-SMALL PHONES (<= 400px) ==================== */
+@media screen and (max-width: 400px) {
+  .stats-grid,
+  .mini-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.45rem !important;
+  }
+  .palette-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .sidebar-nav .nav-item::after {
+    font-size: 0.55rem;
+  }
+  .sidebar-nav .nav-item .nav-svg {
+    width: 18px;
+    height: 18px;
+  }
+  .student-shell .stu-tab {
+    font-size: 0.68rem;
+  }
+  .student-shell .topbar-brand-inline strong { font-size: 0.84rem; }
+  .theme-btn {
+    padding: 0.22rem 0.36rem;
+    font-size: 0.67rem;
+  }
+  .login-topbar-brand strong { font-size: 0.82rem; }
 }

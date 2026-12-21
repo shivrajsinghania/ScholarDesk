@@ -12,8 +12,8 @@
   <link rel="icon" type="image/png" href="/assets/icon-192.png" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="preload" as="image" href="/assets/digital-tech-logo.jpg" />
-  <link rel="stylesheet" href="styles.css?v=20261220" />
-  <link rel="stylesheet" href="mobile.css?v=20261220" />
+  <link rel="stylesheet" href="styles.css?v=20261221b" />
+  <link rel="stylesheet" href="mobile.css?v=20261221b" />
 </head>
 <body>
   <div id="top-loading-bar" class="top-loading-bar" aria-hidden="true"></div>
@@ -605,9 +605,18 @@
       </div>
 
       <div class="student-nav-tabs" role="tablist">
-        <button type="button" class="stu-tab active" data-stu-tab="exam" data-i18n="stu_tab_exam">Take Exam</button>
-        <button type="button" class="stu-tab" data-stu-tab="results" data-i18n="stu_tab_results">My Results</button>
-        <button type="button" class="stu-tab" data-stu-tab="profile" data-i18n="stu_tab_profile">My Profile</button>
+        <button type="button" class="stu-tab active" data-stu-tab="exam">
+          <svg class="stu-tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          <span data-i18n="stu_tab_exam">Take Exam</span>
+        </button>
+        <button type="button" class="stu-tab" data-stu-tab="results">
+          <svg class="stu-tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <span data-i18n="stu_tab_results">My Results</span>
+        </button>
+        <button type="button" class="stu-tab" data-stu-tab="profile">
+          <svg class="stu-tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+          <span data-i18n="stu_tab_profile">My Profile</span>
+        </button>
       </div>
 
       <div class="topbar-right">
@@ -652,31 +661,31 @@
       </div>
 
       <nav class="sidebar-nav" aria-label="Main Navigation">
-        <button class="nav-item active" data-view="dashboard">
+        <button class="nav-item active" data-view="dashboard" data-mobile-label="Home">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
           <span data-i18n="nav_dashboard">Dashboard</span>
         </button>
-        <button class="nav-item" data-view="students">
+        <button class="nav-item" data-view="students" data-mobile-label="Students">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           <span data-i18n="nav_students">Students</span>
         </button>
-        <button class="nav-item" data-view="questions">
+        <button class="nav-item" data-view="questions" data-mobile-label="Bank">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
           <span data-i18n="nav_questions">Question Bank</span>
         </button>
-        <button class="nav-item" data-view="exam">
+        <button class="nav-item" data-view="exam" data-mobile-label="Exam">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
           <span data-i18n="nav_exam">Conduct Exam</span>
         </button>
-        <button class="nav-item" data-view="results">
+        <button class="nav-item" data-view="results" data-mobile-label="Results">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
           <span data-i18n="nav_results">Result Reports</span>
         </button>
-        <button class="nav-item" data-view="certificates">
+        <button class="nav-item" data-view="certificates" data-mobile-label="Certs">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
           <span data-i18n="nav_certificates">Certificates</span>
         </button>
-        <button class="nav-item" data-view="settings">
+        <button class="nav-item" data-view="settings" data-mobile-label="Settings">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span data-i18n="nav_settings">Exam Settings</span>
         </button>
@@ -1151,7 +1160,7 @@
               <div class="toolbar no-print">
                 <div class="btn-group" style="align-items:center;">
                   <span class="muted small">Format:</span>
-                  <select id="cert-template-select" style="width:auto;min-width:190px;">
+                  <select id="cert-template-select">
                     <option value="classic-gold">Classic Royal Gold</option>
                     <option value="executive-indigo">Modern Executive Indigo</option>
                     <option value="heritage-emerald">Academic Heritage Emerald</option>
@@ -1821,6 +1830,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261220" type="module"></script>
+  <script src="app.js?v=20261221b" type="module"></script>
 </body>
 </html>
