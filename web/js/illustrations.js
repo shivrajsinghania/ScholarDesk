@@ -1,84 +1,178 @@
 import { escapeHtml } from "./utils.js";
 
 export const HERO_WORKSTATION_SVG = `
-<div class="hero-laptop-wrap" aria-label="Digital Tech Computer Training Centre">
-  <div class="hero-laptop-logo-float brand-logo-slot">
-    <img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH" />
+<div class="dash-ad-billboard" role="region" aria-label="Digital Tech Commercial Showcase">
+  <div class="dash-ad-chrome">
+    <div class="dash-ad-chrome-left">
+      <span class="dash-ad-live-badge"><i aria-hidden="true"></i>FEATURED AD</span>
+      <span class="dash-ad-brand-mini"><span class="dt-brand-font">DIGITAL TECH</span> &bull; PATNA CITY</span>
+    </div>
+    <div class="dash-ad-chrome-right">
+      <span class="dash-ad-iso-chip">ISO 9001:2015 CERTIFIED</span>
+      <span class="dash-ad-helpline-chip">&#9742; +91 9504977955</span>
+    </div>
   </div>
-  <div class="hero-laptop-lid">
-    <div class="hero-laptop-cam" aria-hidden="true"></div>
-    <div class="hero-ad-card">
-      <div class="hero-ad-topbar">
-        <span class="hero-ad-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="hero-ad-title">DIGITAL TECH &bull; LIVE LAB</span>
-        <span class="hero-ad-live-pill">LIVE</span>
+
+  <div class="dash-ad-viewport">
+    <!-- Slide 1: Futuristic Tech Editorial (Real Studio Visual) -->
+    <div class="dash-ad-slide das-1 das-photo-slide">
+      <img class="das-bg-photo" src="/assets/ads/ad-dash-tech.jpg" alt="" aria-hidden="true" decoding="async" />
+      <div class="das-scrim das-scrim-navy" aria-hidden="true"></div>
+      <div class="das-overlay-content">
+        <span class="das-kicker gold">ADMISSIONS OPEN &bull; 2026 BATCH</span>
+        <h3 class="das-headline">Build Your <span>Tech Career</span> with Practical Mastery</h3>
+        <p class="das-sub">100% Hands-on Computer Lab at <span class="dt-brand-font">DIGITAL TECH</span> &bull; Guided by Director Suraj Kumar Jaiswal.</p>
+        <div class="das-course-row">
+          <span class="das-course-chip"><strong>ADCA</strong> 12 Months</span>
+          <span class="das-course-chip"><strong>Tally Prime</strong> + GST</span>
+          <span class="das-course-chip"><strong>Python</strong> &amp; Coding</span>
+          <span class="das-course-chip"><strong>DCA</strong> &amp; Typing</span>
+        </div>
       </div>
-      <div class="hero-ad-screen">
-        <div class="hero-ad-slide ad-s1">
-          <span class="ad-badge">ADMISSIONS OPEN</span>
-          <strong>ADCA &bull; DCA &bull; Tally Prime</strong>
-          <small>Python &bull; Typing &bull; Practical Lab</small>
-          <div class="ad-tags"><span>ISO 9001:2015</span><span>Job-Ready</span></div>
+    </div>
+
+    <!-- Slide 2: Bold Hardware & Gaming Showroom Poster -->
+    <div class="dash-ad-slide das-2">
+      <div class="das-showroom-stripe" aria-hidden="true"></div>
+      <div class="das-content-grid">
+        <div class="das-copy">
+          <span class="das-kicker cyan">HARDWARE &amp; GAMING HUB</span>
+          <h3 class="das-headline">Custom <span>Gaming PCs</span>, Laptops &amp; Pro Repairs</h3>
+          <p class="das-sub">Complete IT Solutions under one roof &mdash; Desktop Sales, Custom Gaming Rigs, Printers, Original Spares &amp; Fast Servicing.</p>
+          <div class="das-spec-row">
+            <span>Desktop &amp; Laptop</span>
+            <span>Gaming Assembly</span>
+            <span>Printer &amp; Spares</span>
+            <span>Best City Price</span>
+          </div>
         </div>
-        <div class="hero-ad-slide ad-s2">
-          <span class="ad-badge green">SMART MCQ PORTAL</span>
-          <strong>Live LAN Examinations</strong>
-          <small>Instant Results &amp; Auto Grading</small>
-          <div class="ad-tags"><span>AI Studio</span><span>Live Score</span></div>
+        <div class="das-visual-hardware">
+          <div class="das-hw-glow" aria-hidden="true"></div>
+          <img src="/assets/banner/hardware-cluster.png" alt="Desktop, Gaming PC, Laptop, Monitor, Printer and Components" decoding="async" />
         </div>
-        <div class="hero-ad-slide ad-s3">
-          <span class="ad-badge gold">OFFICIAL CREDENTIALS</span>
-          <strong>Certificates &amp; PVC IDs</strong>
-          <small>Simli, Patna City &bull; Skill Assessment</small>
-          <div class="ad-tags"><span>CR80 PVC</span><span>Print &amp; PNG</span></div>
+      </div>
+    </div>
+
+    <!-- Slide 3: Luxury Gold & Emerald Certification Editorial (Real Studio Visual) -->
+    <div class="dash-ad-slide das-3 das-photo-slide">
+      <img class="das-bg-photo" src="/assets/ads/ad-dash-cert.jpg" alt="" aria-hidden="true" decoding="async" />
+      <div class="das-scrim das-scrim-emerald" aria-hidden="true"></div>
+      <div class="das-overlay-content">
+        <span class="das-kicker emerald">ISO 9001:2015 CERTIFIED ASSESSMENT</span>
+        <h3 class="das-headline">Smart <span>MCQ Exams</span> &amp; Verified Credentials</h3>
+        <p class="das-sub">Automated LAN &amp; Online Testing, AI Question Generator, Instant Merit Reports &amp; Official CR80 PVC Student ID Cards.</p>
+        <div class="das-spec-row">
+          <span>AI Question Generator</span>
+          <span>Instant Auto-Grading</span>
+          <span>CR80 PVC IDs</span>
+          <span>Print-Ready Certs</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 4: Official Multi-Brand Partner & Trust Strip -->
+    <div class="dash-ad-slide das-4">
+      <div class="das-printed-waves" aria-hidden="true"></div>
+      <div class="das-content-grid das-trust-layout">
+        <div class="das-copy">
+          <span class="das-kicker gold">AUTHORIZED IT &amp; TRAINING PARTNER</span>
+          <h3 class="das-headline"><span class="dt-brand-font">DIGITAL TECH</span> <span>Computer Training Centre</span></h3>
+          <p class="das-sub">Simli, Opposite SBI Bank, Maharani Mandir Lane, Patna City, Patna-8<br /><strong>Director: Suraj Kumar Jaiswal</strong></p>
+          <div class="das-brands-ribbon">
+            <img src="/assets/banner/brands/dell.png" alt="Dell" decoding="async" />
+            <img src="/assets/banner/brands/hp.png" alt="HP" decoding="async" />
+            <img src="/assets/banner/brands/ryzen.png" alt="AMD Ryzen" decoding="async" />
+            <img src="/assets/banner/brands/nvidia.png" alt="NVIDIA" decoding="async" />
+            <img src="/assets/banner/brands/logitech.png" alt="Logitech" decoding="async" />
+            <img src="/assets/banner/brands/zebronics.png" alt="Zebronics" decoding="async" />
+            <img src="/assets/banner/brands/frontech.png" alt="Frontech" decoding="async" />
+            <img src="/assets/banner/brands/prodot.png" alt="ProDot" decoding="async" />
+            <img src="/assets/banner/brands/consistent.png" alt="Consistent" decoding="async" />
+          </div>
+        </div>
+        <div class="das-iso-seal-wrap">
+          <img src="/assets/banner/iso-9001-certified-badge.png" alt="ISO 9001:2015 Certified" decoding="async" />
         </div>
       </div>
     </div>
   </div>
-  <div class="hero-laptop-base" aria-hidden="true">
-    <div class="hero-laptop-notch"></div>
+
+  <div class="dash-ad-progress" aria-hidden="true">
+    <span class="dap-seg s1"><i></i></span>
+    <span class="dap-seg s2"><i></i></span>
+    <span class="dap-seg s3"><i></i></span>
+    <span class="dap-seg s4"><i></i></span>
   </div>
 </div>
 `;
 
 export const LOGIN_PORTAL_SVG = `
-<svg class="login-edu-svg" viewBox="0 0 380 215" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <ellipse cx="190" cy="115" rx="160" ry="86" fill="rgba(255,255,255,0.08)"/>
-  <circle cx="60" cy="58" r="26" fill="rgba(59,130,246,0.22)"/>
-  <circle cx="322" cy="162" r="24" fill="rgba(16,185,129,0.20)"/>
+<div class="lp-ad-stage" role="region" aria-label="Digital Tech Printed Advertisement">
+  <div class="lp-ad-badge-bar">
+    <span class="lp-ad-tag">OFFICIAL AD</span>
+    <span class="lp-ad-director">Director: Suraj Kumar Jaiswal</span>
+  </div>
 
-  <!-- Central Desk / Tablet Exam Interface -->
-  <rect x="78" y="30" width="224" height="145" rx="16" fill="#ffffff" stroke="rgba(147,197,253,0.45)" stroke-width="2"/>
-  <rect x="92" y="45" width="90" height="10" rx="5" fill="#0f172a" opacity="0.8"/>
-  <rect x="92" y="61" width="136" height="6" rx="3" fill="#94a3b8" opacity="0.6"/>
+  <div class="lp-ad-slides">
+    <!-- Scene 1: Real Photographic Lab Brochure Ad -->
+    <div class="lp-ad-slide lp-s1 lp-photo-slide">
+      <img class="lp-bg-photo" src="/assets/ads/ad-landing-lab.jpg" alt="Digital Tech Computer Lab" decoding="async" />
+      <div class="lp-photo-scrim" aria-hidden="true"></div>
+      <div class="lp-s1-photo-copy">
+        <span class="lp-ribbon-gold">ADMISSIONS OPEN &bull; 2026 BATCH</span>
+        <strong class="lp-s1-title">Job-Ready Computer Courses &amp; Practical Lab</strong>
+        <div class="lp-mini-tags">
+          <span>ADCA</span><span>DCA</span><span>Tally Prime</span><span>Python</span><span>Typing</span>
+        </div>
+        <small class="lp-s1-sub">100% Practical Classes &bull; Instant MCQ Results &bull; ISO Verified Certificate</small>
+      </div>
+    </div>
 
-  <!-- Interactive MCQ Pill Rows -->
-  <rect x="92" y="79" width="196" height="22" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.4"/>
-  <circle cx="107" cy="90" r="6" fill="#2563eb"/>
-  <path d="M104.5 90.2l1.8 1.8 3.6-3.7" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="121" y="87" width="102" height="6" rx="3" fill="#1d4ed8"/>
+    <!-- Scene 2: Printed Hardware & Gaming Showroom Poster -->
+    <div class="lp-ad-slide lp-s2">
+      <div class="lp-s2-hero">
+        <div class="lp-s2-copy">
+          <span class="lp-ribbon-gold">DEALS IN: DESKTOP, LAPTOP &amp; PRINTER</span>
+          <strong class="lp-s2-title">Sales, Spare, Repair &amp; Custom Gaming Systems</strong>
+          <small class="lp-s2-foot">Genuine IT Hardware &bull; Fast Lab Servicing &bull; Best Patna City Rates</small>
+        </div>
+        <div class="lp-s2-art">
+          <img src="/assets/banner/hardware-cluster.png" alt="Desktop, Laptop, Monitor, Printer and Gaming PC" decoding="async" />
+        </div>
+      </div>
+    </div>
 
-  <rect x="92" y="108" width="196" height="22" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
-  <circle cx="107" cy="119" r="6" fill="#e2e8f0"/>
-  <rect x="121" y="116" width="84" height="6" rx="3" fill="#94a3b8"/>
+    <!-- Scene 3: Clean Bright Multi-Brand Authorized Dealer Showcase -->
+    <div class="lp-ad-slide lp-s3">
+      <div class="lp-s3-wrap">
+        <div class="lp-s3-head">
+          <div>
+            <span class="lp-ribbon-navy">AUTHORIZED HARDWARE &amp; TRAINING HUB</span>
+            <strong class="lp-s3-title">100% Genuine Brands &amp; Custom PC Assembly</strong>
+          </div>
+          <img class="lp-s3-iso" src="/assets/banner/iso-9001-certified-badge.png" alt="ISO 9001:2015" decoding="async" />
+        </div>
+        <div class="lp-brand-grid">
+          <img src="/assets/banner/brands/dell.png" alt="Dell" decoding="async" />
+          <img src="/assets/banner/brands/hp.png" alt="HP" decoding="async" />
+          <img src="/assets/banner/brands/ryzen.png" alt="AMD Ryzen" decoding="async" />
+          <img src="/assets/banner/brands/nvidia.png" alt="NVIDIA" decoding="async" />
+          <img src="/assets/banner/brands/logitech.png" alt="Logitech" decoding="async" />
+          <img src="/assets/banner/brands/zebronics.png" alt="Zebronics" decoding="async" />
+          <img src="/assets/banner/brands/frontech.png" alt="Frontech" decoding="async" />
+          <img src="/assets/banner/brands/prodot.png" alt="ProDot" decoding="async" />
+          <img src="/assets/banner/brands/consistent.png" alt="Consistent" decoding="async" />
+        </div>
+      </div>
+    </div>
+  </div>
 
-  <rect x="92" y="137" width="196" height="22" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
-  <circle cx="107" cy="148" r="6" fill="#e2e8f0"/>
-  <rect x="121" y="145" width="118" height="6" rx="3" fill="#94a3b8"/>
-
-  <!-- Floating Timer Pill -->
-  <rect x="22" y="104" width="86" height="34" rx="17" fill="#ffffff"/>
-  <circle cx="40" cy="121" r="9" fill="#fef3c7"/>
-  <path d="M40 116v5l3.2 2" stroke="#d97706" stroke-width="1.8" stroke-linecap="round"/>
-  <rect x="55" y="118" width="40" height="6" rx="3" fill="#0f172a" opacity="0.78"/>
-
-  <!-- Floating Certificate Medal -->
-  <rect x="274" y="42" width="84" height="44" rx="12" fill="#ffffff"/>
-  <circle cx="295" cy="64" r="11" fill="#d1fae5"/>
-  <path d="M291 64l3 3 5.5-5.5" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="312" y="57" width="34" height="6" rx="3" fill="#0f172a" opacity="0.8"/>
-  <rect x="312" y="67" width="24" height="5" rx="2.5" fill="#10b981"/>
-</svg>
+  <div class="lp-ad-progress" aria-hidden="true">
+    <span class="lp-prog p1"><i></i></span>
+    <span class="lp-prog p2"><i></i></span>
+    <span class="lp-prog p3"><i></i></span>
+  </div>
+</div>
 `;
 
 export function emptyStateSvg(kind = "default") {

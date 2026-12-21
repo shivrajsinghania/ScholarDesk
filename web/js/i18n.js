@@ -28,7 +28,7 @@ export const I18N = {
     hero_title: "Smart Computerized Exams & Skill Evaluation",
     hero_sub: "Run timed MCQ assessments online or across your institute, track student mastery, generate AI question banks, and issue verified certificates.",
     hero_cta_exam: "Conduct Exam",
-    hero_cta_ai: "AI Question Studio",
+    hero_cta_ai: "AI Question Generator",
     wf_title: "4-Step Exam Lifecycle",
     wf_sub: "Everything needed to run an institute examination",
     wf_1_title: "Register Students",

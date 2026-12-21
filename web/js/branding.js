@@ -84,9 +84,9 @@ export function applyGlobalBranding(b = {}) {
 
   if ($("login-software-title")) $("login-software-title").textContent = split.main;
   if ($("login-institute-name")) $("login-institute-name").textContent = subLabel;
-  if ($("login-showcase-institute")) $("login-showcase-institute").textContent = instName;
+  if ($("login-showcase-institute")) $("login-showcase-institute").textContent = split.main;
   if ($("dash-hero-institute")) $("dash-hero-institute").textContent = instName;
-  if ($("admin-showcase-institute")) $("admin-showcase-institute").textContent = instName;
+  if ($("admin-showcase-institute")) $("admin-showcase-institute").textContent = split.main;
 
   if ($("sidebar-title")) $("sidebar-title").textContent = split.main;
   if ($("sidebar-subtitle")) $("sidebar-subtitle").textContent = subLabel;

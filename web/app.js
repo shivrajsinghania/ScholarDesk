@@ -1776,6 +1776,34 @@ document.addEventListener("DOMContentLoaded", async () => {
   if ($("admin-illustration-slot")) $("admin-illustration-slot").innerHTML = LOGIN_PORTAL_SVG;
   if ($("dash-hero-art")) $("dash-hero-art").innerHTML = HERO_WORKSTATION_SVG;
 
+  // Welcome Pamphlet Modal (appears on PWA / website open; user clicks X or Continue to start)
+  const welcomePamphlet = $("dt-welcome-pamphlet");
+  const dismissPamphlet = () => {
+    if (!welcomePamphlet) return;
+    welcomePamphlet.classList.add("hidden");
+  };
+  if ($("btn-close-pamphlet")) $("btn-close-pamphlet").addEventListener("click", dismissPamphlet);
+  if ($("btn-pamphlet-enter")) $("btn-pamphlet-enter").addEventListener("click", dismissPamphlet);
+  if (welcomePamphlet) {
+    welcomePamphlet.addEventListener("click", (e) => {
+      if (e.target === welcomePamphlet) dismissPamphlet();
+    });
+  }
+
+  // Press-and-hold on ads pauses animation (plain hover never pauses)
+  const bindHoldPause = (selector) => {
+    document.querySelectorAll(selector).forEach((el) => {
+      const startHold = () => el.classList.add("is-holding");
+      const endHold = () => el.classList.remove("is-holding");
+      el.addEventListener("pointerdown", startHold);
+      el.addEventListener("pointerup", endHold);
+      el.addEventListener("pointercancel", endHold);
+      el.addEventListener("pointerleave", endHold);
+    });
+  };
+  bindHoldPause(".dash-ad-billboard");
+  bindHoldPause(".lp-ad-stage");
+
   initLanguage();
   startClock();
   applyGlobalBranding(getCachedBranding() || {});

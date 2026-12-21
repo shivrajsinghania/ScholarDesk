@@ -99,23 +99,25 @@
   .auth-showcase-shell .login-card { order: -1; }
 
   .edu-hero-card {
-    grid-template-columns: 1fr;
-    padding: 1.35rem;
+    padding: 1.2rem;
   }
-  /* FIX: .edu-hero-visual is CSS Grid, so collapse columns instead of flex-direction */
-  .edu-hero-visual {
-    display: grid;
-    grid-template-columns: 1fr;
-    justify-items: center;
-    gap: 0.85rem;
+  .edu-hero-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lan-inline-bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .edu-hero-bottom {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .edu-hero-actions {
+    flex-wrap: wrap;
   }
   .hero-float-stack {
-    position: static;
-    transform: none;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-    margin-top: 0;
+    justify-content: flex-start;
     width: 100%;
   }
   .dash-analytics-grid { grid-template-columns: 1fr; }
@@ -359,8 +361,9 @@
   }
   .card-3d-stage {
     max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    overflow: hidden;
+    padding: 0.25rem 0;
   }
 
   /* Toasts cleanly float ABOVE the bottom navigation dock */
@@ -652,9 +655,9 @@
     height: 9.4cqi !important;
   }
   .idcard-brand-text h2 {
-    font-size: 3.9cqi !important;
-    letter-spacing: 0.08em !important;
-    line-height: 1.05 !important;
+    font-size: 4.2cqi !important;
+    letter-spacing: 0.05em !important;
+    line-height: 1.04 !important;
   }
   .idcard-brand-text .brand-lockup span {
     font-size: 1.45cqi !important;
@@ -753,109 +756,158 @@
     width: 100%;
     max-width: 900px;
     margin-inline: auto;
-    container-type: inline-size;
+    aspect-ratio: 297 / 210;
+    position: relative;
   }
   .certificate-sheet {
     aspect-ratio: 297 / 210;
-    width: 100%;
-    padding: 2.2cqi !important;
-    border-radius: 2cqi !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    padding: 2cqi !important;
+    border-radius: 1.8cqi !important;
     overflow: hidden;
+    container-type: inline-size;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .cert-outer-frame {
+    flex: 1 1 auto !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    padding: 0.9cqi !important;
+    display: flex !important;
+    flex-direction: column !important;
+    border-width: max(1.5px, 0.35cqi) !important;
   }
   .cert-inner-frame {
+    flex: 1 1 auto !important;
     min-height: 0 !important;
     height: 100% !important;
-    padding: 2.5cqi 3.4cqi !important;
+    padding: 2cqi 2.8cqi !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
-    border-width: max(1px, 0.3cqi) !important;
+    border-width: max(1px, 0.25cqi) !important;
+  }
+  .cert-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.35cqi;
+  }
+  .cert-empty-state {
+    margin: auto !important;
+    padding: 2cqi !important;
+    font-size: 2.3cqi !important;
+    line-height: 1.35 !important;
   }
   .cert-top-row {
     display: flex !important;
     justify-content: space-between !important;
     flex-wrap: nowrap !important;
-    gap: 1.2cqi !important;
-    font-size: 1.45cqi !important;
-    margin-bottom: 0.6cqi !important;
+    gap: 1cqi !important;
+    font-size: 1.35cqi !important;
+    margin-bottom: 0.3cqi !important;
   }
   .cert-seal-header {
-    grid-template-columns: 10.5cqi 1fr 10.5cqi !important;
-    gap: 1.6cqi !important;
+    display: grid !important;
+    grid-template-columns: 9.5cqi 1fr 9.5cqi !important;
+    gap: 1.4cqi !important;
     text-align: center !important;
     align-items: center !important;
   }
   .cert-logo-box,
   .cert-inst-logo,
   .cert-iso-slot .iso-seal-svg {
-    width: 9.2cqi !important;
-    height: 9.2cqi !important;
+    width: 8.6cqi !important;
+    height: 8.6cqi !important;
     aspect-ratio: 1 / 1 !important;
     object-fit: contain !important;
-    padding: 0.45cqi !important;
-    border-radius: 1.4cqi !important;
+    padding: 0.4cqi !important;
+    border-radius: 1.2cqi !important;
     margin: 0 auto !important;
     display: block !important;
   }
-  .cert-kicker { font-size: 1.2cqi !important; letter-spacing: 0.12em !important; }
+  .cert-kicker { font-size: 1.15cqi !important; letter-spacing: 0.1em !important; margin: 0 !important; }
   .cert-institute {
-    font-size: 3.4cqi !important;
-    letter-spacing: 0.08em !important;
-    line-height: 1.08 !important;
+    font-size: 3.15cqi !important;
+    letter-spacing: 0.06em !important;
+    line-height: 1.05 !important;
+    margin: 0 !important;
   }
   .cert-institute-sub {
+    font-size: 1.05cqi !important;
+    letter-spacing: 0.1em !important;
+    margin: 0.15cqi 0 0 !important;
+  }
+  .cert-tagline {
     font-size: 1.1cqi !important;
-    letter-spacing: 0.12em !important;
+    margin: 0.15cqi 0 0 !important;
   }
   .cert-title {
-    font-size: 2.3cqi !important;
-    margin: 0.5cqi 0 !important;
+    font-size: 2.15cqi !important;
+    margin: 0.35cqi 0 0.15cqi !important;
+    line-height: 1.1 !important;
   }
   .cert-student {
-    font-size: 3.5cqi !important;
-    padding: 0 1.8cqi 0.35cqi !important;
-    margin: 0.3cqi auto !important;
+    font-size: 3.2cqi !important;
+    padding: 0 1.6cqi 0.25cqi !important;
+    margin: 0.2cqi auto !important;
+    line-height: 1.1 !important;
   }
   .cert-body {
-    font-size: 1.55cqi !important;
-    line-height: 1.4 !important;
-    max-width: 88% !important;
-    margin: 0.4cqi auto 0.8cqi !important;
+    font-size: 1.45cqi !important;
+    line-height: 1.32 !important;
+    max-width: 90% !important;
+    margin: 0.25cqi auto 0.5cqi !important;
   }
   .cert-meta-row,
   .cert-meta-row.cert-meta-3 {
+    display: grid !important;
     grid-template-columns: repeat(3, 1fr) !important;
-    gap: 1.1cqi !important;
-    font-size: 1.4cqi !important;
-    padding: 0.7cqi 1cqi !important;
+    gap: 0.9cqi !important;
+    font-size: 1.3cqi !important;
+    padding: 0.55cqi 0.9cqi !important;
     text-align: center !important;
+    margin: 0.25cqi 0 !important;
   }
   .cert-sign-row {
     display: flex !important;
     justify-content: space-between !important;
     align-items: flex-end !important;
     flex-wrap: nowrap !important;
-    gap: 1.5cqi !important;
-    margin-top: 0.8cqi !important;
+    gap: 1.2cqi !important;
+    margin-top: 0.45cqi !important;
   }
   .sign-line {
     width: 19cqi !important;
     min-width: 0 !important;
-    font-size: 1.3cqi !important;
-    padding-top: 0.45cqi !important;
+    font-size: 1.2cqi !important;
+    padding-top: 0.35cqi !important;
   }
   .cert-gold-stamp {
-    width: 8.8cqi !important;
-    height: 8.8cqi !important;
-    font-size: 1cqi !important;
+    width: 8.2cqi !important;
+    height: 8.2cqi !important;
+    font-size: 0.95cqi !important;
     flex-shrink: 0 !important;
   }
   .cert-sign-img {
-    max-height: 5.5cqi !important;
-    max-width: 18cqi !important;
+    max-height: 5cqi !important;
+    max-width: 17cqi !important;
   }
-  .cert-wave-top { height: 10cqi !important; }
-  .cert-wave-bottom { height: 11cqi !important; }
+  .cert-back-inner {
+    gap: 1cqi !important;
+    padding: 1.5cqi !important;
+    font-size: 1.5cqi !important;
+  }
+  .cert-back-inner h3,
+  .cert-back-inner h4 { font-size: 2.2cqi !important; margin: 0 !important; }
+  .cert-back-inner p { font-size: 1.35cqi !important; margin: 0 !important; }
+  .cert-wave-top { height: 9cqi !important; }
+  .cert-wave-bottom { height: 10cqi !important; }
 }
 
 /* ==================== SMALL PHONES (<= 640px) ==================== */
@@ -988,11 +1040,51 @@
     font-size: 0.74rem;
   }
   .edu-hero-card {
-    padding: 1.1rem;
+    padding: 0.95rem;
     border-radius: 18px;
+    gap: 0.78rem;
   }
-  .edu-hero-title { font-size: 1.28rem; }
-  .edu-hero-sub { font-size: 0.84rem; }
+  .edu-hero-title { font-size: 1.18rem; }
+  .edu-hero-sub { font-size: 0.78rem; }
+  .dash-ad-chrome {
+    padding: 0.34rem 0.6rem;
+    flex-wrap: nowrap;
+  }
+  .dash-ad-brand-mini { font-size: 0.66rem; }
+  .dash-ad-iso-chip { display: none; }
+  .dash-ad-helpline-chip { font-size: 0.62rem; padding: 0.12rem 0.44rem; white-space: nowrap; }
+  .dash-ad-viewport { height: 248px; }
+  .dash-ad-slide { padding: 0.78rem 0.85rem; align-items: center; }
+  .das-overlay-content { max-width: 100%; gap: 0.34rem; }
+  .das-scrim-navy { background: linear-gradient(180deg, rgba(6, 17, 46, 0.84) 0%, rgba(8, 25, 68, 0.82) 100%); }
+  .das-scrim-emerald { background: linear-gradient(180deg, rgba(5, 31, 43, 0.84) 0%, rgba(7, 46, 63, 0.82) 100%); }
+  .das-content-grid,
+  .das-content-grid.das-trust-layout {
+    grid-template-columns: 1fr;
+    gap: 0.45rem;
+  }
+  .das-visual-hardware {
+    display: flex !important;
+    height: 76px;
+  }
+  .das-visual-hardware img { max-height: 74px; }
+  .das-iso-seal-wrap { display: none !important; }
+  .das-kicker { font-size: 0.56rem; padding: 0.12rem 0.46rem; }
+  .das-headline { font-size: 1.04rem; line-height: 1.16; }
+  .das-sub {
+    font-size: 0.72rem;
+    line-height: 1.32;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .das-course-row,
+  .das-spec-row { gap: 0.28rem; }
+  .das-course-chip,
+  .das-spec-row span { font-size: 0.62rem; padding: 0.14rem 0.42rem; }
+  .das-brands-ribbon { gap: 0.3rem; padding: 0.3rem 0.45rem; justify-content: center; }
+  .das-brands-ribbon img { height: 13px; max-width: 44px; }
   .edu-hero-actions {
     flex-direction: column;
     align-items: stretch;
@@ -1001,13 +1093,35 @@
   .lan-inline-bar {
     flex-direction: column;
     align-items: stretch;
-    gap: 0.5rem;
+    gap: 0.45rem;
   }
   .lan-inline-bar code {
+    max-width: 100%;
     word-break: break-all;
-    font-size: 0.78rem;
+    white-space: normal;
+    font-size: 0.76rem;
     text-align: center;
   }
+  /* Welcome Pamphlet Mobile Layout */
+  .dt-pamphlet-backdrop { padding: 0.45rem; }
+  .dt-pamphlet-card { max-height: 94dvh; border-radius: 16px; }
+  .dt-pamphlet-hero { min-height: 142px; }
+  .dt-pamphlet-hero-inner { padding: 0.85rem 2.7rem 0.85rem 0.85rem; }
+  .dt-pamphlet-top-row { flex-wrap: wrap; gap: 0.55rem; }
+  .dt-pamphlet-logo { width: 52px; height: 52px; }
+  .dt-pamphlet-iso { width: 52px; height: 52px; }
+  .dt-pamphlet-title { font-size: 1.7rem; }
+  .dt-pamphlet-sub { font-size: 0.8rem; }
+  .dt-pamphlet-pills .p-pill { font-size: 0.7rem; }
+  .dt-pamphlet-body { grid-template-columns: 1fr; padding: 0.75rem; gap: 0.75rem; }
+  .dt-course-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.48rem; }
+  .dt-ccard strong { font-size: 0.88rem; }
+  .dt-ccard small { font-size: 0.75rem; }
+  .dt-pamphlet-addr { font-size: 0.82rem; }
+  .dt-pamphlet-brands { justify-content: center; padding: 0.45rem 0.65rem; }
+  .dt-pamphlet-brands img { height: 16px; max-width: 50px; }
+  .dt-pamphlet-footer { flex-direction: column; align-items: stretch; text-align: center; padding: 0.7rem 0.85rem; }
+  .dt-pamphlet-enter-btn { width: 100%; font-size: 0.92rem; }
   .workflow-grid,
   .subject-cards-grid,
   .subject-catalog-grid {

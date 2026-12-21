@@ -12,13 +12,145 @@
   <link rel="icon" type="image/png" href="/assets/icon-192.png" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="preload" as="image" href="/assets/digital-tech-logo.jpg" />
-  <link rel="stylesheet" href="styles.css?v=20261221d" />
-  <link rel="stylesheet" href="mobile.css?v=20261221b" />
+  <link rel="stylesheet" href="styles.css?v=20261221h" />
+  <link rel="stylesheet" href="mobile.css?v=20261221f" />
 </head>
 <body>
   <div id="top-loading-bar" class="top-loading-bar" aria-hidden="true"></div>
   <div id="print-sandbox" class="print-sandbox" aria-hidden="true"></div>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Digital Tech Official Welcome Pamphlet Popup (Appears on PWA / Site Open) -->
+  <div id="dt-welcome-pamphlet" class="modal-backdrop dt-pamphlet-backdrop" role="dialog" aria-modal="true" aria-label="Digital Tech Computer Training Centre Pamphlet">
+    <div class="dt-pamphlet-card">
+      <button type="button" id="btn-close-pamphlet" class="dt-pamphlet-close" aria-label="Close Pamphlet">&times;</button>
+
+      <!-- Full-Color Printed Studio Header -->
+      <div class="dt-pamphlet-hero">
+        <img class="dt-pamphlet-hero-bg" src="/assets/ads/ad-pamphlet-hero.jpg" alt="" aria-hidden="true" />
+        <div class="dt-pamphlet-hero-scrim" aria-hidden="true"></div>
+        <div class="dt-pamphlet-hero-inner">
+          <div class="dt-pamphlet-top-row">
+            <div class="dt-pamphlet-logo brand-logo-slot">
+              <img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH Logo" />
+            </div>
+            <div class="dt-pamphlet-brand-block">
+              <span class="dt-pamphlet-ribbon">ADMISSIONS OPEN &bull; 2026 BATCH</span>
+              <h2 class="dt-pamphlet-title dt-brand-font">DIGITAL TECH</h2>
+              <div class="dt-pamphlet-sub">COMPUTER TRAINING CENTRE</div>
+              <div class="dt-pamphlet-pills">
+                <span class="p-pill navy">Computer Education</span>
+                <span class="p-pill cyan">Skill Assessment</span>
+                <span class="p-pill gold">Verified Certification</span>
+              </div>
+            </div>
+            <div class="dt-pamphlet-iso">
+              <img src="/assets/banner/iso-9001-certified-badge.png" alt="ISO 9001:2015 Certified" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2-Column Printed Brochure Body -->
+      <div class="dt-pamphlet-body">
+        <div class="dt-pamphlet-col courses-col">
+          <div class="dt-pamphlet-sec-head">
+            <div class="dt-pamphlet-sec-badge blue">JOB-READY COMPUTER COURSES</div>
+            <span class="dt-pamphlet-offer-tag">FREE DEMO CLASS</span>
+          </div>
+          <div class="dt-course-cards">
+            <div class="dt-ccard c-blue">
+              <div class="dt-ccard-top">
+                <span class="dt-ccard-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+                <span class="dt-ccard-dur">12M</span>
+              </div>
+              <strong>ADCA Diploma</strong>
+              <small>Office, Tally, DTP, Web</small>
+            </div>
+            <div class="dt-ccard c-cyan">
+              <div class="dt-ccard-top">
+                <span class="dt-ccard-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></span>
+                <span class="dt-ccard-dur">6M</span>
+              </div>
+              <strong>DCA Foundation</strong>
+              <small>MS Office &amp; Internet Lab</small>
+            </div>
+            <div class="dt-ccard c-emerald">
+              <div class="dt-ccard-top">
+                <span class="dt-ccard-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h8M8 14h4M8 18h4"/></svg></span>
+                <span class="dt-ccard-dur">GST</span>
+              </div>
+              <strong>Tally Prime</strong>
+              <small>Accounting, Billing, Payroll</small>
+            </div>
+            <div class="dt-ccard c-violet">
+              <div class="dt-ccard-top">
+                <span class="dt-ccard-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span>
+                <span class="dt-ccard-dur">CODE</span>
+              </div>
+              <strong>Python &amp; IT</strong>
+              <small>Coding, Logic &amp; Projects</small>
+            </div>
+            <div class="dt-ccard c-amber">
+              <div class="dt-ccard-top">
+                <span class="dt-ccard-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 15h10"/></svg></span>
+                <span class="dt-ccard-dur">GOVT</span>
+              </div>
+              <strong>Hi / En Typing</strong>
+              <small>Exam Speed &amp; Accuracy</small>
+            </div>
+            <div class="dt-ccard c-rose">
+              <div class="dt-ccard-top">
+                <span class="dt-ccard-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg></span>
+                <span class="dt-ccard-dur">DTP</span>
+              </div>
+              <strong>DTP &amp; Design</strong>
+              <small>Photoshop, Corel, Print</small>
+            </div>
+          </div>
+          <div class="dt-pamphlet-highlights">
+            <span>&#10003; 100% Practical Lab</span>
+            <span>&#10003; Smart LAN MCQ</span>
+            <span>&#10003; ISO Cert &amp; PVC ID</span>
+          </div>
+        </div>
+
+        <div class="dt-pamphlet-col hardware-col">
+          <div class="dt-pamphlet-sec-badge gold">DEALS IN: DESKTOP, LAPTOP &amp; PRINTER</div>
+          <div class="dt-pamphlet-hw-visual">
+            <img src="/assets/banner/hardware-cluster.png" alt="Desktop, Gaming PC, Laptop, Monitor, Printer and Hardware" />
+          </div>
+          <div class="dt-pamphlet-hw-strip">SALES &bull; SPARE &bull; REPAIR &bull; ASSEMBLE &amp; GAMING PC</div>
+          <div class="dt-pamphlet-director-card">
+            <div>
+              <small>DIRECTOR &amp; HEAD</small>
+              <strong>Suraj Kumar Jaiswal</strong>
+            </div>
+            <a class="dt-pamphlet-call" href="tel:+919504977955">&#9742; +91 9504977955</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Authorized Partner Brands Strip -->
+      <div class="dt-pamphlet-brands" aria-label="Authorized Hardware Brands">
+        <img src="/assets/banner/brands/consistent.png" alt="Consistent" />
+        <img src="/assets/banner/brands/frontech.png" alt="Frontech" />
+        <img src="/assets/banner/brands/dell.png" alt="Dell" />
+        <img src="/assets/banner/brands/prodot.png" alt="ProDot" />
+        <img src="/assets/banner/brands/hp.png" alt="HP" />
+        <img src="/assets/banner/brands/logitech.png" alt="Logitech" />
+        <img src="/assets/banner/brands/zebronics.png" alt="Zebronics" />
+        <img src="/assets/banner/brands/ryzen.png" alt="AMD Ryzen" />
+        <img src="/assets/banner/brands/nvidia.png" alt="NVIDIA" />
+      </div>
+
+      <!-- Deep Navy Printed Footer + Enter CTA -->
+      <div class="dt-pamphlet-footer">
+        <div class="dt-pamphlet-addr">&#128205; Simli, Opposite SBI Bank, Maharani Mandir Lane, Patna City, Patna-8</div>
+        <button type="button" id="btn-pamphlet-enter" class="btn btn-sm btn-gold dt-pamphlet-enter-btn">Continue to Portal &rarr;</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Confirmation Modal -->
   <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
@@ -340,35 +472,46 @@
     </div>
 
     <div class="auth-showcase-shell">
-      <aside class="auth-showcase-panel">
-        <div class="showcase-brand-row">
-          <div class="brand-badge lg brand-logo-slot"><img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH" /></div>
-          <div>
-            <span class="showcase-eyebrow">ISO 9001:2015 Certified Centre</span>
-            <strong id="login-showcase-institute">DIGITAL TECH</strong>
+      <aside class="auth-showcase-panel printed-ad-panel">
+        <div class="printed-ad-waves" aria-hidden="true"></div>
+
+        <div class="printed-ad-header">
+          <div class="printed-logo-ring brand-logo-slot">
+            <img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH" />
+          </div>
+          <div class="printed-brand-copy">
+            <h2 class="printed-brand-title" id="login-showcase-institute">DIGITAL TECH</h2>
+            <div class="printed-brand-sub">COMPUTER TRAINING CENTRE</div>
+            <div class="printed-brand-pills">
+              <span class="p-pill navy">Computer Education</span>
+              <span class="p-pill cyan">Skill Assessment</span>
+              <span class="p-pill gold">Verified Certification</span>
+            </div>
+          </div>
+          <div class="printed-iso-seal">
+            <img src="/assets/banner/iso-9001-certified-badge.png" alt="ISO 9001:2015 Certified" decoding="async" />
           </div>
         </div>
 
-        <div class="showcase-copy">
-          <h2>Examination, Results &amp; Certification Portal</h2>
-          <p id="login-showcase-tagline">Take computerized MCQ tests, check results, and download official Digital Tech certificates.</p>
+        <p id="login-showcase-tagline" class="printed-portal-strip">Examination, Results &amp; Certification Portal &bull; Computerized MCQ Platform</p>
+
+        <div id="login-illustration-slot" class="showcase-illustration printed-ad-slot"></div>
+
+        <div class="printed-brands-bar" aria-label="Partner Hardware Brands">
+          <img src="/assets/banner/brands/consistent.png" alt="Consistent" decoding="async" />
+          <img src="/assets/banner/brands/frontech.png" alt="Frontech" decoding="async" />
+          <img src="/assets/banner/brands/dell.png" alt="Dell" decoding="async" />
+          <img src="/assets/banner/brands/prodot.png" alt="ProDot" decoding="async" />
+          <img src="/assets/banner/brands/hp.png" alt="HP" decoding="async" />
+          <img src="/assets/banner/brands/logitech.png" alt="Logitech" decoding="async" />
+          <img src="/assets/banner/brands/zebronics.png" alt="Zebronics" decoding="async" />
+          <img src="/assets/banner/brands/ryzen.png" alt="AMD Ryzen" decoding="async" />
+          <img src="/assets/banner/brands/nvidia.png" alt="NVIDIA" decoding="async" />
         </div>
 
-        <div id="login-illustration-slot" class="showcase-illustration"></div>
-
-        <div class="showcase-features">
-          <div class="showcase-feat">
-            <span class="showcase-feat-dot"></span>
-            <span>Computerized MCQ Exams</span>
-          </div>
-          <div class="showcase-feat">
-            <span class="showcase-feat-dot"></span>
-            <span>Instant Results &amp; Certificates</span>
-          </div>
-        </div>
-
-        <div class="showcase-addr-strip">
-          Simli, Opposite SBI Bank, Maharani Mandir Lane, Patna City, Patna-8 &bull; +91 9504977955
+        <div class="printed-ad-footer">
+          <span class="printed-footer-addr">&#128205; Simli, Opposite SBI Bank, Maharani Mandir Lane, Patna City, Patna-8</span>
+          <span class="printed-footer-phone">&#9742; +91 9504977955</span>
         </div>
       </aside>
 
@@ -384,7 +527,7 @@
         <!-- Portal Chooser (Default First Screen with 2 Clear Portals) -->
         <div id="portal-chooser-panel" class="portal-chooser stack-md">
           <div class="portal-chooser-head">
-            <h2>Welcome to Digital Tech</h2>
+            <h2>Welcome to <span class="dt-brand-font">Digital Tech</span></h2>
             <p class="muted small">Choose your portal below to sign in and continue.</p>
           </div>
 
@@ -531,35 +674,46 @@
     </div>
 
     <div class="auth-showcase-shell">
-      <aside class="auth-showcase-panel">
-        <div class="showcase-brand-row">
-          <div class="brand-badge lg brand-logo-slot"><img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH" /></div>
-          <div>
-            <span class="showcase-eyebrow">Institute &amp; Educator Portal</span>
-            <strong id="admin-showcase-institute">DIGITAL TECH</strong>
+      <aside class="auth-showcase-panel printed-ad-panel">
+        <div class="printed-ad-waves" aria-hidden="true"></div>
+
+        <div class="printed-ad-header">
+          <div class="printed-logo-ring brand-logo-slot">
+            <img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH" />
+          </div>
+          <div class="printed-brand-copy">
+            <h2 class="printed-brand-title" id="admin-showcase-institute">DIGITAL TECH</h2>
+            <div class="printed-brand-sub">INSTITUTE &amp; EDUCATOR PORTAL</div>
+            <div class="printed-brand-pills">
+              <span class="p-pill navy">Question Bank</span>
+              <span class="p-pill cyan">AI MCQ Studio</span>
+              <span class="p-pill gold">Certificates &amp; IDs</span>
+            </div>
+          </div>
+          <div class="printed-iso-seal">
+            <img src="/assets/banner/iso-9001-certified-badge.png" alt="ISO 9001:2015 Certified" decoding="async" />
           </div>
         </div>
 
-        <div class="showcase-copy">
-          <h2>Manage Exams, Question Banks &amp; Certificates</h2>
-          <p>Centralized question bank, AI MCQ studio, live results analytics, and official certificates &amp; ID cards.</p>
+        <p class="printed-portal-strip">Manage Exams, Question Banks, Live Analytics &amp; Official PVC ID Cards</p>
+
+        <div id="admin-illustration-slot" class="showcase-illustration printed-ad-slot"></div>
+
+        <div class="printed-brands-bar" aria-label="Partner Hardware Brands">
+          <img src="/assets/banner/brands/consistent.png" alt="Consistent" decoding="async" />
+          <img src="/assets/banner/brands/frontech.png" alt="Frontech" decoding="async" />
+          <img src="/assets/banner/brands/dell.png" alt="Dell" decoding="async" />
+          <img src="/assets/banner/brands/prodot.png" alt="ProDot" decoding="async" />
+          <img src="/assets/banner/brands/hp.png" alt="HP" decoding="async" />
+          <img src="/assets/banner/brands/logitech.png" alt="Logitech" decoding="async" />
+          <img src="/assets/banner/brands/zebronics.png" alt="Zebronics" decoding="async" />
+          <img src="/assets/banner/brands/ryzen.png" alt="AMD Ryzen" decoding="async" />
+          <img src="/assets/banner/brands/nvidia.png" alt="NVIDIA" decoding="async" />
         </div>
 
-        <div id="admin-illustration-slot" class="showcase-illustration"></div>
-
-        <div class="showcase-features">
-          <div class="showcase-feat">
-            <span class="showcase-feat-dot"></span>
-            <span>Question Bank &amp; AI Studio</span>
-          </div>
-          <div class="showcase-feat">
-            <span class="showcase-feat-dot"></span>
-            <span>Official Certificates &amp; ID Cards</span>
-          </div>
-        </div>
-
-        <div class="showcase-addr-strip">
-          Simli, Opposite SBI Bank, Maharani Mandir Lane, Patna City, Patna-8 &bull; +91 9504977955
+        <div class="printed-ad-footer">
+          <span class="printed-footer-addr">&#128205; Simli, Opposite SBI Bank, Maharani Mandir Lane, Patna City, Patna-8</span>
+          <span class="printed-footer-phone">&#9742; +91 9504977955</span>
         </div>
       </aside>
 
@@ -722,19 +876,41 @@
         <section id="view-dashboard" class="view active">
           <!-- Academic Hero Showcase -->
           <div class="edu-hero-card">
-            <div class="edu-hero-content">
-              <div class="edu-hero-eyebrow">
-                <span class="hero-pill-tag" data-i18n="hero_badge">Interactive Assessment &amp; Lab Suite</span>
-                <span id="dash-hero-institute" class="hero-inst-chip">Digital Tech Computer Training Centre</span>
+            <!-- Top Row: Title on Left + Live Portal URL & Copy URL on Top-Right -->
+            <div class="edu-hero-top">
+              <div class="edu-hero-head">
+                <div class="edu-hero-eyebrow">
+                  <span class="hero-pill-tag" data-i18n="hero_badge">Interactive Assessment &amp; Lab Suite</span>
+                  <span id="dash-hero-institute" class="hero-inst-chip">Digital Tech Computer Training Centre</span>
+                </div>
+                <h2 class="edu-hero-title" data-i18n="hero_title">Smart Computerized Exams &amp; Skill Evaluation</h2>
+                <p id="dash-hero-tagline" class="edu-hero-sub" data-i18n="hero_sub">Run timed MCQ assessments across your entire institute LAN, track student mastery, generate AI question banks, and issue verified certificates.</p>
               </div>
-              <h2 class="edu-hero-title" data-i18n="hero_title">Smart Computerized Exams &amp; Skill Evaluation</h2>
-              <p id="dash-hero-tagline" class="edu-hero-sub" data-i18n="hero_sub">Run timed MCQ assessments across your entire institute LAN, track student mastery, generate AI question banks, and issue verified certificates.</p>
+
+              <!-- Integrated Live Portal Share Bar (Top-Right) -->
+              <div class="lan-inline-bar">
+                <div class="lan-inline-label">
+                  <span class="lan-live-dot"></span>
+                  <strong>Live Portal:</strong>
+                </div>
+                <code id="dash-lan-url">https://digital-tech-edu.vercel.app</code>
+                <button id="btn-copy-lan" type="button" class="btn btn-sm btn-gold">Copy URL</button>
+              </div>
+            </div>
+
+            <!-- Middle Spacious Ad Showcase (Widescreen Digital Tech Commercial) -->
+            <div class="edu-hero-ad-stage">
+              <div id="dash-hero-art" class="edu-hero-art"></div>
+            </div>
+
+            <!-- Bottom Row: 3 Action Buttons in One Row + Compact Live Stat Pills -->
+            <div class="edu-hero-bottom">
               <div class="edu-hero-actions">
                 <button type="button" class="btn btn-primary hero-cta-btn" data-goto="exam">
                   <span data-i18n="hero_cta_exam">Conduct Exam</span> &rarr;
                 </button>
                 <button type="button" id="dash-btn-ai-studio" class="btn btn-hero-ghost">
-                  <span data-i18n="hero_cta_ai">AI Question Studio</span>
+                  <span data-i18n="hero_cta_ai">AI Question Generator</span>
                 </button>
                 <button type="button" id="dash-btn-shortcuts" class="btn btn-hero-ghost" data-goto="shortcuts" title="View all keyboard shortcuts (Alt + K)">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
@@ -742,19 +918,6 @@
                 </button>
               </div>
 
-              <!-- Integrated Live Portal Share Bar -->
-              <div class="lan-inline-bar">
-                <div class="lan-inline-label">
-                  <span class="lan-live-dot"></span>
-                  <strong>Live Portal URL:</strong>
-                </div>
-                <code id="dash-lan-url">https://digital-tech-edu.vercel.app</code>
-                <button id="btn-copy-lan" type="button" class="btn btn-sm btn-gold">Copy URL</button>
-              </div>
-            </div>
-
-            <div class="edu-hero-visual">
-              <div id="dash-hero-art" class="edu-hero-art"></div>
               <div class="hero-float-stack">
                 <div class="hero-float-pill">
                   <span class="float-icon-box blue">
@@ -762,7 +925,7 @@
                   </span>
                   <div>
                     <strong id="hero-pill-questions">0+</strong>
-                    <span>Questions Ready</span>
+                    <span>Questions</span>
                   </div>
                 </div>
                 <div class="hero-float-pill">
@@ -771,7 +934,7 @@
                   </span>
                   <div>
                     <strong id="hero-pill-passrate">0%</strong>
-                    <span>Institute Pass Rate</span>
+                    <span>Pass Rate</span>
                   </div>
                 </div>
                 <div class="hero-float-pill">
@@ -780,7 +943,7 @@
                   </span>
                   <div>
                     <strong id="hero-pill-subjects">0</strong>
-                    <span>Active Subjects</span>
+                    <span>Subjects</span>
                   </div>
                 </div>
               </div>

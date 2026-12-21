@@ -1,4 +1,4 @@
-const CACHE_NAME = "digital-tech-pwa-v9";
+const CACHE_NAME = "digital-tech-pwa-v13";
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -6,10 +6,19 @@ const CORE_ASSETS = [
   "/mobile.css",
   "/app.js",
   "/manifest.json",
+  "/fonts/BAHAMASN.woff",
+  "/fonts/BAHAMASB.woff",
+  "/fonts/BAHAMAHN.woff",
+  "/fonts/BAHAMALN.woff",
   "/assets/digital-tech-logo.jpg",
+  "/assets/ads/ad-landing-lab.jpg",
+  "/assets/ads/ad-dash-tech.jpg",
+  "/assets/ads/ad-dash-cert.jpg",
+  "/assets/ads/ad-pamphlet-hero.jpg",
   "/assets/icon-192.png",
   "/assets/icon-512.png",
   "/assets/apple-touch-icon.png",
+  "/js/banner-card.js",
   "/js/branding.js",
   "/js/i18n.js",
   "/js/illustrations.js",
