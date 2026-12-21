@@ -3,6 +3,7 @@ import { $, api, escapeHtml, state } from "./utils.js";
 export const DEFAULT_LOGO_URL = "/assets/digital-tech-logo.jpg";
 export const INSTITUTE_ADDRESS = "Simli, Opposite SBI Bank, Maharani Mandir Lane, Patna City, Patna-8";
 export const INSTITUTE_PHONE = "9504977955";
+export const INSTITUTE_DIRECTOR = "Suraj Kumar Jaiswal";
 
 export const ISO_BADGE_SVG = `
   <svg class="iso-seal-svg" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="ISO 9001:2015 Certified">

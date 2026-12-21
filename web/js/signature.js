@@ -1,5 +1,6 @@
 import { escapeHtml } from "./utils.js";
 import { getEffectiveLogoUrl, formatInstituteSplit, ISO_BADGE_SVG, INSTITUTE_ADDRESS, INSTITUTE_PHONE } from "./branding.js";
+import { renderIdCardBackHtml } from "./banner-card.js";
 
 /**
  * Downscale a decoded Image once so live slider/tilt editing runs in <5ms even on old PCs.
@@ -276,36 +277,9 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
           </div>
         </div>
 
-        <!-- BACK SIDE (Colorful Digital Tech Branding) -->
+        <!-- BACK SIDE (Reusable Digital Tech Banner Layout) -->
         <div class="student-id-card idcard-face idcard-back">
-          <div class="idcard-back-waves" aria-hidden="true">
-            <svg viewBox="0 0 560 340" preserveAspectRatio="none">
-              <path d="M0 0h560v115C420 155 180 70 0 135V0z" fill="rgba(29,99,237,0.18)"/>
-              <path d="M0 230c170-55 340 35 560-35v145H0v-110z" fill="rgba(14,165,233,0.20)"/>
-              <path d="M0 264c180-40 360 30 560-20v96H0v-76z" fill="#0f2354"/>
-            </svg>
-          </div>
-          <div class="idcard-back-inner">
-            <div class="idcard-back-top">
-              <div class="idcard-back-logo"><img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(instTitle)}" decoding="async" /></div>
-              <div class="idcard-back-iso">${ISO_BADGE_SVG}</div>
-            </div>
-            <div class="idcard-back-brand">
-              <h2>${escapeHtml(instTitle)}</h2>
-              <span>${escapeHtml(instSub)}</span>
-              <p class="idcard-back-addr">${escapeHtml(INSTITUTE_ADDRESS)}</p>
-              <p class="idcard-back-phone">Helpline / Contact: +91 ${escapeHtml(INSTITUTE_PHONE)}</p>
-            </div>
-            <div class="idcard-back-badges">
-              <span>Computer Education</span>
-              <span>Skill Assessment</span>
-              <span>Verified Certification</span>
-            </div>
-            <div class="idcard-back-footer">
-              <span>ID: ${escapeHtml(student.roll_no || "—")}</span>
-              <span>If found, please return to ${escapeHtml(fullCenter)}</span>
-            </div>
-          </div>
+          ${renderIdCardBackHtml(student, branding)}
         </div>
       </div>
     </div>
