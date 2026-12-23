@@ -87,13 +87,23 @@ def save_ai_keys(keys):
         pass
 
 
+import time as _time
+
+_LAN_IP_CACHE = {"ip": None, "ts": 0.0}
+
+
 def get_lan_ip():
+    now = _time.monotonic()
+    if _LAN_IP_CACHE["ip"] and (now - _LAN_IP_CACHE["ts"]) < 60.0:
+        return _LAN_IP_CACHE["ip"]
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.settimeout(0.5)
+        s.settimeout(0.25)
         s.connect(("8.8.8.8", 80))
         ip = s.getsockname()[0]
         s.close()
-        return ip
     except Exception:
-        return "127.0.0.1"
+        ip = "127.0.0.1"
+    _LAN_IP_CACHE["ip"] = ip
+    _LAN_IP_CACHE["ts"] = now
+    return ip

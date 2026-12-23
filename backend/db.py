@@ -76,9 +76,37 @@ def sanitize_student(row, include_admin_pwd=False):
     pwd = d.pop("password", "") or ""
     plain = d.pop("password_plain", "") or ""
     d["has_password"] = bool(pwd.strip())
+    d["reg_no"] = (d.get("reg_no") or "").strip()
     if include_admin_pwd:
         d["admin_password"] = plain
     return d
+
+
+def generate_next_reg_no(cur, suffix="27"):
+    """Generate next unique serial registration number like DT-000001-27, DT-000002-27, ..."""
+    rows = cur.execute("SELECT reg_no FROM students WHERE reg_no IS NOT NULL AND reg_no != ''").fetchall()
+    max_num = 0
+    pat_new = re.compile(rf"^DT-(\d+)-{re.escape(suffix)}$", re.IGNORECASE)
+    pat_old = re.compile(rf"^DT(\d+){re.escape(suffix)}$", re.IGNORECASE)
+    existing = set()
+    for r in rows:
+        val = (r["reg_no"] or "").strip().upper()
+        if val:
+            existing.add(val)
+            m = pat_new.match(val) or pat_old.match(val)
+            if m:
+                try:
+                    num = int(m.group(1))
+                    if num > max_num:
+                        max_num = num
+                except ValueError:
+                    pass
+    nxt = max_num + 1
+    while True:
+        candidate = f"DT-{nxt:06d}-{suffix}"
+        if candidate not in existing:
+            return candidate
+        nxt += 1
 
 
 class HybridRow(dict):
@@ -312,6 +340,33 @@ def init_db():
             """)
             _ensure_column(cur, "students", "password", "TEXT DEFAULT ''")
             _ensure_column(cur, "students", "password_plain", "TEXT DEFAULT ''")
+            _ensure_column(cur, "students", "reg_no", "TEXT DEFAULT ''")
+
+            # Upgrade any legacy unhyphenated DT000127 reg_nos to clean DT-000001-27 format
+            all_reg_rows = cur.execute("SELECT id, reg_no FROM students ORDER BY id ASC").fetchall()
+            pat_legacy = re.compile(r"^DT(\d+)27$", re.IGNORECASE)
+            used_regs = set()
+            for row in all_reg_rows:
+                val = (row["reg_no"] or "").strip().upper()
+                if val and not pat_legacy.match(val):
+                    used_regs.add(val)
+            for row in all_reg_rows:
+                val = (row["reg_no"] or "").strip().upper()
+                m = pat_legacy.match(val)
+                if m:
+                    serial = int(m.group(1))
+                    upgraded = f"DT-{serial:06d}-27"
+                    while upgraded in used_regs:
+                        serial += 1
+                        upgraded = f"DT-{serial:06d}-27"
+                    used_regs.add(upgraded)
+                    cur.execute("UPDATE students SET reg_no = ? WHERE id = ?", (upgraded, row["id"]))
+
+            # Backfill serial DT-XXXXXX-27 registration numbers for any existing students missing one
+            missing_reg = cur.execute("SELECT id FROM students WHERE reg_no IS NULL OR TRIM(reg_no) = '' ORDER BY id ASC").fetchall()
+            for row in missing_reg:
+                new_reg = generate_next_reg_no(cur)
+                cur.execute("UPDATE students SET reg_no = ? WHERE id = ?", (new_reg, row["id"]))
 
             cur.execute(f"""
             CREATE TABLE IF NOT EXISTS courses (

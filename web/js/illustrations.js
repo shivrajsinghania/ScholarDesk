@@ -19,7 +19,7 @@ export const HERO_WORKSTATION_SVG = `
       <img class="das-bg-photo" src="/assets/ads/ad-dash-tech.jpg" alt="" aria-hidden="true" decoding="async" />
       <div class="das-scrim das-scrim-navy" aria-hidden="true"></div>
       <div class="das-overlay-content">
-        <span class="das-kicker gold">ADMISSIONS OPEN &bull; 2026 BATCH</span>
+        <span class="das-kicker gold">ADMISSIONS OPEN &bull; 2027 BATCH</span>
         <h3 class="das-headline">Build Your <span>Tech Career</span> with Practical Mastery</h3>
         <p class="das-sub">100% Hands-on Computer Lab at <span class="dt-brand-font">DIGITAL TECH</span> &bull; Guided by Director Suraj Kumar Jaiswal.</p>
         <div class="das-course-row">
@@ -119,7 +119,7 @@ export const LOGIN_PORTAL_SVG = `
       <img class="lp-bg-photo" src="/assets/ads/ad-landing-lab.jpg" alt="Digital Tech Computer Lab" decoding="async" />
       <div class="lp-photo-scrim" aria-hidden="true"></div>
       <div class="lp-s1-photo-copy">
-        <span class="lp-ribbon-gold">ADMISSIONS OPEN &bull; 2026 BATCH</span>
+        <span class="lp-ribbon-gold">ADMISSIONS OPEN &bull; 2027 BATCH</span>
         <strong class="lp-s1-title">Job-Ready Computer Courses &amp; Practical Lab</strong>
         <div class="lp-mini-tags">
           <span>ADCA</span><span>DCA</span><span>Tally Prime</span><span>Python</span><span>Typing</span>

@@ -4,6 +4,7 @@ import {
   fetchSWR, prefetchApi, invalidateApiCache, withButtonLock, downloadWithAuth,
   showToast, confirmDialog, openModal, closeModal, debounce, compressImageFile,
   openLightbox, promptAdminCredentials, generateStudentPassword, renderAuditLogsHtml,
+  beginTopLoading, endTopLoading, resetTopLoading, fetchWithTimeout,
 } from "./js/utils.js";
 import {
   DEFAULT_LOGO_URL, ISO_BADGE_SVG, formatInstituteSplit, getEffectiveLogoUrl,
@@ -23,6 +24,7 @@ import {
   listOfflineSyncQueue, offlineAdminLogin, offlineStudentLogin, offlineStudentRegister, warmOfflinePack,
 } from "./js/offline.js";
 import { initModalSwipeGestures } from "./js/mobile-gestures.js";
+import { CERT_CANVAS_PALETTES, CERT_TEMPLATE_META, getCertArtworkSvg, normalizeCertTemplate } from "./js/cert-templates.js";
 
 setUnauthorizedHandler(() => handleLogout());
 
@@ -237,11 +239,6 @@ async function loadStudentProfileAndHistory(navSeq = null) {
   });
 }
 
-function setTopLoading(active) {
-  const bar = $("top-loading-bar");
-  if (bar) bar.classList.toggle("active", Boolean(active));
-}
-
 function setBtnLoading(btn, isLoading, busyLabel = "Please wait...") {
   if (!btn) return;
   const card = btn.closest(".login-card, .modal-card");
@@ -251,7 +248,10 @@ function setBtnLoading(btn, isLoading, busyLabel = "Please wait...") {
     btn.classList.add("is-loading");
     btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(busyLabel)}</span>`;
     if (card) card.classList.add("is-busy");
-    setTopLoading(true);
+    if (btn.dataset.topBarHeld !== "1") {
+      btn.dataset.topBarHeld = "1";
+      beginTopLoading();
+    }
   } else {
     btn.disabled = false;
     btn.classList.remove("is-loading");
@@ -260,15 +260,19 @@ function setBtnLoading(btn, isLoading, busyLabel = "Please wait...") {
       delete btn.dataset.origHtml;
     }
     if (card) card.classList.remove("is-busy");
-    setTopLoading(false);
+    if (btn.dataset.topBarHeld === "1") {
+      delete btn.dataset.topBarHeld;
+      endTopLoading();
+    }
   }
 }
 
-async function enterSession() {
+function enterSession() {
+  resetTopLoading();
   $("login-view").classList.add("hidden");
   $("admin-gate-view").classList.add("hidden");
   document.body.classList.remove("exam-live-active");
-  api("/api/branding", { freshMs: 60_000, silent: true }).then(applyGlobalBranding).catch(() => {});
+  api("/api/branding", { freshMs: 60_000, silent: true, timeoutMs: 8_000 }).then(applyGlobalBranding).catch(() => {});
   const initialHash = window.location.hash.replace(/^#/, "");
 
   if (state.role === "student" && state.studentUser) {
@@ -279,7 +283,8 @@ async function enterSession() {
     $("exam-student-picker-group").classList.add("hidden");
     $("btn-view-all-results").classList.add("hidden");
     const startTab = STUDENT_TABS.has(initialHash) ? initialHash : "exam";
-    await Promise.all([refreshSubjects(), switchStudentTab(startTab, { pushHash: false })]);
+    // Non-blocking instant shell paint + parallel background hydration
+    Promise.all([refreshSubjects(), switchStudentTab(startTab, { pushHash: false })]).catch(() => {});
     setTimeout(() => {
       prefetchApi("/api/student/profile", 30_000);
       prefetchApi("/api/exam/questions?subject=ALL", 30_000);
@@ -291,7 +296,8 @@ async function enterSession() {
     $("exam-student-picker-group").classList.remove("hidden");
     $("btn-view-all-results").classList.remove("hidden");
     const startView = ADMIN_VIEWS.has(initialHash) ? initialHash : "dashboard";
-    await Promise.all([refreshSubjects(), switchView(startView, { pushHash: false })]);
+    // Non-blocking instant shell paint + parallel background hydration
+    Promise.all([refreshSubjects(), switchView(startView, { pushHash: false })]).catch(() => {});
     setTimeout(() => {
       if (state.exam.timerId) return;
       prefetchApi("/api/students?compact=1", 45_000);
@@ -693,6 +699,16 @@ async function openAdminStudentProfile(studentId) {
   }
 }
 
+function computeNextLocalRegNo() {
+  let maxNum = 0;
+  (state.students || []).forEach((s) => {
+    const val = String(s.reg_no || "").trim();
+    const m = /^DT-(\d+)-27$/i.exec(val) || /^DT(\d+)27$/i.exec(val);
+    if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10) || 0);
+  });
+  return `DT-${String(maxNum + 1).padStart(6, "0")}-27`;
+}
+
 async function openStudentModal(student = null) {
   $("student-form").reset();
   if (!state.courses.length) {
@@ -703,6 +719,20 @@ async function openStudentModal(student = null) {
   $("stu-father").value = student ? student.father_name : "";
   $("stu-mobile").value = student ? student.mobile : "";
   $("stu-roll").value = student ? student.roll_no : "";
+  if ($("stu-reg-no")) {
+    if (student && student.reg_no) {
+      $("stu-reg-no").value = student.reg_no;
+    } else if (!student) {
+      $("stu-reg-no").value = computeNextLocalRegNo();
+      api("/api/students/next-reg-no", { silent: true }).then((d) => {
+        if (d?.reg_no && !$("stu-id").value && $("stu-reg-no")) {
+          $("stu-reg-no").value = d.reg_no;
+        }
+      }).catch(() => {});
+    } else {
+      $("stu-reg-no").value = "";
+    }
+  }
   if (student && student.course && !$("stu-course").querySelector(`option[value="${CSS.escape(student.course)}"]`)) {
     const opt = document.createElement("option");
     opt.value = student.course;
@@ -712,6 +742,7 @@ async function openStudentModal(student = null) {
   $("stu-course").value = student ? student.course : "";
   $("stu-batch").value = student ? student.batch || "" : "";
   $("stu-password").value = student ? (student.admin_password || "") : "";
+  $("stu-password").dataset.userEdited = student ? "true" : "false";
   const photo = student ? student.photo || "" : "";
   $("stu-photo").value = photo;
   const hasImg = photo.startsWith("data:image/");
@@ -1598,7 +1629,7 @@ function renderCertificate(res) {
     $("cert-tagline").textContent = tagline;
     $("cert-tagline").classList.toggle("hidden", !tagline);
   }
-  if ($("cert-iso-slot")) $("cert-iso-slot").innerHTML = ISO_BADGE_SVG;
+  if ($("cert-iso-slot")) $("cert-iso-slot").innerHTML = `<img src="/assets/banner/iso-9001-certified-badge.png" alt="ISO 9001:2015 Certified" class="cert-iso-img" decoding="async" />`;
   if ($("cert-sign-left-label")) {
     $("cert-sign-left-label").textContent = state.settings.cert_sign_left || "Controller of Examinations";
   }
@@ -1613,6 +1644,8 @@ function renderCertificate(res) {
   $("cert-student-name").textContent = res.student_name;
   $("cert-details").innerHTML = `has successfully completed the prescribed examination in <strong class="cert-inline-subject">${escapeHtml(res.subject)}</strong> under the <strong>${escapeHtml(res.course)}</strong> programme and is hereby awarded Grade <strong>${escapeHtml(g.letter)}</strong> (${escapeHtml(g.division)}) with <strong>${escapeHtml(String(res.percentage))}%</strong> marks on ${escapeHtml(dateStr)}.`;
 
+  const matchedStu = (state.students || []).find((s) => String(s.roll_no) === String(res.roll_no));
+  if ($("cert-reg-no")) $("cert-reg-no").textContent = res.reg_no || matchedStu?.reg_no || "—";
   $("cert-roll").textContent = res.roll_no;
   if ($("cert-course")) $("cert-course").textContent = res.course || "—";
   $("cert-grade").textContent = `Grade ${g.letter} • ${g.division}`;
@@ -1623,7 +1656,7 @@ function renderCertificate(res) {
   if ($("cert-back-serial")) $("cert-back-serial").textContent = certSerial;
   if ($("cert-back-issued")) $("cert-back-issued").textContent = `${res.student_name} • ${res.course} (${res.subject}) • ${dateStr}`;
   if ($("cert-back-logo-slot")) $("cert-back-logo-slot").innerHTML = `<img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(split.main)}" class="cert-inst-logo" decoding="async" />`;
-  if ($("cert-back-iso-slot")) $("cert-back-iso-slot").innerHTML = ISO_BADGE_SVG;
+  if ($("cert-back-iso-slot")) $("cert-back-iso-slot").innerHTML = `<img src="/assets/banner/iso-9001-certified-badge.png" alt="ISO 9001:2015 Certified" class="cert-iso-img" decoding="async" />`;
 
   applyLogoBranding(state.settings.institute_logo || state.branding?.institute_logo || "", instName);
 }
@@ -1808,10 +1841,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   startClock();
   applyGlobalBranding(getCachedBranding() || {});
 
-  api("/api/branding").then((b) => {
+  // Silent background refresh on boot: 0ms paint from cache, never flashes top loading bar
+  api("/api/branding", { silent: true, freshMs: 60_000, timeoutMs: 8_000 }).then((b) => {
     applyGlobalBranding(b);
   }).catch(() => {});
   refreshCourses();
+  if (navigator.onLine && !state.token) {
+    fetchWithTimeout("/api/health", { cache: "no-store" }, 5_000).catch(() => {});
+  }
 
   // Portal routing: "/" shows Digital Tech portal chooser (Institute Login / Student Login)
   function showPortalChooser(pushUrl = false) {
@@ -1911,8 +1948,35 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("reg-pwd-generated-hint").classList.remove("hidden");
     showToast("Password generated & copied to clipboard!", "info");
   });
+  const showPhoneRequiredPopup = (msg) => {
+    if ($("phone-req-msg") && msg) $("phone-req-msg").textContent = msg;
+    openModal("phone-required-modal");
+  };
+  if ($("btn-phone-req-ok")) {
+    $("btn-phone-req-ok").addEventListener("click", () => {
+      closeModal("phone-required-modal");
+      setTimeout(() => $("stu-mobile")?.focus(), 60);
+    });
+  }
+  $("stu-password")?.addEventListener("input", () => {
+    $("stu-password").dataset.userEdited = "true";
+  });
+  $("stu-mobile")?.addEventListener("input", () => {
+    const digits = $("stu-mobile").value.replace(/\D/g, "");
+    const isNew = !$("stu-id").value;
+    if (isNew && $("stu-password").dataset.userEdited !== "true") {
+      $("stu-password").value = digits.length >= 10 ? generateStudentPassword(digits) : "";
+    }
+  });
   $("btn-gen-admin-stu-pwd").addEventListener("click", () => {
-    $("stu-password").value = generateStudentPassword();
+    const digits = ($("stu-mobile")?.value || "").replace(/\D/g, "");
+    if (digits.length < 10) {
+      showPhoneRequiredPopup("Please enter the student's 10-digit mobile number first so we can auto-generate their password.");
+      return;
+    }
+    $("stu-password").value = generateStudentPassword(digits);
+    $("stu-password").dataset.userEdited = "false";
+    showToast("Password generated from mobile number!", "info");
   });
 
   $("reg-photo-file").addEventListener("change", async (e) => {
@@ -1939,11 +2003,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       let data;
       try {
         if (!navigator.onLine) throw new TypeError("Offline");
-        const res = await fetch("/api/student-login", {
+        const res = await fetchWithTimeout("/api/student-login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
-        });
+        }, 10_000);
         data = await res.json().catch(() => ({}));
         if (!res.ok) {
           if (data.needs_password_setup) {
@@ -1953,13 +2017,18 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
           throw new Error(data.error || "Login failed");
         }
-        await cacheStudentAuth(data.student, payload.password || payload.setup_password);
+        cacheStudentAuth(data.student, payload.password || payload.setup_password).catch(() => {});
         sessionStorage.removeItem("dt_offline_reauth");
       } catch (netErr) {
-        if (!navigator.onLine || netErr instanceof TypeError) {
-          data = await offlineStudentLogin(payload.roll_no, payload.password);
-          sessionStorage.setItem("dt_offline_reauth", JSON.stringify({ role: "student", payload }));
-          showToast("Signed in offline using cached student profile.", "info");
+        const isNetOrTimeout = !navigator.onLine || netErr instanceof TypeError || (netErr && netErr.name === "AbortError");
+        if (isNetOrTimeout) {
+          try {
+            data = await offlineStudentLogin(payload.roll_no, payload.password);
+            sessionStorage.setItem("dt_offline_reauth", JSON.stringify({ role: "student", payload }));
+            showToast("Signed in offline using cached student profile.", "info");
+          } catch {
+            throw new Error(netErr?.name === "AbortError" ? "Server took too long to respond. Please try again." : (netErr.message || "Login failed"));
+          }
         } else {
           throw netErr;
         }
@@ -1973,7 +2042,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       sessionStorage.setItem("dt_token", data.token);
       sessionStorage.setItem("dt_role", "student");
       sessionStorage.setItem("dt_student", JSON.stringify(data.student));
-      await enterSession();
+      enterSession();
     } catch (err) {
       $("stu-login-error").textContent = err.message;
       $("stu-login-error").classList.remove("hidden");
@@ -2002,17 +2071,17 @@ document.addEventListener("DOMContentLoaded", async () => {
       let res;
       try {
         if (!navigator.onLine) throw new TypeError("Offline");
-        const r = await fetch("/api/student-register", {
+        const r = await fetchWithTimeout("/api/student-register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(regPayload),
-        });
+        }, 12_000);
         res = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(res.error || "Registration failed");
-        await cacheStudentAuth(res.student, regPayload.password);
+        cacheStudentAuth(res.student, regPayload.password).catch(() => {});
         sessionStorage.removeItem("dt_offline_reauth");
       } catch (netErr) {
-        if (!navigator.onLine || netErr instanceof TypeError) {
+        if (!navigator.onLine || netErr instanceof TypeError || (netErr && netErr.name === "AbortError")) {
           res = await offlineStudentRegister(regPayload);
           sessionStorage.setItem("dt_offline_reauth", JSON.stringify({
             role: "student",
@@ -2034,7 +2103,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       sessionStorage.setItem("dt_role", "student");
       sessionStorage.setItem("dt_student", JSON.stringify(res.student));
       showToast("Registration successful! Welcome to the Exam Portal.", "success");
-      await enterSession();
+      enterSession();
     } catch (err) {
       $("stu-reg-error").textContent = err.message;
       $("stu-reg-error").classList.remove("hidden");
@@ -2056,20 +2125,25 @@ document.addEventListener("DOMContentLoaded", async () => {
       let res;
       try {
         if (!navigator.onLine) throw new TypeError("Offline");
-        const r = await fetch("/api/login", {
+        const r = await fetchWithTimeout("/api/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(loginPayload),
-        });
+        }, 10_000);
         res = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(res.error || "Invalid admin username or password");
-        await cacheAdminAuth(loginPayload.username, loginPayload.password);
+        cacheAdminAuth(loginPayload.username, loginPayload.password).catch(() => {});
         sessionStorage.removeItem("dt_offline_reauth");
       } catch (netErr) {
-        if (!navigator.onLine || netErr instanceof TypeError) {
-          res = await offlineAdminLogin(loginPayload.username, loginPayload.password);
-          sessionStorage.setItem("dt_offline_reauth", JSON.stringify({ role: "admin", payload: loginPayload }));
-          showToast("Signed in offline as Institute Admin.", "info");
+        const isNetOrTimeout = !navigator.onLine || netErr instanceof TypeError || (netErr && netErr.name === "AbortError");
+        if (isNetOrTimeout) {
+          try {
+            res = await offlineAdminLogin(loginPayload.username, loginPayload.password);
+            sessionStorage.setItem("dt_offline_reauth", JSON.stringify({ role: "admin", payload: loginPayload }));
+            showToast("Signed in offline as Institute Admin.", "info");
+          } catch {
+            throw new Error(netErr?.name === "AbortError" ? "Server took too long to respond. Please try again." : (netErr.message || "Login failed"));
+          }
         } else {
           throw netErr;
         }
@@ -2080,7 +2154,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       sessionStorage.setItem("dt_token", res.token);
       sessionStorage.setItem("dt_role", "admin");
       sessionStorage.removeItem("dt_student");
-      await enterSession();
+      enterSession();
     } catch (err) {
       $("login-error").textContent = err.message;
       $("login-error").classList.remove("hidden");
@@ -2354,22 +2428,35 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("student-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const id = $("stu-id").value;
+    const rawMobile = ($("stu-mobile").value || "").trim();
+    const digits = rawMobile.replace(/\D/g, "");
+    if (digits.length < 10) {
+      showPhoneRequiredPopup("Please enter a valid 10-digit mobile number first before registering the student.");
+      return;
+    }
+    let pwdVal = ($("stu-password").value || "").trim();
+    if (!id && !pwdVal) {
+      pwdVal = generateStudentPassword(digits);
+      $("stu-password").value = pwdVal;
+    }
     try {
-      await api(id ? `/api/students/${id}` : "/api/students", {
+      const saved = await api(id ? `/api/students/${id}` : "/api/students", {
         method: id ? "PUT" : "POST",
         body: JSON.stringify({
           student_name: $("stu-name").value,
           father_name: $("stu-father").value,
-          mobile: $("stu-mobile").value,
+          mobile: rawMobile,
           roll_no: $("stu-roll").value,
+          reg_no: $("stu-reg-no") ? $("stu-reg-no").value : "",
           course: $("stu-course").value,
           batch: $("stu-batch").value,
           photo: $("stu-photo").value,
-          password: $("stu-password").value,
+          password: pwdVal,
         }),
       });
       closeModal("student-modal");
-      showToast(id ? "Student updated!" : "Student registered!", "success");
+      const regTag = saved?.reg_no ? ` (Regd. No: ${saved.reg_no})` : "";
+      showToast(id ? "Student updated!" : `Student registered!${regTag}`, "success");
       await loadStudents($("student-search").value);
     } catch (err) {
       showToast(err.message, "error");
@@ -3165,22 +3252,28 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }, true);
 
-  // Certificates
-  const savedTpl = localStorage.getItem("dt_cert_template") || "classic-gold";
-  $("cert-template-select").value = savedTpl;
-  document.querySelectorAll("#certificate-flip-wrap .certificate-sheet").forEach((s) => {
-    s.className = s.classList.contains("cert-back")
-      ? `certificate-sheet cert-theme-${savedTpl} cert-face cert-back`
-      : `certificate-sheet cert-theme-${savedTpl} cert-face cert-front`;
-  });
-  $("cert-template-select").addEventListener("change", (e) => {
-    const tpl = e.target.value;
-    localStorage.setItem("dt_cert_template", tpl);
+  // Certificates (6 Distinct Printed Formats with Unique Layouts & Typography)
+  const applyCertTemplateUI = (rawTpl) => {
+    const tpl = normalizeCertTemplate(rawTpl);
+    if ($("cert-template-select")) $("cert-template-select").value = tpl;
     document.querySelectorAll("#certificate-flip-wrap .certificate-sheet").forEach((s) => {
       s.className = s.classList.contains("cert-back")
         ? `certificate-sheet cert-theme-${tpl} cert-face cert-back`
         : `certificate-sheet cert-theme-${tpl} cert-face cert-front`;
     });
+    const artHost = $("cert-bg-artwork");
+    if (artHost) artHost.innerHTML = getCertArtworkSvg(tpl);
+    const meta = CERT_TEMPLATE_META[tpl] || CERT_TEMPLATE_META["scholarship-royal"];
+    if ($("cert-kicker")) $("cert-kicker").textContent = meta.kicker;
+    if ($("cert-sub-text")) $("cert-sub-text").textContent = meta.subText;
+    if ($("cert-extra-line")) $("cert-extra-line").textContent = meta.extraLine;
+    if ($("cert-stamp")) $("cert-stamp").innerHTML = meta.stampHtml;
+    return tpl;
+  };
+  const savedTpl = applyCertTemplateUI(localStorage.getItem("dt_cert_template") || "scholarship-royal");
+  $("cert-template-select").addEventListener("change", (e) => {
+    const tpl = applyCertTemplateUI(e.target.value);
+    localStorage.setItem("dt_cert_template", tpl);
     if (state.role === "admin") {
       api("/api/settings", { method: "PUT", body: JSON.stringify({ certificate_template: tpl }) }).catch(() => {});
     }
@@ -3265,415 +3358,138 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  // Convert any same-origin <img> into an embedded data:image/png URL so SVG foreignObject never taints canvas
+  const inlineImageToDataUrl = (src) => new Promise((resolve) => {
+    if (!src || src.startsWith("data:")) { resolve(src || ""); return; }
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth || img.width || 200;
+        c.height = img.naturalHeight || img.height || 200;
+        c.getContext("2d").drawImage(img, 0, 0);
+        resolve(c.toDataURL("image/png"));
+      } catch {
+        resolve(src);
+      }
+    };
+    img.onerror = () => resolve(src);
+    img.src = src;
+  });
+
+  // Pixel-identical 2x HiDPI PNG renderer directly from the active #certificate-sheet DOM
   async function downloadCertificatePng() {
     const res = state.activeCertResult;
-    if (!res) return;
-    const tpl = $("cert-template-select")?.value || "classic-gold";
-    const themes = {
-      "classic-gold": {
-        bg1: "#dcfce7", bg2: "#fef3c7", bg3: "#dbeafe",
-        in1: "#fffdf4", in2: "#eff6ff", in3: "#fef9e7",
-        border: "#d97706", wave1: "#0e9f6e", wave2: "#f59e0b",
-        pill1: "#065f46", pill2: "#047857", stamp: "#b45309", stampRing: "#d97706",
-      },
-      "executive-indigo": {
-        bg1: "#dbeafe", bg2: "#e0e7ff", bg3: "#fef3c7",
-        in1: "#f5f9ff", in2: "#e0edff", in3: "#fffbeb",
-        border: "#1d4ed8", wave1: "#1d63ed", wave2: "#0ea5e9",
-        pill1: "#0f2354", pill2: "#1d4ed8", stamp: "#1d4ed8", stampRing: "#2563eb",
-      },
-      "heritage-emerald": {
-        bg1: "#d1fae5", bg2: "#fef3c7", bg3: "#e0f2fe",
-        in1: "#f0fdf6", in2: "#dcfce7", in3: "#fef9c3",
-        border: "#047857", wave1: "#047857", wave2: "#d97706",
-        pill1: "#064e3b", pill2: "#047857", stamp: "#047857", stampRing: "#059669",
-      },
-    };
-    const th = themes[tpl] || themes["classic-gold"];
+    const sheet = $("certificate-sheet");
+    if (!res || !sheet) return;
 
-    const W = 1600;
-    const H = 1130;
-    const canvas = document.createElement("canvas");
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext("2d");
-
-    // 1. Outer gradient sheet (matches .certificate-sheet)
-    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-    bgGrad.addColorStop(0, th.bg1);
-    bgGrad.addColorStop(0.5, th.bg2);
-    bgGrad.addColorStop(1, th.bg3);
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, W, H);
-
-    // 2. Dual-layer decorative corner waves (top-right & bottom-left, matches SVG waves)
-    ctx.save();
-    ctx.globalAlpha = 0.88;
-    ctx.fillStyle = th.wave2;
-    ctx.beginPath();
-    ctx.moveTo(860, 0); ctx.quadraticCurveTo(1230, 56, W, 118); ctx.lineTo(W, 0); ctx.closePath(); ctx.fill();
-    ctx.globalAlpha = 0.92;
-    ctx.fillStyle = th.wave1;
-    ctx.beginPath();
-    ctx.moveTo(640, 0); ctx.quadraticCurveTo(1060, 108, W, 168); ctx.lineTo(W, 0); ctx.closePath(); ctx.fill();
-
-    ctx.globalAlpha = 0.92;
-    ctx.fillStyle = th.wave1;
-    ctx.beginPath();
-    ctx.moveTo(0, H - 150); ctx.quadraticCurveTo(540, H - 64, 1100, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
-    ctx.globalAlpha = 0.88;
-    ctx.fillStyle = th.wave2;
-    ctx.beginPath();
-    ctx.moveTo(0, H - 108); ctx.quadraticCurveTo(450, H - 24, 920, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
-    ctx.restore();
-
-    // 3. Inner parchment frame with gradient (matches .cert-outer-frame + .cert-inner-frame + .cert-inner-glow)
-    const inGrad = ctx.createLinearGradient(34, 34, W - 34, H - 34);
-    inGrad.addColorStop(0, th.in1);
-    inGrad.addColorStop(0.52, th.in2);
-    inGrad.addColorStop(1, th.in3);
-    ctx.fillStyle = inGrad;
-    ctx.strokeStyle = th.border;
-    ctx.lineWidth = 4.5;
-    ctx.beginPath();
-    ctx.roundRect(34, 34, W - 68, H - 68, 18);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(180, 83, 9, 0.28)";
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.roundRect(48, 48, W - 96, H - 96, 12);
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(29, 78, 216, 0.22)";
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([7, 6]);
-    ctx.beginPath();
-    ctx.roundRect(66, 66, W - 132, H - 132, 10);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    const serial = $("cert-serial")?.textContent || "";
-    const dateTop = $("cert-date-top")?.textContent || "";
-    const inst = $("cert-institute")?.textContent || "DIGITAL TECH";
-    const instSub = $("cert-institute-sub")?.textContent || "COMPUTER TRAINING CENTRE";
-    const stuName = $("cert-student-name")?.textContent || res.student_name;
-    const roll = $("cert-roll")?.textContent || res.roll_no;
-    const course = $("cert-course")?.textContent || res.course;
-    const grade = $("cert-grade")?.textContent || "";
-    const leftLabel = $("cert-sign-left-label")?.textContent || "Controller of Examinations";
-    const rightLabel = $("cert-sign-right-label")?.textContent || "Director / Principal";
-
-    // 4. Serial & Date Row
-    ctx.fillStyle = "#475569";
-    ctx.font = "700 20px 'Segoe UI', system-ui, sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
-    ctx.fillText(serial, 94, 114);
-    ctx.textAlign = "right";
-    ctx.fillText(dateTop, W - 94, 114);
-
-    // 5. Top-left Institute Logo inside rounded white card with drop shadow
-    const logoBoxX = 100;
-    const logoBoxY = 158;
-    const logoBoxS = 132;
-    ctx.save();
-    ctx.shadowColor = "rgba(15, 23, 42, 0.12)";
-    ctx.shadowBlur = 16;
-    ctx.shadowOffsetY = 5;
-    ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.roundRect(logoBoxX, logoBoxY, logoBoxS, logoBoxS, 24);
-    ctx.fill();
-    ctx.shadowColor = "transparent";
-    ctx.stroke();
-    ctx.restore();
-
-    // 6. Top-right ISO 9001:2015 Certified circular badge (matches ISO_BADGE_SVG)
-    const isoX = W - 166;
-    const isoY = 224;
-    const isoR = 62;
-    ctx.save();
-    ctx.shadowColor = "rgba(15, 23, 42, 0.10)";
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetY = 3;
-    ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = "#1d4ed8";
-    ctx.lineWidth = 3.5;
-    ctx.beginPath(); ctx.arc(isoX, isoY, isoR, 0, Math.PI * 2); ctx.fill(); ctx.shadowColor = "transparent"; ctx.stroke();
-    ctx.fillStyle = "#eff6ff";
-    ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([4, 3]);
-    ctx.beginPath(); ctx.arc(isoX, isoY, isoR - 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#1d4ed8";
-    ctx.font = "800 10.5px 'Segoe UI', sans-serif";
-    ctx.fillText("QUALITY MGMT", isoX, isoY - 24);
-    ctx.fillStyle = "#0f2354";
-    ctx.font = "900 26px 'Segoe UI', sans-serif";
-    ctx.fillText("ISO", isoX, isoY + 4);
-    ctx.fillStyle = "#1d4ed8";
-    ctx.font = "800 13.5px 'Segoe UI', sans-serif";
-    ctx.fillText("9001:2015", isoX, isoY + 22);
-    ctx.fillStyle = "#d97706";
-    ctx.font = "800 10.5px 'Segoe UI', sans-serif";
-    ctx.fillText("CERTIFIED", isoX, isoY + 38);
-    ctx.restore();
-
-    // 7. Center Kicker Pill + Institute Brand Lockup
-    const pillW = 420;
-    const pillH = 44;
-    const pillGrad = ctx.createLinearGradient(800 - pillW / 2, 152, 800 + pillW / 2, 152);
-    pillGrad.addColorStop(0, th.pill1);
-    pillGrad.addColorStop(1, th.pill2);
-    ctx.fillStyle = pillGrad;
-    ctx.beginPath();
-    ctx.roundRect(800 - pillW / 2, 152, pillW, pillH, 22);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "700 19px 'Segoe UI', system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("C E R T I F I C A T E   O F   A C H I E V E M E N T", 800, 181);
-
-    ctx.fillStyle = "#0b1b4d";
-    ctx.font = "900 60px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText(inst, 800, 260);
-    ctx.fillStyle = "#1d4ed8";
-    ctx.font = "800 20px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText(instSub.split("").join(" "), 800, 298);
-
-    // 8. Ornamental Divider with Center Diamond (matches .cert-ornament-line)
-    const ornY = 342;
-    const leftLineGrad = ctx.createLinearGradient(540, ornY, 780, ornY);
-    leftLineGrad.addColorStop(0, "rgba(37, 99, 235, 0)");
-    leftLineGrad.addColorStop(0.55, "#2563eb");
-    leftLineGrad.addColorStop(1, "#f59e0b");
-    ctx.fillStyle = leftLineGrad;
-    ctx.fillRect(540, ornY - 1.5, 240, 3);
-
-    const rightLineGrad = ctx.createLinearGradient(820, ornY, 1060, ornY);
-    rightLineGrad.addColorStop(0, "#f59e0b");
-    rightLineGrad.addColorStop(0.45, "#2563eb");
-    rightLineGrad.addColorStop(1, "rgba(37, 99, 235, 0)");
-    ctx.fillStyle = rightLineGrad;
-    ctx.fillRect(820, ornY - 1.5, 240, 3);
-
-    ctx.save();
-    ctx.translate(800, ornY);
-    ctx.rotate(Math.PI / 4);
-    const diaGrad = ctx.createLinearGradient(-8, -8, 8, 8);
-    diaGrad.addColorStop(0, "#1d4ed8");
-    diaGrad.addColorStop(1, "#f59e0b");
-    ctx.fillStyle = diaGrad;
-    ctx.beginPath();
-    ctx.roundRect(-8, -8, 16, 16, 3);
-    ctx.fill();
-    ctx.restore();
-
-    // 9. Presented to + Student Name
-    ctx.fillStyle = "#475569";
-    ctx.font = "italic 25px Georgia, serif";
-    ctx.textAlign = "center";
-    ctx.fillText("This certificate is proudly presented to", 800, 404);
-
-    ctx.save();
-    ctx.shadowColor = "rgba(255, 255, 255, 0.85)";
-    ctx.shadowOffsetY = 2;
-    ctx.fillStyle = "#0b1b4d";
-    ctx.font = "700 68px Georgia, serif";
-    ctx.fillText(stuName, 800, 488);
-    ctx.restore();
-
-    // 10. Rich inline body paragraph (with highlighted blue subject pill & bold inline segments)
-    const g = getGradeInfo(res.percentage);
-    const dateStr = (res.created_at ? new Date(res.created_at) : new Date()).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-    const segments = [
-      { text: "has successfully completed the prescribed examination in ", style: "normal" },
-      { text: String(res.subject || "All Subjects"), style: "pill" },
-      { text: " under the ", style: "normal" },
-      { text: String(res.course || ""), style: "bold" },
-      { text: " programme and is hereby awarded ", style: "normal" },
-      { text: `Grade ${g.letter}`, style: "bold" },
-      { text: ` (${g.division}) with `, style: "normal" },
-      { text: `${res.percentage}%`, style: "bold" },
-      { text: ` marks on ${dateStr}.`, style: "normal" },
-    ];
-    const tokens = [];
-    segments.forEach((seg) => {
-      if (seg.style === "pill") {
-        tokens.push({ text: seg.text, style: "pill" });
-      } else {
-        seg.text.split(/(\s+)/).filter(Boolean).forEach((part) => {
-          tokens.push({ text: part, style: seg.style });
-        });
-      }
-    });
-    const fontNormal = "26px 'Segoe UI', system-ui, sans-serif";
-    const fontBold = "700 26px 'Segoe UI', system-ui, sans-serif";
-    const measureToken = (tok) => {
-      ctx.font = tok.style === "normal" ? fontNormal : fontBold;
-      const w = ctx.measureText(tok.text).width;
-      return tok.style === "pill" ? w + 28 : w;
-    };
-    const lines = [];
-    let curLine = [];
-    let curW = 0;
-    const maxLineW = 1120;
-    tokens.forEach((tok) => {
-      if (!curLine.length && /^\s+$/.test(tok.text)) return;
-      const tw = measureToken(tok);
-      if (curLine.length && curW + tw > maxLineW && !/^\s+$/.test(tok.text)) {
-        while (curLine.length && /^\s+$/.test(curLine[curLine.length - 1].text)) {
-          curW -= curLine.pop().w;
-        }
-        lines.push({ items: curLine, width: curW });
-        curLine = [{ ...tok, w: tw }];
-        curW = tw;
-      } else {
-        curLine.push({ ...tok, w: tw });
-        curW += tw;
-      }
-    });
-    if (curLine.length) {
-      while (curLine.length && /^\s+$/.test(curLine[curLine.length - 1].text)) {
-        curW -= curLine.pop().w;
-      }
-      if (curLine.length) lines.push({ items: curLine, width: curW });
-    }
-    let bodyY = 560;
-    ctx.textAlign = "left";
-    lines.forEach((ln) => {
-      let x = 800 - ln.width / 2;
-      ln.items.forEach((tok) => {
-        if (tok.style === "pill") {
-          ctx.fillStyle = "rgba(219, 234, 254, 0.82)";
-          ctx.strokeStyle = "rgba(59, 130, 246, 0.32)";
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.roundRect(x + 2, bodyY - 28, tok.w - 4, 38, 10);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = "#0f2354";
-          ctx.font = fontBold;
-          ctx.fillText(tok.text, x + 14, bodyY);
-        } else {
-          ctx.fillStyle = tok.style === "bold" ? "#0f172a" : "#1e293b";
-          ctx.font = tok.style === "bold" ? fontBold : fontNormal;
-          ctx.fillText(tok.text, x, bodyY);
-        }
-        x += tok.w;
-      });
-      bodyY += 44;
-    });
-
-    // 11. 3 Pastel Gradient Meta Cards (matches .cert-meta-card tone-blue/teal/amber)
-    const boxes = [
-      { label: "ROLL / REGD. NO.", val: roll, c1: "#eff6ff", c2: "#dbeafe", bd: "#93c5fd" },
-      { label: "COURSE", val: course, c1: "#ecfdf5", c2: "#d1fae5", bd: "#6ee7b7" },
-      { label: "GRADE & DIVISION", val: grade, c1: "#fffbeb", c2: "#fef3c7", bd: "#fcd34d" },
-    ];
-    const boxY = Math.max(708, bodyY + 24);
-    ctx.textAlign = "center";
-    boxes.forEach((b, idx) => {
-      const bx = 115 + idx * 465;
-      const bw = 440;
-      const bh = 116;
-      ctx.save();
-      ctx.shadowColor = "rgba(15, 23, 42, 0.06)";
-      ctx.shadowBlur = 12;
-      ctx.shadowOffsetY = 4;
-      const cardGrad = ctx.createLinearGradient(bx, boxY, bx + bw, boxY + bh);
-      cardGrad.addColorStop(0, b.c1);
-      cardGrad.addColorStop(1, b.c2);
-      ctx.fillStyle = cardGrad;
-      ctx.strokeStyle = b.bd;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(bx, boxY, bw, bh, 18);
-      ctx.fill();
-      ctx.shadowColor = "transparent";
-      ctx.stroke();
-      ctx.restore();
-      ctx.fillStyle = "#475569";
-      ctx.font = "800 17px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(b.label, bx + bw / 2, boxY + 42);
-      ctx.fillStyle = "#0b1b4d";
-      ctx.font = "800 26px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(String(b.val || "—"), bx + bw / 2, boxY + 86);
-    });
-
-    // Helper to safely draw data-URL or local images
-    const drawImg = (src, x, y, w, h) => new Promise((resolve) => {
-      if (!src) { resolve(); return; }
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        try {
-          const ratio = Math.min(w / img.width, h / img.height);
-          const dw = img.width * ratio;
-          const dh = img.height * ratio;
-          ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
-        } catch {}
-        resolve();
-      };
-      img.onerror = () => resolve();
-      img.src = src;
-    });
-
-    const logoSrc = getEffectiveLogoUrl(state.settings.institute_logo || state.branding?.institute_logo || "");
-    const authSig = state.settings.auth_signature ?? state.branding?.auth_signature ?? "";
-    await drawImg(logoSrc, logoBoxX + 10, logoBoxY + 10, logoBoxS - 20, logoBoxS - 20);
-    const sigLineY = 965;
-    if (authSig) await drawImg(authSig, 1200, sigLineY - 92, 240, 84);
-
-    // 12. Signature Lines & Center Rotated ISO Verified Seal
-    ctx.strokeStyle = "#475569";
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(135, sigLineY); ctx.lineTo(435, sigLineY); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(1165, sigLineY); ctx.lineTo(1465, sigLineY); ctx.stroke();
-    ctx.fillStyle = "#334155";
-    ctx.font = "600 20px 'Segoe UI', system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(leftLabel, 285, sigLineY + 34);
-    ctx.fillText(rightLabel, 1315, sigLineY + 34);
-
-    // Center Rotated Stamp
-    ctx.save();
-    ctx.translate(800, sigLineY - 22);
-    ctx.rotate(-0.14);
-    ctx.strokeStyle = th.stampRing;
-    ctx.lineWidth = 4;
-    ctx.setLineDash([7, 5]);
-    ctx.beginPath(); ctx.arc(0, 0, 66, 0, Math.PI * 2); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = th.stamp;
-    ctx.textAlign = "center";
-    ctx.font = "800 17px 'Segoe UI', sans-serif";
-    ctx.fillText("ISO", 0, -18);
-    ctx.fillText("9001:2015", 0, 6);
-    ctx.fillText("VERIFIED", 0, 30);
-    ctx.restore();
-
-    const safeName = (res.student_name || "Certificate").replace(/[^a-z0-9]+/gi, "_");
-    const filename = `${safeName}_Certificate.png`;
-    const dataUrl = canvas.toDataURL("image/png");
+    const btn = $("btn-download-cert");
+    if (btn) btn.disabled = true;
     try {
-      const saved = await api("/api/certificates/download", {
-        method: "POST",
-        body: JSON.stringify({ filename, data_url: dataUrl }),
+      // Capture exact live rendered dimensions so downloaded PNG matches preview 100% pixel-for-pixel
+      const rect = sheet.getBoundingClientRect();
+      const exportW = Math.round(rect.width || sheet.offsetWidth || 860);
+      const exportH = Math.round(rect.height || sheet.offsetHeight || 610);
+      const scale = Math.max(2, Math.min(3, Math.round(1920 / exportW)));
+
+      const clone = sheet.cloneNode(true);
+      clone.classList.remove("cert-face", "cert-front");
+      clone.style.position = "relative";
+      clone.style.margin = "0";
+      clone.style.width = `${exportW}px`;
+      clone.style.height = `${exportH}px`;
+      clone.style.minHeight = `${exportH}px`;
+      clone.style.maxWidth = `${exportW}px`;
+      clone.style.boxSizing = "border-box";
+      clone.style.boxShadow = "none";
+      clone.style.transform = "none";
+      clone.style.borderRadius = getComputedStyle(sheet).borderRadius || "0px";
+
+      // Inline all <img> elements (Logo, ISO badge, Director Signature)
+      const imgs = Array.from(clone.querySelectorAll("img"));
+      await Promise.all(imgs.map(async (im) => {
+        const src = im.getAttribute("src") || "";
+        if (src && !src.startsWith("data:")) {
+          const dataUri = await inlineImageToDataUrl(src);
+          if (dataUri) im.setAttribute("src", dataUri);
+        }
+      }));
+
+      // Collect all active CSS rules relevant to certificate rendering (excluding @media print)
+      let cssText = "";
+      for (const ss of Array.from(document.styleSheets)) {
+        let rules;
+        try { rules = ss.cssRules; } catch { continue; }
+        if (!rules) continue;
+        for (const r of Array.from(rules)) {
+          if (r.type === CSSRule.MEDIA_RULE && /print/i.test(r.conditionText || "")) continue;
+          const txt = r.cssText || "";
+          if (
+            txt.includes(".cert") ||
+            txt.includes(".sign-line") ||
+            txt.includes(".hidden") ||
+            txt.includes(":root") ||
+            txt.includes("data-theme")
+          ) {
+            cssText += txt + "\n";
+          }
+        }
+      }
+      const computedRootFont = getComputedStyle(sheet).fontFamily || "'Segoe UI', system-ui, -apple-system, sans-serif";
+      cssText += `
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; font-family: ${computedRootFont}; }
+        .hidden { display: none !important; }
+      `;
+
+      const xhtml = new XMLSerializer().serializeToString(clone);
+      const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="${exportW}" height="${exportH}" viewBox="0 0 ${exportW} ${exportH}">
+        <foreignObject x="0" y="0" width="100%" height="100%">
+          <div xmlns="http://www.w3.org/1999/xhtml" style="width:${exportW}px;height:${exportH}px;margin:0;padding:0;overflow:hidden;font-family:${computedRootFont};">
+            <style>${cssText.replace(/<\/style>/gi, "")}</style>
+            ${xhtml}
+          </div>
+        </foreignObject>
+      </svg>`;
+
+      const svgDataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgString);
+      const canvas = document.createElement("canvas");
+      canvas.width = exportW * scale;
+      canvas.height = exportH * scale;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(scale, scale);
+
+      await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          ctx.drawImage(img, 0, 0, exportW, exportH);
+          resolve();
+        };
+        img.onerror = (err) => reject(err);
+        img.src = svgDataUrl;
       });
-      showToast(`Saved to Downloads: ${saved.filename}`, "success");
-    } catch {
-      const a = document.createElement("a");
-      a.href = dataUrl;
-      a.download = filename;
-      a.click();
-      showToast("Certificate downloaded as PNG!", "success");
+
+      const safeName = (res.student_name || "Certificate").replace(/[^a-z0-9]+/gi, "_");
+      const filename = `${safeName}_Certificate.png`;
+      const dataUrl = canvas.toDataURL("image/png");
+      try {
+        const saved = await api("/api/certificates/download", {
+          method: "POST",
+          body: JSON.stringify({ filename, data_url: dataUrl }),
+        });
+        showToast(`Saved to Downloads: ${saved.filename}`, "success");
+      } catch {
+        const a = document.createElement("a");
+        a.href = dataUrl;
+        a.download = filename;
+        a.click();
+        showToast("Certificate downloaded as PNG!", "success");
+      }
+    } catch (err) {
+      showToast("Could not export PNG. Try Print / PDF instead.", "error");
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -4084,7 +3900,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   if (state.token && state.role) {
-    enterSession().catch(() => {});
+    enterSession();
   }
   updateNetStatusPill(false).catch(() => {});
   if (navigator.onLine) {

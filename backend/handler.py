@@ -239,6 +239,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", ct)
         if rel_path.endswith((".html", ".css", ".js")):
             self.send_header("Cache-Control", "no-cache, must-revalidate")
+        elif rel_path.endswith((".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff", ".woff2", ".ico")):
+            self.send_header("Cache-Control", "public, max-age=86400")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -421,6 +423,11 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 audit_logs = [{**dict(r), "changes": json.loads(r["changes_json"])} for r in audit_rows]
                 self._send_json(200, {"student": stu_dict, "results": results, "audit_logs": audit_logs})
 
+            elif path == "/api/students/next-reg-no":
+                if not self._require_role(conn, "admin"):
+                    return
+                self._send_json(200, {"reg_no": db.generate_next_reg_no(cur)})
+
             elif path == "/api/students/export":
                 if not self._require_role(conn, "admin"):
                     return
@@ -429,13 +436,14 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     r["roll_no"]: r["cnt"]
                     for r in cur.execute("SELECT roll_no, COUNT(*) AS cnt FROM results GROUP BY roll_no").fetchall()
                 }
-                headers = ["S.No", "Student Name", "Roll No", "Father's Name", "Course", "Batch", "Mobile No", "Password", "Exams Taken"]
+                headers = ["S.No", "Regd. No", "Student Name", "Roll No", "Father's Name", "Course", "Batch", "Mobile No", "Password", "Exams Taken"]
                 sheet_rows = [headers]
                 for idx, r in enumerate(rows, 1):
                     sd = db.sanitize_student(r, include_admin_pwd=True)
                     pwd_val = sd.get("admin_password") or ("Set (Hidden)" if sd.get("has_password") else "Not Set")
                     sheet_rows.append([
                         idx,
+                        sd.get("reg_no") or "",
                         sd.get("student_name") or "",
                         sd.get("roll_no") or "",
                         sd.get("father_name") or "",
@@ -803,10 +811,11 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     self._send_json(409, {"error": f"Roll Number '{roll_no}' is already registered. Please sign in instead."})
                     return
 
+                reg_no = db.generate_next_reg_no(cur)
                 cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
                 cur.execute(
-                    "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (name, father, mobile, course, batch, roll_no, photo, db.hash_password(password), password),
+                    "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(password), password),
                 )
                 conn.commit()
                 stu = cur.execute("SELECT * FROM students WHERE id = ?", (cur.lastrowid,)).fetchone()
@@ -885,6 +894,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 course = str(data.get("course", "")).strip()
                 batch = str(data.get("batch", "")).strip()
                 roll_no = str(data.get("roll_no", "")).strip()
+                reg_no = str(data.get("reg_no", "")).strip().upper()
                 photo = str(data.get("photo", "")).strip()
                 password = str(data.get("password", "")).strip()
                 if len(photo) > 2_000_000:
@@ -896,15 +906,17 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if cur.execute("SELECT id FROM students WHERE roll_no = ?", (roll_no,)).fetchone():
                     self._send_json(409, {"error": f"Roll Number '{roll_no}' already exists."})
                     return
+                if not reg_no or cur.execute("SELECT id FROM students WHERE reg_no = ?", (reg_no,)).fetchone():
+                    reg_no = db.generate_next_reg_no(cur)
 
                 pwd_hash = db.hash_password(password) if password else ""
                 cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
                 cur.execute(
-                    "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (name, father, mobile, course, batch, roll_no, photo, pwd_hash, password),
+                    "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (name, father, mobile, course, batch, roll_no, reg_no, photo, pwd_hash, password),
                 )
                 conn.commit()
-                self._send_json(201, {"ok": True, "id": cur.lastrowid})
+                self._send_json(201, {"ok": True, "id": cur.lastrowid, "reg_no": reg_no})
 
             elif path == "/api/questions/bulk":
                 if not self._require_role(conn, "admin"):
@@ -1293,6 +1305,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 course = str(data.get("course", "")).strip()
                 batch = str(data.get("batch", "")).strip()
                 roll_no = str(data.get("roll_no", "")).strip()
+                reg_no = str(data.get("reg_no", "")).strip().upper()
                 photo = str(data.get("photo", "")).strip()
                 password = str(data.get("password", "")).strip()
                 if len(photo) > 2_000_000:
@@ -1304,19 +1317,27 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if cur.execute("SELECT id FROM students WHERE roll_no = ? AND id != ?", (roll_no, student_id)).fetchone():
                     self._send_json(409, {"error": f"Roll Number '{roll_no}' already belongs to another student."})
                     return
+                existing_row = cur.execute("SELECT reg_no FROM students WHERE id = ?", (student_id,)).fetchone()
+                if not reg_no:
+                    reg_no = (existing_row["reg_no"] or "").strip() if existing_row else ""
+                if not reg_no:
+                    reg_no = db.generate_next_reg_no(cur)
+                elif cur.execute("SELECT id FROM students WHERE reg_no = ? AND id != ?", (reg_no, student_id)).fetchone():
+                    self._send_json(409, {"error": f"Registration Number '{reg_no}' already belongs to another student."})
+                    return
                 cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
                 if password:
                     cur.execute(
-                        "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, photo=?, password=?, password_plain=? WHERE id=?",
-                        (name, father, mobile, course, batch, roll_no, photo, db.hash_password(password), password, student_id),
+                        "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, reg_no=?, photo=?, password=?, password_plain=? WHERE id=?",
+                        (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(password), password, student_id),
                     )
                 else:
                     cur.execute(
-                        "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, photo=? WHERE id=?",
-                        (name, father, mobile, course, batch, roll_no, photo, student_id),
+                        "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, reg_no=?, photo=? WHERE id=?",
+                        (name, father, mobile, course, batch, roll_no, reg_no, photo, student_id),
                     )
                 conn.commit()
-                self._send_json(200, {"ok": True})
+                self._send_json(200, {"ok": True, "reg_no": reg_no})
 
             elif path == "/api/subjects":
                 old_name = str(data.get("old_name", "")).strip()
@@ -1459,6 +1480,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
 
 class ReuseAddrThreadingHTTPServer(http.server.ThreadingHTTPServer):
     allow_reuse_address = True
+    daemon_threads = True
 
 
 def start_http_server():

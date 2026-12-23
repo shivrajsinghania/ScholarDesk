@@ -1,4 +1,5 @@
 import { $, api, escapeHtml, state } from "./utils.js";
+import { CERT_TEMPLATE_META, getCertArtworkSvg, normalizeCertTemplate } from "./cert-templates.js";
 
 export const DEFAULT_LOGO_URL = "/assets/digital-tech-logo.jpg";
 export const INSTITUTE_ADDRESS = "Simli, Opposite SBI Bank, Maharani Mandir Lane, Patna City, Patna-8";
@@ -123,13 +124,23 @@ export function applyGlobalBranding(b = {}) {
     $("stu-pin-group").classList.toggle("hidden", !b.requires_exam_pin);
   }
   if (tpl && $("cert-template-select")) {
-    $("cert-template-select").value = tpl;
+    const safeTpl = normalizeCertTemplate(tpl);
+    $("cert-template-select").value = safeTpl;
     document.querySelectorAll("#certificate-flip-wrap .certificate-sheet").forEach((sheet) => {
       const isBack = sheet.classList.contains("cert-back");
       sheet.className = isBack
-        ? `certificate-sheet cert-theme-${tpl} cert-face cert-back`
-        : `certificate-sheet cert-theme-${tpl} cert-face cert-front`;
+        ? `certificate-sheet cert-theme-${safeTpl} cert-face cert-back`
+        : `certificate-sheet cert-theme-${safeTpl} cert-face cert-front`;
     });
+    const artHost = $("cert-bg-artwork");
+    if (artHost) artHost.innerHTML = getCertArtworkSvg(safeTpl);
+    const meta = CERT_TEMPLATE_META[safeTpl] || CERT_TEMPLATE_META["scholarship-royal"];
+    if (meta) {
+      if ($("cert-kicker")) $("cert-kicker").textContent = meta.kicker;
+      if ($("cert-sub-text")) $("cert-sub-text").textContent = meta.subText;
+      if ($("cert-extra-line")) $("cert-extra-line").textContent = meta.extraLine;
+      if ($("cert-stamp")) $("cert-stamp").innerHTML = meta.stampHtml;
+    }
   }
   applyLogoBranding(logo, instName);
 }

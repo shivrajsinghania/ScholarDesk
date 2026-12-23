@@ -70,10 +70,64 @@ import { offlineCacheGet, offlineCacheSet, offlineMutate } from "./offline.js";
 const _memApiCache = new Map(); // url -> { data, ts }
 const _inflightGets = new Map(); // url -> Promise
 let _activeNetRequests = 0;
+let _barDelayTimer = null;
+let _barWatchdogTimer = null;
 
 function _syncTopBar() {
   const bar = $("top-loading-bar");
-  if (bar) bar.classList.toggle("active", _activeNetRequests > 0);
+  if (!bar) return;
+  if (_activeNetRequests > 0) {
+    if (!_barDelayTimer && !bar.classList.contains("active")) {
+      // 180ms grace delay: sub-180ms local/cached SPA actions never flash a loading bar
+      _barDelayTimer = setTimeout(() => {
+        _barDelayTimer = null;
+        if (_activeNetRequests > 0) bar.classList.add("active");
+      }, 180);
+    }
+    if (!_barWatchdogTimer) {
+      // Hard watchdog: never allow the loading bar to get stuck indefinitely
+      _barWatchdogTimer = setTimeout(() => {
+        _barWatchdogTimer = null;
+        _activeNetRequests = 0;
+        bar.classList.remove("active");
+      }, 14_000);
+    }
+  } else {
+    if (_barDelayTimer) {
+      clearTimeout(_barDelayTimer);
+      _barDelayTimer = null;
+    }
+    if (_barWatchdogTimer) {
+      clearTimeout(_barWatchdogTimer);
+      _barWatchdogTimer = null;
+    }
+    bar.classList.remove("active");
+  }
+}
+
+export function beginTopLoading() {
+  _activeNetRequests += 1;
+  _syncTopBar();
+}
+
+export function endTopLoading() {
+  _activeNetRequests = Math.max(0, _activeNetRequests - 1);
+  _syncTopBar();
+}
+
+export function resetTopLoading() {
+  _activeNetRequests = 0;
+  _syncTopBar();
+}
+
+export async function fetchWithTimeout(url, options = {}, timeoutMs = 10_000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function getCachedApi(url, maxAgeMs = 120_000) {
@@ -126,8 +180,11 @@ export async function fetchSWR(url, onData, options = {}) {
       return staleHit;
     }
 
-    // Try persistent IndexedDB cache for instant 0ms first-paint before network
-    const idbHit = await offlineCacheGet(url).catch(() => null);
+    // Try persistent IndexedDB cache for instant 0ms first-paint (capped at 250ms so IDB never stalls UI)
+    const idbHit = await Promise.race([
+      offlineCacheGet(url).catch(() => null),
+      new Promise((r) => setTimeout(() => r(null), 250)),
+    ]);
     if (isStale()) return null;
     if (idbHit !== null) {
       emit(idbHit);
@@ -220,11 +277,8 @@ export async function api(url, options = {}) {
   }
 
   const runFetch = async () => {
-    if (!isSilent) {
-      _activeNetRequests += 1;
-      _syncTopBar();
-    }
-    const timeoutMs = options.timeoutMs || (url.startsWith("/api/ai/") ? 90_000 : 25_000);
+    if (!isSilent) beginTopLoading();
+    const timeoutMs = options.timeoutMs || (url.startsWith("/api/ai/") ? 90_000 : 12_000);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
@@ -261,10 +315,7 @@ export async function api(url, options = {}) {
       throw err;
     } finally {
       clearTimeout(timer);
-      if (!isSilent) {
-        _activeNetRequests = Math.max(0, _activeNetRequests - 1);
-        _syncTopBar();
-      }
+      if (!isSilent) endTopLoading();
     }
   };
 
@@ -399,10 +450,56 @@ export function promptAdminCredentials(
 }
 
 export function generateStudentPassword() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-  let out = "Stu@";
-  for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
-  return out;
+  const randInt = (max) => {
+    if (window.crypto && window.crypto.getRandomValues) {
+      const buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return buf[0] % max;
+    }
+    return Math.floor(Math.random() * max);
+  };
+
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnopqrstuvwxyz";
+  const digits = "23456789";
+  const symbols = "@#$!&*%?";
+
+  // Vary both password length (7 to 12 chars) and complexity pool randomly every click
+  const lengths = [7, 8, 9, 10, 11, 12];
+  const targetLen = lengths[randInt(lengths.length)];
+
+  // Choose one of 3 distinct complexity styles randomly
+  const style = randInt(3);
+  const pools = [upper, lower, digits];
+  const required = [
+    upper[randInt(upper.length)],
+    lower[randInt(lower.length)],
+    digits[randInt(digits.length)],
+  ];
+  if (style === 1 || style === 2) {
+    pools.push(symbols);
+    required.push(symbols[randInt(symbols.length)]);
+  }
+  if (style === 2) {
+    // Extra random symbol or digit for higher complexity
+    const extraPool = randInt(2) === 0 ? symbols : digits;
+    required.push(extraPool[randInt(extraPool.length)]);
+  }
+
+  const all = pools.join("");
+  const chars = [...required];
+  while (chars.length < targetLen) {
+    chars.push(all[randInt(all.length)]);
+  }
+
+  // Fisher-Yates shuffle so character order never follows a fixed pattern
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = randInt(i + 1);
+    const tmp = chars[i];
+    chars[i] = chars[j];
+    chars[j] = tmp;
+  }
+  return chars.join("");
 }
 
 export function renderAuditLogsHtml(logs = []) {

@@ -746,51 +746,7 @@ input[type="password"] {
   box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
 }
 
-/* Certificate Format Variants */
-.cert-theme-executive-indigo {
-  background: #ffffff;
-}
-.cert-theme-executive-indigo .cert-outer-frame {
-  border: 3px solid #1e1b4b;
-  border-top-width: 14px;
-  padding: 8px;
-}
-.cert-theme-executive-indigo .cert-inner-frame {
-  border: 1px solid #c7d2fe;
-}
-.cert-theme-executive-indigo .cert-kicker {
-  color: #4338ca;
-}
-.cert-theme-executive-indigo .cert-student {
-  color: #1e1b4b;
-  font-family: "Inter", system-ui, sans-serif;
-  font-weight: 800;
-}
-.cert-theme-executive-indigo .cert-gold-stamp {
-  border-color: #4338ca;
-  color: #4338ca;
-}
-
-.cert-theme-heritage-emerald {
-  background: #f8fbf9;
-}
-.cert-theme-heritage-emerald .cert-outer-frame {
-  border: 6px double #064e3b;
-  padding: 6px;
-}
-.cert-theme-heritage-emerald .cert-inner-frame {
-  border: 1.5px solid #047857;
-}
-.cert-theme-heritage-emerald .cert-kicker {
-  color: #047857;
-}
-.cert-theme-heritage-emerald .cert-student {
-  color: #064e3b;
-}
-.cert-theme-heritage-emerald .cert-gold-stamp {
-  border-color: #047857;
-  color: #047857;
-}
+/* Certificate Format Variants are defined in the Certificate Studio section below */
 
 .hidden-file-input {
   position: absolute;
@@ -1455,36 +1411,36 @@ body.signing-out {
 .dt-pamphlet-card {
   position: relative;
   width: 100%;
-  max-width: 860px;
-  max-height: 93dvh;
+  max-width: 900px;
+  max-height: 95dvh;
   overflow-y: auto;
-  border-radius: 22px;
+  border-radius: 20px;
   background: linear-gradient(160deg, #f8fbff 0%, #eef5ff 55%, #e6f2ff 100%);
   border: 2px solid #93c5fd;
-  box-shadow: 0 26px 65px rgba(4, 12, 34, 0.52);
+  box-shadow: 0 24px 60px rgba(4, 12, 34, 0.52);
   display: flex;
   flex-direction: column;
   color: #0b1b4d;
 }
 .dt-pamphlet-close {
   position: sticky;
-  top: 10px;
+  top: 8px;
   align-self: flex-end;
-  margin: 10px 10px -46px 0;
+  margin: 8px 8px -40px 0;
   z-index: 20;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 999px;
-  border: 2px solid rgba(255, 255, 255, 0.9);
+  border: 2px solid rgba(255, 255, 255, 0.92);
   background: #dc2626;
   color: #ffffff;
-  font-size: 1.4rem;
+  font-size: 1.25rem;
   font-weight: 800;
   line-height: 1;
   display: grid;
   place-items: center;
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.35);
   transition: transform 0.15s ease, background 0.15s ease;
 }
 .dt-pamphlet-close:hover {
@@ -1494,10 +1450,11 @@ body.signing-out {
 .dt-pamphlet-hero {
   position: relative;
   overflow: hidden;
-  min-height: 168px;
+  min-height: 116px;
   display: flex;
   align-items: center;
   background: #0b2a6b;
+  flex-shrink: 0;
 }
 .dt-pamphlet-hero-bg {
   position: absolute;
@@ -1516,21 +1473,21 @@ body.signing-out {
   position: relative;
   z-index: 2;
   width: 100%;
-  padding: 1.05rem 3.2rem 1.05rem 1.25rem;
+  padding: 0.65rem 3rem 0.65rem 1.05rem;
 }
 .dt-pamphlet-top-row {
   display: flex;
   align-items: center;
-  gap: 0.9rem;
+  gap: 0.75rem;
 }
 .dt-pamphlet-logo {
-  width: 68px;
-  height: 68px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   background: #ffffff;
-  padding: 4px;
-  border: 3px solid #0b41a8;
-  box-shadow: 0 8px 18px rgba(11, 65, 168, 0.28);
+  padding: 3px;
+  border: 2.5px solid #0b41a8;
+  box-shadow: 0 6px 14px rgba(11, 65, 168, 0.28);
   flex-shrink: 0;
   overflow: hidden;
 }
@@ -1538,30 +1495,30 @@ body.signing-out {
 .dt-pamphlet-brand-block {
   display: flex;
   flex-direction: column;
-  gap: 0.16rem;
+  gap: 0.1rem;
 }
 .dt-pamphlet-ribbon {
   display: inline-block;
   width: fit-content;
-  font-size: 0.72rem;
+  font-size: 0.66rem;
   font-weight: 900;
   letter-spacing: 0.07em;
-  padding: 0.2rem 0.7rem;
+  padding: 0.14rem 0.58rem;
   border-radius: 999px;
   background: linear-gradient(90deg, #fde047, #f59e0b);
   color: #0f172a;
-  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.3);
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.3);
 }
 .dt-pamphlet-title {
-  margin: 0.12rem 0 0;
-  font-size: 2.25rem;
+  margin: 0.08rem 0 0;
+  font-size: 1.88rem;
   font-weight: 800;
-  line-height: 1;
+  line-height: 0.98;
   color: #0b41a8;
   text-shadow: 0 2px 0 rgba(255, 255, 255, 0.92);
 }
 .dt-pamphlet-sub {
-  font-size: 0.94rem;
+  font-size: 0.82rem;
   font-weight: 900;
   letter-spacing: 0.08em;
   color: #0f1b38;
@@ -1569,13 +1526,13 @@ body.signing-out {
 .dt-pamphlet-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.36rem;
-  margin-top: 0.28rem;
+  gap: 0.3rem;
+  margin-top: 0.18rem;
 }
 .dt-pamphlet-pills .p-pill {
-  font-size: 0.74rem;
+  font-size: 0.68rem;
   font-weight: 800;
-  padding: 0.18rem 0.6rem;
+  padding: 0.14rem 0.5rem;
   border-radius: 999px;
 }
 .dt-pamphlet-pills .p-pill.navy { background: #0b41a8; color: #ffffff; }
@@ -1583,36 +1540,36 @@ body.signing-out {
 .dt-pamphlet-pills .p-pill.gold { background: linear-gradient(90deg, #facc15, #eab308); color: #0f172a; }
 .dt-pamphlet-iso {
   margin-left: auto;
-  width: 72px;
-  height: 72px;
+  width: 60px;
+  height: 60px;
   flex-shrink: 0;
 }
 .dt-pamphlet-iso img {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.32));
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.32));
 }
 
 .dt-pamphlet-body {
   display: grid;
-  grid-template-columns: 1.08fr 0.92fr;
-  gap: 0.95rem;
-  padding: 0.95rem 1.2rem;
+  grid-template-columns: 1.06fr 0.94fr;
+  gap: 0.7rem;
+  padding: 0.62rem 1rem;
   background:
     radial-gradient(rgba(11, 65, 168, 0.06) 1px, transparent 1px),
     linear-gradient(155deg, #ffffff 0%, #eff6ff 55%, #fefce8 100%);
   background-size: 14px 14px, 100% 100%;
 }
 .dt-pamphlet-col {
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.9);
   border: 1px solid #bfdbfe;
-  border-radius: 14px;
-  padding: 0.8rem 0.9rem;
+  border-radius: 12px;
+  padding: 0.56rem 0.7rem;
   display: flex;
   flex-direction: column;
-  gap: 0.52rem;
-  box-shadow: 0 6px 16px rgba(11, 35, 92, 0.06);
+  gap: 0.38rem;
+  box-shadow: 0 5px 14px rgba(11, 35, 92, 0.06);
 }
 .dt-pamphlet-col.hardware-col {
   background: linear-gradient(155deg, #0b245c 0%, #0f3b8c 55%, #0369a1 100%);
@@ -1622,11 +1579,11 @@ body.signing-out {
 .dt-pamphlet-sec-badge {
   display: inline-block;
   width: fit-content;
-  font-size: 0.76rem;
+  font-size: 0.7rem;
   font-weight: 900;
   letter-spacing: 0.055em;
-  padding: 0.24rem 0.68rem;
-  border-radius: 7px;
+  padding: 0.18rem 0.56rem;
+  border-radius: 6px;
 }
 .dt-pamphlet-sec-badge.blue { background: #0b41a8; color: #ffffff; }
 .dt-pamphlet-sec-badge.gold { background: linear-gradient(90deg, #fde047, #f59e0b); color: #0f172a; }
@@ -1635,23 +1592,23 @@ body.signing-out {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.45rem;
+  gap: 0.4rem;
   flex-wrap: wrap;
 }
 .dt-pamphlet-offer-tag {
-  font-size: 0.7rem;
+  font-size: 0.65rem;
   font-weight: 900;
   letter-spacing: 0.05em;
-  padding: 0.22rem 0.6rem;
+  padding: 0.16rem 0.5rem;
   border-radius: 999px;
   background: linear-gradient(90deg, #dc2626, #ea580c);
   color: #ffffff;
-  box-shadow: 0 3px 8px rgba(220, 38, 38, 0.25);
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
 }
 .dt-course-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem;
+  gap: 0.4rem;
 }
 .dt-ccard {
   --cc: #1d4ed8;
@@ -1659,13 +1616,13 @@ body.signing-out {
   --cc-bd: #bfdbfe;
   background: linear-gradient(150deg, #ffffff 0%, var(--cc-bg) 100%);
   border: 1.2px solid var(--cc-bd);
-  border-top: 3px solid var(--cc);
-  border-radius: 11px;
-  padding: 0.55rem 0.65rem;
+  border-top: 2.5px solid var(--cc);
+  border-radius: 9px;
+  padding: 0.38rem 0.5rem;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  box-shadow: 0 3px 8px rgba(11, 35, 92, 0.06);
+  gap: 0.12rem;
+  box-shadow: 0 2px 6px rgba(11, 35, 92, 0.05);
 }
 .dt-ccard.c-blue { --cc: #1d4ed8; --cc-bg: #e0edff; --cc-bd: #93c5fd; }
 .dt-ccard.c-cyan { --cc: #0284c7; --cc-bg: #e0f2fe; --cc-bd: #7dd3fc; }
@@ -1677,51 +1634,51 @@ body.signing-out {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.35rem;
+  gap: 0.3rem;
 }
 .dt-ccard-ico {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
   background: var(--cc);
   color: #ffffff;
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
-.dt-ccard-ico svg { width: 15px; height: 15px; }
+.dt-ccard-ico svg { width: 13px; height: 13px; }
 .dt-ccard-dur {
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   font-weight: 900;
   letter-spacing: 0.04em;
-  padding: 0.14rem 0.46rem;
+  padding: 0.1rem 0.38rem;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.08);
   color: var(--cc);
 }
 .dt-ccard strong {
-  font-size: 0.92rem;
+  font-size: 0.84rem;
   font-weight: 900;
   color: #0b1b4d;
-  line-height: 1.18;
-  margin-top: 0.12rem;
+  line-height: 1.15;
+  margin-top: 0.05rem;
 }
 .dt-ccard small {
-  font-size: 0.78rem;
+  font-size: 0.71rem;
   font-weight: 600;
   color: #334155;
-  line-height: 1.28;
+  line-height: 1.2;
 }
 .dt-pamphlet-highlights {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.36rem;
+  gap: 0.3rem;
   margin-top: auto;
 }
 .dt-pamphlet-highlights span {
-  font-size: 0.76rem;
+  font-size: 0.69rem;
   font-weight: 800;
-  padding: 0.22rem 0.56rem;
+  padding: 0.16rem 0.46rem;
   border-radius: 999px;
   background: #dcfce7;
   color: #065f46;
@@ -1732,53 +1689,106 @@ body.signing-out {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0.2rem 0;
+  padding: 0.06rem 0;
 }
 .dt-pamphlet-hw-visual img {
   max-width: 100%;
-  max-height: 134px;
+  max-height: 98px;
   object-fit: contain;
-  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
 }
 .dt-pamphlet-hw-strip {
   text-align: center;
-  font-size: 0.78rem;
+  font-size: 0.71rem;
   font-weight: 900;
-  letter-spacing: 0.03em;
-  padding: 0.38rem 0.52rem;
-  border-radius: 8px;
+  letter-spacing: 0.025em;
+  padding: 0.28rem 0.44rem;
+  border-radius: 7px;
   background: rgba(255, 255, 255, 0.96);
   color: #0b245c;
+}
+.dt-pamphlet-hw-features {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.34rem;
+  margin: 0.06rem 0;
+}
+.dt-hw-feat {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.32rem 0.44rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(191, 219, 254, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.dt-hw-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: rgba(253, 224, 71, 0.18);
+  border: 1px solid rgba(253, 224, 71, 0.45);
+  color: #fde047;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.dt-hw-ico svg { width: 13px; height: 13px; display: block; }
+.dt-hw-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.dt-hw-copy strong {
+  font-size: 0.69rem;
+  font-weight: 800;
+  color: #fde047;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dt-hw-copy small {
+  font-size: 0.61rem;
+  font-weight: 600;
+  color: #e0f2fe;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dt-pamphlet-director-card {
   margin-top: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.55rem;
-  padding: 0.56rem 0.72rem;
-  border-radius: 10px;
-  background: rgba(5, 17, 46, 0.66);
-  border: 1px solid rgba(147, 197, 253, 0.3);
+  gap: 0.45rem;
+  padding: 0.42rem 0.62rem;
+  border-radius: 9px;
+  background: rgba(5, 17, 46, 0.68);
+  border: 1px solid rgba(147, 197, 253, 0.32);
 }
 .dt-pamphlet-director-card small {
   display: block;
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   font-weight: 800;
   letter-spacing: 0.07em;
   color: #93c5fd;
 }
 .dt-pamphlet-director-card strong {
-  font-size: 0.92rem;
+  font-size: 0.86rem;
   color: #ffffff;
 }
 .dt-pamphlet-call {
   text-decoration: none;
   background: #fde047;
   color: #0b1b4d;
-  font-size: 0.84rem;
+  font-size: 0.78rem;
   font-weight: 900;
-  padding: 0.32rem 0.72rem;
+  padding: 0.26rem 0.62rem;
   border-radius: 999px;
   white-space: nowrap;
 }
@@ -1788,15 +1798,16 @@ body.signing-out {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0.48rem 1.15rem;
+  gap: 0.42rem;
+  padding: 0.4rem 1rem;
   background: #ffffff;
   border-top: 1px solid #bfdbfe;
+  flex-shrink: 0;
 }
 .dt-pamphlet-brands img {
-  height: 18px;
+  height: 24px;
   width: auto;
-  max-width: 60px;
+  max-width: 74px;
   object-fit: contain;
   display: block;
 }
@@ -1805,6 +1816,7 @@ body.signing-out {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  padding: 0.48rem 1rem;
   justify-content: space-between;
   gap: 0.6rem;
   padding: 0.72rem 1.15rem;
@@ -2104,9 +2116,9 @@ body.signing-out {
   margin-top: 0.16rem;
 }
 .das-brands-ribbon img {
-  height: 17px;
+  height: 25px;
   width: auto;
-  max-width: 64px;
+  max-width: 78px;
   object-fit: contain;
   display: block;
 }
@@ -2497,7 +2509,7 @@ body.signing-out {
 }
 .lp-brand-grid img {
   width: 100%;
-  height: 20px;
+  height: 28px;
   object-fit: contain;
   display: block;
 }
@@ -2539,15 +2551,15 @@ body.signing-out {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.35rem;
-  padding: 0.42rem 0.85rem;
+  gap: 0.28rem;
+  padding: 0.45rem 0.65rem;
   background: #ffffff;
   border-top: 1px solid #bfdbfe;
 }
 .printed-brands-bar img {
-  height: 15px;
+  height: 21px;
   width: auto;
-  max-width: 44px;
+  max-width: 52px;
   object-fit: contain;
   display: block;
 }
@@ -3717,58 +3729,53 @@ td.empty-state { border-width: 0 0 1px; }
   max-width: 980px;
 }
 
+/* ---------------- 6 BESPOKE PRINTED CERTIFICATE TEMPLATES ---------------- */
 .certificate-sheet {
   position: relative;
+  overflow: hidden;
   border-radius: 14px;
-  padding: 1.05rem;
-  background: linear-gradient(140deg, #dcfce7 0%, #fef3c7 48%, #dbeafe 100%);
+  padding: 1.15rem;
+  background: #fffdf8;
   color: #0f172a;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
-.cert-wave-top { position: absolute; top: 0; right: 0; width: 60%; height: 80px; pointer-events: none; z-index: 0; }
-.cert-wave-bottom { position: absolute; bottom: 0; left: 0; width: 70%; height: 86px; pointer-events: none; z-index: 0; }
-.cert-theme-classic-gold .wave-primary { fill: #0e9f6e; opacity: 0.90; }
-.cert-theme-classic-gold .wave-secondary { fill: #f59e0b; opacity: 0.86; }
-
-.cert-theme-executive-indigo { background: linear-gradient(140deg, #dbeafe 0%, #e0e7ff 50%, #fef3c7 100%); }
-.cert-theme-executive-indigo .wave-primary { fill: #1d63ed; opacity: 0.90; }
-.cert-theme-executive-indigo .wave-secondary { fill: #0ea5e9; opacity: 0.82; }
-
-.cert-theme-heritage-emerald { background: linear-gradient(140deg, #d1fae5 0%, #fef3c7 52%, #e0f2fe 100%); }
-.cert-theme-heritage-emerald .wave-primary { fill: #047857; opacity: 0.90; }
-.cert-theme-heritage-emerald .wave-secondary { fill: #d97706; opacity: 0.86; }
-
+.cert-bg-artwork {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.cert-art-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
 .cert-outer-frame {
   position: relative;
-  z-index: 1;
-  background: linear-gradient(160deg, #fffdf4 0%, #eff6ff 52%, #fef9e7 100%);
-  border: 2px solid #d97706;
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.72);
+  border: 2px solid #c5982e;
   border-radius: 10px;
-}
-.cert-theme-executive-indigo .cert-outer-frame {
-  background: linear-gradient(160deg, #f5f9ff 0%, #e0edff 54%, #fffbeb 100%);
-  border-color: #1d4ed8;
-}
-.cert-theme-heritage-emerald .cert-outer-frame {
-  background: linear-gradient(160deg, #f0fdf6 0%, #dcfce7 52%, #fef9c3 100%);
-  border-color: #047857;
 }
 .cert-inner-frame {
   position: relative;
-  padding: 1.45rem 1.8rem;
-  border: 1px solid rgba(180, 83, 9, 0.28);
+  padding: 1.45rem 1.85rem;
+  border: 1px solid rgba(180, 130, 32, 0.35);
   border-radius: 7px;
 }
 .cert-inner-glow {
   position: absolute;
-  inset: 14px;
-  border: 1px dashed rgba(29, 78, 216, 0.20);
+  inset: 12px;
+  border: 1px dashed rgba(15, 35, 84, 0.16);
   border-radius: 6px;
   pointer-events: none;
 }
 
 .cert-seal-header {
   display: grid;
-  grid-template-columns: 82px 1fr 82px;
+  grid-template-columns: 84px 1fr 84px;
   align-items: center;
   gap: 0.85rem;
   margin-bottom: 0.85rem;
@@ -3783,29 +3790,41 @@ td.empty-state { border-width: 0 0 1px; }
   width: 76px;
   height: 76px;
   object-fit: contain;
-  border-radius: 14px;
+  border-radius: 50%;
   background: #ffffff;
   padding: 4px;
-  border: 1.5px solid #cbd5e1;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+  border: 2px solid #d4af37;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
 }
-.cert-iso-slot .iso-seal-svg { width: 70px; height: 70px; margin-left: auto; display: block; }
+.cert-iso-slot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.cert-iso-slot .cert-iso-img,
+.cert-iso-slot .iso-seal-svg {
+  width: 74px;
+  height: 74px;
+  object-fit: contain;
+  margin-left: auto;
+  display: block;
+  filter: drop-shadow(0 3px 8px rgba(15, 23, 42, 0.2));
+}
 
 .cert-kicker {
   display: inline-block;
-  padding: 0.24rem 0.95rem;
+  padding: 0.26rem 1.05rem;
   border-radius: 999px;
-  background: linear-gradient(90deg, #0f2354, #1d4ed8);
+  background: linear-gradient(90deg, #0b245c, #1d4ed8);
   color: #ffffff !important;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.17em;
   font-size: 0.7rem;
-  font-weight: 700;
-  margin-bottom: 0.42rem;
+  font-weight: 800;
+  margin-bottom: 0.44rem;
+  box-shadow: 0 3px 10px rgba(11, 36, 92, 0.2);
 }
-.cert-theme-classic-gold .cert-kicker { background: linear-gradient(90deg, #065f46, #047857); }
-.cert-theme-heritage-emerald .cert-kicker { background: linear-gradient(90deg, #064e3b, #047857); }
 
-/* Brand Lockup: "DIGITAL TECH" larger, "COMPUTER TRAINING CENTRE" aligned to same width */
+/* Brand Lockup: "DIGITAL TECH" larger, "COMPUTER TRAINING CENTRE" aligned */
 .cert-brand-lockup {
   display: inline-flex;
   flex-direction: column;
@@ -3814,8 +3833,8 @@ td.empty-state { border-width: 0 0 1px; }
   margin: 0 auto;
 }
 .cert-institute {
-  font-size: 1.95rem;
-  line-height: 1.05;
+  font-size: 2rem;
+  line-height: 1.04;
   color: #0b1b4d;
   margin: 0;
   font-weight: 900;
@@ -3824,91 +3843,334 @@ td.empty-state { border-width: 0 0 1px; }
 }
 .cert-institute-sub {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.73rem;
   font-weight: 800;
   letter-spacing: 0.195em;
   color: #1d4ed8;
   margin-top: 0.22rem;
   text-align: center;
 }
-.cert-tagline { color: #334155; font-size: 0.78rem; font-weight: 600; margin: 0.25rem 0 0; }
+.cert-extra-line { color: #475569; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; margin: 0.26rem 0 0; }
+.cert-tagline { color: #334155; font-size: 0.76rem; font-weight: 600; margin: 0.18rem 0 0; }
 .cert-ornament-line {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  margin: 0.25rem auto 0.65rem;
-  max-width: 300px;
+  margin: 0.26rem auto 0.6rem;
+  max-width: 310px;
 }
 .cert-ornament-line span {
   flex: 1;
   height: 2px;
   border-radius: 999px;
-  background: linear-gradient(90deg, transparent, #2563eb, #f59e0b, transparent);
+  background: linear-gradient(90deg, transparent, #c5982e, #0b245c, transparent);
 }
 .cert-ornament-line i {
   width: 9px;
   height: 9px;
   transform: rotate(45deg);
-  background: linear-gradient(135deg, #1d4ed8, #f59e0b);
+  background: linear-gradient(135deg, #0b245c, #f59e0b);
   border-radius: 2px;
   display: block;
 }
 .cert-student {
-  font-size: 2.1rem;
-  margin-bottom: 0.55rem;
+  font-size: 2.3rem;
+  margin: 0.15rem 0 0.5rem;
   color: #0b1b4d;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  line-height: 1.15;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
 }
-.cert-body { max-width: 620px; margin: 0 auto 1.15rem; font-size: 0.94rem; color: #1e293b; line-height: 1.65; }
+.cert-body { max-width: 660px; margin: 0 auto 1.05rem; font-size: 0.92rem; color: #1e293b; line-height: 1.62; }
 .cert-inline-subject {
   color: #0f2354;
-  background: rgba(219, 234, 254, 0.75);
-  padding: 0.08rem 0.45rem;
+  background: rgba(219, 234, 254, 0.8);
+  padding: 0.06rem 0.42rem;
   border-radius: 6px;
   border: 1px solid rgba(59, 130, 246, 0.28);
 }
 
-.cert-meta-row.cert-meta-3 {
+.cert-meta-row.cert-meta-3,
+.cert-meta-row.cert-meta-4 {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.75rem;
-  margin-bottom: 1.3rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.58rem;
+  margin-bottom: 1.15rem;
   padding: 0;
   background: transparent;
   border: none;
 }
 .cert-meta-card {
-  border-radius: 11px;
-  padding: 0.7rem 0.75rem;
+  border-radius: 10px;
+  padding: 0.58rem 0.62rem;
   border: 1px solid #bfdbfe;
-  background: linear-gradient(160deg, #eff6ff 0%, #dbeafe 100%);
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+  min-width: 0;
+}
+.cert-meta-card.tone-reg {
+  background: linear-gradient(160deg, rgba(240, 253, 250, 0.94), rgba(204, 251, 241, 0.88));
+  border-color: #5eead4;
 }
 .cert-meta-card.tone-blue {
-  background: linear-gradient(160deg, #eff6ff 0%, #dbeafe 100%);
+  background: linear-gradient(160deg, rgba(239, 246, 255, 0.92), rgba(219, 234, 254, 0.88));
   border-color: #93c5fd;
 }
 .cert-meta-card.tone-teal {
-  background: linear-gradient(160deg, #ecfdf5 0%, #d1fae5 100%);
+  background: linear-gradient(160deg, rgba(236, 253, 245, 0.92), rgba(209, 250, 229, 0.88));
   border-color: #6ee7b7;
 }
 .cert-meta-card.tone-amber {
-  background: linear-gradient(160deg, #fffbeb 0%, #fef3c7 100%);
+  background: linear-gradient(160deg, rgba(255, 251, 235, 0.94), rgba(254, 243, 199, 0.9));
   border-color: #fcd34d;
 }
-.cert-meta-card span { display: block; font-size: 0.68rem; color: #475569; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.2rem; }
-.cert-meta-card strong { font-size: 0.92rem; color: #0b1b4d; font-weight: 800; }
+.cert-meta-card span { display: block; font-size: 0.64rem; color: #475569; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.16rem; }
+.cert-meta-card strong { font-size: 0.86rem; color: #0b1b4d; font-weight: 800; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.cert-sign-slot { min-height: 46px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 0.15rem; }
-.cert-sign-img { max-height: 44px; max-width: 150px; object-fit: contain; }
+.cert-sign-slot { min-height: 44px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 0.15rem; }
+.cert-sign-img { max-height: 42px; max-width: 145px; object-fit: contain; }
 
-/* Certificate Back Side */
-.cert-back { display: flex; flex-direction: column; justify-content: center; }
+/* ==========================================================================
+   1. CLASSIC BLUE — Traditional Centered Double-Border Formal Diploma
+   ========================================================================== */
+.cert-theme-scholarship-royal { background: #fffdf8; }
+.cert-theme-scholarship-royal .cert-outer-frame { background: rgba(255, 253, 248, 0.62); border: 2.5px solid #c9972c; border-radius: 8px; }
+.cert-theme-scholarship-royal .cert-inner-frame { border: 1px solid rgba(11, 36, 92, 0.25); }
+.cert-theme-scholarship-royal .cert-inner-glow { border: 1px solid rgba(201, 151, 44, 0.28); inset: 10px; }
+.cert-theme-scholarship-royal .cert-kicker { background: linear-gradient(90deg, #0b245c 0%, #1d4ed8 52%, #0b245c 100%); border: 1px solid #f5c84c; letter-spacing: 0.2em; }
+.cert-theme-scholarship-royal .cert-institute { font-family: Georgia, "Times New Roman", serif; color: #0b2256; letter-spacing: 0.08em; }
+.cert-theme-scholarship-royal .cert-institute-sub { color: #b47b14; letter-spacing: 0.22em; }
+.cert-theme-scholarship-royal .cert-student {
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 2.45rem;
+  color: #0b2256;
+  border-bottom: 2px solid rgba(201, 151, 44, 0.72);
+  display: inline-block;
+  padding: 0 1.8rem 0.14rem;
+}
+.cert-theme-scholarship-royal .cert-meta-card { background: rgba(255, 255, 255, 0.92); border: 1.5px solid #e2c16b; border-top: 3px solid #0b245c; border-radius: 8px; }
+
+/* ==========================================================================
+   2. GOLDEN FRAME — Left-Aligned Editorial Honors + 2x2 Ledger Grid
+   ========================================================================== */
+.cert-theme-classic-gold { background: #fdf8ec; text-align: left; }
+.cert-theme-classic-gold .cert-outer-frame { background: rgba(253, 248, 236, 0.62); border: 3px double #9a6b16; border-radius: 3px; }
+.cert-theme-classic-gold .cert-inner-frame { border: 1.5px solid rgba(154, 107, 22, 0.45); border-radius: 2px; padding: 1.25rem 2rem; }
+.cert-theme-classic-gold .cert-inner-glow { border: 1px dotted rgba(120, 53, 15, 0.32); inset: 9px; border-radius: 2px; }
+.cert-theme-classic-gold .cert-seal-header { grid-template-columns: 74px 1fr 74px; text-align: left; border-bottom: 2px solid rgba(154, 107, 22, 0.38); padding-bottom: 0.65rem; margin-bottom: 0.65rem; }
+.cert-theme-classic-gold .cert-header-center { align-items: flex-start; text-align: left; }
+.cert-theme-classic-gold .cert-brand-lockup { margin: 0; align-items: flex-start; }
+.cert-theme-classic-gold .cert-institute-sub { text-align: left; }
+.cert-theme-classic-gold .cert-ornament-line { display: none; }
+.cert-theme-classic-gold .cert-kicker { background: linear-gradient(90deg, #78350f, #b45309); border-radius: 3px; border: 1px solid #fde68a; margin-bottom: 0.28rem; }
+.cert-theme-classic-gold .cert-institute { font-family: "Palatino Linotype", Georgia, serif; color: #5c2808; letter-spacing: 0.08em; }
+.cert-theme-classic-gold .cert-institute-sub { color: #92400e; }
+.cert-theme-classic-gold .cert-sub { font-style: italic; color: #78350f; margin-bottom: 0.18rem; text-align: left; }
+.cert-theme-classic-gold .cert-student {
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  color: #451a03;
+  font-size: 2.35rem;
+  font-weight: 700;
+  border-left: 5px solid #b45309;
+  padding-left: 0.85rem;
+  margin: 0.22rem 0 0.55rem;
+  text-align: left;
+}
+.cert-theme-classic-gold .cert-body { margin: 0 0 0.85rem; max-width: 100%; text-align: left; }
+.cert-theme-classic-gold .cert-inline-subject { background: rgba(254, 243, 199, 0.92); border-color: #d97706; color: #78350f; }
+.cert-theme-classic-gold .cert-meta-row.cert-meta-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; margin-bottom: 0.85rem; }
+.cert-theme-classic-gold .cert-meta-card { display: flex; align-items: center; justify-content: space-between; background: rgba(255, 251, 235, 0.94); border: 1px solid #d97706; border-radius: 4px; padding: 0.42rem 0.78rem; }
+.cert-theme-classic-gold .cert-meta-card span { margin-bottom: 0; color: #92400e; }
+.cert-theme-classic-gold .cert-meta-card strong { color: #5c2808; }
+
+/* ==========================================================================
+   3. MODERN NAVY — Asymmetric Split-Accent Tech Credential
+   ========================================================================== */
+.cert-theme-executive-indigo { background: #f8fbff; text-align: left; }
+.cert-theme-executive-indigo .cert-outer-frame { background: rgba(248, 251, 255, 0.76); border: 2px solid #1e3a8a; border-left: 10px solid #0284c7; border-radius: 12px; }
+.cert-theme-executive-indigo .cert-inner-frame { border: 1px solid rgba(59, 130, 246, 0.22); padding: 1.25rem 1.8rem; }
+.cert-theme-executive-indigo .cert-inner-glow { border: none; }
+.cert-theme-executive-indigo .cert-top-row { border-bottom: 1.5px solid #cbd5e1; padding-bottom: 0.4rem; margin-bottom: 0.65rem; }
+.cert-theme-executive-indigo .cert-seal-header { grid-template-columns: 74px 1fr 74px; margin-bottom: 0.55rem; }
+.cert-theme-executive-indigo .cert-header-center { align-items: flex-start; text-align: left; }
+.cert-theme-executive-indigo .cert-brand-lockup { margin: 0; align-items: flex-start; }
+.cert-theme-executive-indigo .cert-institute-sub { text-align: left; color: #0284c7; }
+.cert-theme-executive-indigo .cert-kicker { background: linear-gradient(90deg, #0f172a, #1d4ed8, #0284c7); letter-spacing: 0.16em; border-radius: 4px; }
+.cert-theme-executive-indigo .cert-institute { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 900; color: #0f172a; letter-spacing: 0.1em; }
+.cert-theme-executive-indigo .cert-ornament-line { max-width: 100%; margin: 0.22rem 0 0.5rem; }
+.cert-theme-executive-indigo .cert-ornament-line span { background: linear-gradient(90deg, #0284c7, #bfdbfe, transparent); }
+.cert-theme-executive-indigo .cert-ornament-line i { display: none; }
+.cert-theme-executive-indigo .cert-sub { text-align: left; }
+.cert-theme-executive-indigo .cert-student {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 2.05rem;
+  color: #0b245e;
+  background: linear-gradient(90deg, rgba(219, 234, 254, 0.92), rgba(224, 242, 254, 0.25));
+  border-left: 5px solid #2563eb;
+  padding: 0.22rem 0.9rem;
+  border-radius: 0 8px 8px 0;
+  display: inline-block;
+}
+.cert-theme-executive-indigo .cert-body { margin: 0.25rem 0 0.85rem; max-width: 100%; text-align: left; }
+.cert-theme-executive-indigo .cert-meta-card { background: rgba(255, 255, 255, 0.95); border: 1px solid #bfdbfe; border-left: 4px solid #0284c7; border-radius: 8px; text-align: left; padding-left: 0.72rem; }
+
+/* ==========================================================================
+   4. ROYAL RED — Full Banner Header + Dignified Serif + Unified Diploma Bar
+   ========================================================================== */
+.cert-theme-crimson-prestige { background: #fffaf8; }
+.cert-theme-crimson-prestige .cert-outer-frame { background: rgba(255, 250, 248, 0.7); border: 2.5px solid #881337; border-radius: 6px; }
+.cert-theme-crimson-prestige .cert-inner-frame { border: 1.5px solid #d4af37; border-radius: 4px; }
+.cert-theme-crimson-prestige .cert-inner-glow { border: 1px solid rgba(136, 19, 55, 0.18); }
+.cert-theme-crimson-prestige .cert-top-row {
+  background: linear-gradient(90deg, #6b0f2a, #9f1239, #6b0f2a);
+  padding: 0.36rem 0.95rem;
+  border-radius: 4px;
+  margin-bottom: 0.72rem;
+  border: 1px solid #f5c84c;
+}
+.cert-theme-crimson-prestige .cert-top-row span { color: #fef08a; }
+.cert-theme-crimson-prestige .cert-kicker { background: transparent; color: #881337 !important; border: 1.5px solid #9f1239; border-radius: 2px; box-shadow: none; letter-spacing: 0.2em; }
+.cert-theme-crimson-prestige .cert-institute { font-family: Georgia, "Times New Roman", serif; color: #6b0f2a; letter-spacing: 0.06em; }
+.cert-theme-crimson-prestige .cert-institute-sub { color: #a16207; }
+.cert-theme-crimson-prestige .cert-ornament-line span { background: linear-gradient(90deg, transparent, #9f1239, #d4af37, transparent); }
+.cert-theme-crimson-prestige .cert-ornament-line i { background: #9f1239; }
+.cert-theme-crimson-prestige .cert-student {
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  color: #7f1d1d;
+  font-size: 2.45rem;
+  letter-spacing: 0.02em;
+  background: linear-gradient(90deg, transparent, rgba(254, 226, 226, 0.72), transparent);
+  border-top: 1.5px solid rgba(184, 134, 45, 0.72);
+  border-bottom: 1.5px solid rgba(184, 134, 45, 0.72);
+  display: inline-block;
+  padding: 0.14rem 2.4rem;
+}
+.cert-theme-crimson-prestige .cert-inline-subject { background: rgba(255, 228, 230, 0.85); border-color: rgba(159, 18, 57, 0.35); color: #881337; }
+.cert-theme-crimson-prestige .cert-meta-row.cert-meta-4 {
+  gap: 0;
+  border: 1.5px solid #9f1239;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.94);
+}
+.cert-theme-crimson-prestige .cert-meta-card {
+  border: none;
+  border-right: 1px solid rgba(212, 175, 55, 0.65);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.cert-theme-crimson-prestige .cert-meta-card:last-child { border-right: none; }
+.cert-theme-crimson-prestige .cert-meta-card strong { color: #6b0f2a; }
+
+/* ==========================================================================
+   5. GREEN LEAF — Airy Botanical Arch + Rounded Pill Badges
+   ========================================================================== */
+.cert-theme-emerald-laurel { background: #f6fcf8; }
+.cert-theme-emerald-laurel .cert-outer-frame { background: rgba(246, 252, 248, 0.66); border: 2.5px solid #065f46; border-radius: 14px; }
+.cert-theme-emerald-laurel .cert-inner-frame { border: 1.5px solid rgba(5, 150, 105, 0.42); border-radius: 10px; }
+.cert-theme-emerald-laurel .cert-inner-glow { border: 1px solid rgba(217, 119, 6, 0.28); }
+.cert-theme-emerald-laurel .cert-kicker { background: linear-gradient(90deg, #064e3b, #059669, #064e3b); border: 1px solid #fcd34d; }
+.cert-theme-emerald-laurel .cert-institute { font-family: Georgia, "Times New Roman", serif; color: #064e3b; }
+.cert-theme-emerald-laurel .cert-institute-sub { color: #0d9488; }
+.cert-theme-emerald-laurel .cert-ornament-line span { background: linear-gradient(90deg, transparent, #059669, #d97706, transparent); }
+.cert-theme-emerald-laurel .cert-ornament-line i { background: #059669; border-radius: 50%; }
+.cert-theme-emerald-laurel .cert-student {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  color: #064e3b;
+  font-size: 2.3rem;
+  letter-spacing: 0.02em;
+  border-bottom: 3px double #059669;
+  display: inline-block;
+  padding: 0 1.4rem 0.14rem;
+}
+.cert-theme-emerald-laurel .cert-inline-subject { background: rgba(209, 250, 229, 0.85); border-color: #34d399; color: #064e3b; }
+.cert-theme-emerald-laurel .cert-meta-card { background: rgba(255, 255, 255, 0.94); border: 1.5px solid #6ee7b7; border-radius: 22px; box-shadow: 0 4px 12px rgba(6, 95, 70, 0.08); }
+.cert-theme-emerald-laurel .cert-meta-card strong { color: #064e3b; }
+
+/* ==========================================================================
+   6. DARK GOLD — Luxury Dark Navy Foil Award Plaque
+   ========================================================================== */
+.cert-theme-midnight-gold { background: #081533; color: #f8fafc; }
+.cert-theme-midnight-gold .cert-outer-frame { background: rgba(8, 21, 51, 0.56); border: 2px solid #f5c84c; border-radius: 10px; }
+.cert-theme-midnight-gold .cert-inner-frame { border: 1px solid rgba(245, 200, 76, 0.45); }
+.cert-theme-midnight-gold .cert-inner-glow { border: 1px solid rgba(245, 200, 76, 0.24); }
+.cert-theme-midnight-gold .cert-top-row span { color: #fde68a; }
+.cert-theme-midnight-gold .cert-kicker { background: linear-gradient(90deg, #b47b14, #f5c84c, #b47b14); color: #081533 !important; border: 1px solid #fef08a; }
+.cert-theme-midnight-gold .cert-institute { font-family: Georgia, "Times New Roman", serif; color: #ffffff; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45); }
+.cert-theme-midnight-gold .cert-institute-sub { color: #f5c84c; }
+.cert-theme-midnight-gold .cert-extra-line, .cert-theme-midnight-gold .cert-tagline, .cert-theme-midnight-gold .cert-sub, .cert-theme-midnight-gold .cert-body { color: #e2e8f0; }
+.cert-theme-midnight-gold .cert-ornament-line span { background: linear-gradient(90deg, transparent, #f5c84c, #fde68a, transparent); }
+.cert-theme-midnight-gold .cert-ornament-line i { background: #f5c84c; }
+.cert-theme-midnight-gold .cert-student {
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  color: #fde047;
+  font-size: 2.5rem;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+}
+.cert-theme-midnight-gold .cert-inline-subject { background: rgba(245, 200, 76, 0.18); border-color: rgba(245, 200, 76, 0.55); color: #fef08a; }
+.cert-theme-midnight-gold .cert-meta-card { background: rgba(15, 35, 84, 0.85); border: 1px solid rgba(245, 200, 76, 0.58); }
+.cert-theme-midnight-gold .cert-meta-card span { color: #cbd5e1; }
+.cert-theme-midnight-gold .cert-meta-card strong { color: #fde047; }
+.cert-theme-midnight-gold .sign-line { border-top-color: rgba(245, 200, 76, 0.72); }
+.cert-theme-midnight-gold .cert-sign-block span { color: #e2e8f0; }
+.cert-theme-midnight-gold .cert-sign-img { filter: brightness(0) invert(1); }
+
+/* Clean Embossed Official Ribbon Seal (replaces dashed tilted circle) */
+.cert-gold-stamp {
+  width: 78px !important;
+  height: 78px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  transform: none !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cert-seal-svg {
+  width: 78px;
+  height: 78px;
+  display: block;
+  filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.22));
+}
+.cert-meta-card strong {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  line-height: 1.2 !important;
+  font-size: 0.78rem !important;
+}
+
+/* Certificate Back Side (Fixed Emblem Sizing + Dark-Theme Support) */
+.cert-back { display: flex; flex-direction: column; justify-content: center; text-align: center; }
 .cert-back-waves { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
 .cert-back-waves svg { width: 100%; height: 100%; display: block; }
-.cert-back-inner { align-items: center; gap: 0.85rem; }
+.cert-back-inner { align-items: center; gap: 0.85rem; text-align: center; }
 .cert-back-emblem-row { display: flex; align-items: center; justify-content: center; gap: 1.5rem; }
+.cert-back-emblem-row .cert-inst-logo { width: 78px !important; height: 78px !important; flex-shrink: 0; object-fit: contain; }
+.cert-back-emblem-row .cert-iso-img,
+#cert-back-iso-slot img {
+  width: 78px !important;
+  height: 78px !important;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.22));
+}
 .cert-back-note { font-size: 0.96rem; font-weight: 600; color: #1e293b; margin: 0.25rem 0; }
 .cert-back-verify-box {
   background: #f8fafc;
@@ -3922,6 +4184,11 @@ td.empty-state { border-width: 0 0 1px; }
 .cert-back-verify-box span { font-size: 0.72rem; text-transform: uppercase; color: #64748b; font-weight: 700; }
 .cert-back-verify-box strong { font-size: 1.05rem; color: #0f2354; }
 .cert-back-footer { font-size: 0.76rem; color: #475569; margin: 0.4rem 0 0; }
+.cert-back.cert-theme-midnight-gold .cert-back-note,
+.cert-back.cert-theme-midnight-gold .cert-back-footer { color: #e2e8f0; }
+.cert-back.cert-theme-midnight-gold .cert-back-verify-box { background: rgba(15, 35, 84, 0.82); border-color: rgba(245, 200, 76, 0.55); }
+.cert-back.cert-theme-midnight-gold .cert-back-verify-box span { color: #cbd5e1; }
+.cert-back.cert-theme-midnight-gold .cert-back-verify-box strong { color: #fde047; }
 
 /* ---------------- PROFILE TOGGLE & STUDENT ID CARD (PVC + 3D + BACK) ---------------- */
 #student-profile-modal .modal-card { max-width: 900px; width: 95vw; padding: 1.05rem 1.35rem 1.15rem; }
@@ -3967,6 +4234,7 @@ td.empty-state { border-width: 0 0 1px; }
 .idcard-flip-wrap.size-student { max-width: 600px; }
 
 .student-id-card {
+  position: relative;
   width: 100%;
   aspect-ratio: 85.6 / 54;
   display: flex;
@@ -3974,67 +4242,114 @@ td.empty-state { border-width: 0 0 1px; }
   justify-content: space-between;
   border-radius: 16px;
   overflow: hidden;
-  border: 2px solid #0b1b4d;
-  background: linear-gradient(155deg, #ffffff 0%, #eff6ff 60%, #e0f2fe 100%);
+  border: 2px solid #071944;
+  background: #f3f9ff;
   color: #0f172a;
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
 .student-id-card img { image-rendering: -webkit-optimize-contrast; }
 
-/* Professional Royal Cobalt + Deep Navy Header (No harsh yellow) */
+/* Printed Commercial Security Background for Front ID Card */
+.idcard-front-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.idcard-front-bg-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* Keep all front card layers strictly above .idcard-front-bg in BOTH screen & print */
+.idcard-header,
+.idcard-subbar,
+.idcard-body,
+.idcard-footer-ribbon {
+  position: relative;
+  z-index: 2;
+}
+
+/* Deep Royal Navy Header harmonized with Round Logo & Gold ISO Ribbon Badge */
 .idcard-header {
-  background: linear-gradient(125deg, #0b1b4d 0%, #1d4ed8 65%, #0284c7 100%);
-  padding: 0.46rem 0.85rem;
+  background: linear-gradient(135deg, #061438 0%, #0b245e 48%, #134499 100%);
+  padding: 0.38rem 0.72rem;
   display: grid;
-  grid-template-columns: 50px 1fr 48px;
+  grid-template-columns: 56px 1fr 56px;
   align-items: center;
-  gap: 0.55rem;
-  border-bottom: 3px solid #f59e0b;
+  gap: 0.42rem;
+  border-bottom: 3px solid #f5b301;
   flex-shrink: 0;
 }
 .idcard-logo-box {
-  width: 50px;
-  height: 50px;
-  border-radius: 11px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
   background: #ffffff;
-  border: 1.5px solid #93c5fd;
-  padding: 2px;
+  border: 2px solid #facc15;
+  padding: 2.5px;
   display: grid;
   place-items: center;
   overflow: hidden;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32);
 }
-.idcard-logo-box img { width: 100%; height: 100%; object-fit: contain; }
-.idcard-brand-text { text-align: center; color: #ffffff; }
-.brand-lockup { display: inline-flex; flex-direction: column; align-items: stretch; }
+.idcard-logo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+  display: block;
+}
+.idcard-brand-text { text-align: center; color: #ffffff; min-width: 0; }
+.brand-lockup { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; }
 .idcard-brand-text h2 {
   margin: 0;
-  font-size: 1.44rem;
-  line-height: 1.02;
+  font-family: 'Bahamas', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif;
+  font-size: 2.16rem;
+  line-height: 0.94;
   font-weight: 900;
   color: #ffffff;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 6px rgba(2, 10, 32, 0.48);
+  white-space: nowrap;
 }
 .idcard-brand-text .brand-lockup span {
-  font-size: 0.54rem;
+  font-size: 0.8rem;
   font-weight: 800;
-  letter-spacing: 0.14em;
-  color: #fde68a;
-  margin-top: 2px;
+  letter-spacing: 0.12em;
+  color: #fde047;
+  margin-top: 3px;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(2, 10, 32, 0.45);
 }
-.idcard-brand-text p { margin: 0.14rem 0 0; font-size: 0.64rem; font-weight: 600; color: #dbeafe; }
-.idcard-verified-seal .iso-seal-svg { width: 48px; height: 48px; display: block; margin-left: auto; }
+.idcard-verified-seal {
+  width: 56px;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.idcard-verified-seal .idcard-iso-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+}
 
 .idcard-subbar {
-  background: #0f2354;
+  background: linear-gradient(90deg, #0b245e 0%, #0f766e 50%, #0b245e 100%);
   color: #ffffff;
-  padding: 0.22rem 0.85rem;
+  padding: 0.2rem 0.78rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.66rem;
-  font-weight: 700;
+  font-size: 0.71rem;
+  font-weight: 800;
   letter-spacing: 0.08em;
   flex-shrink: 0;
 }
@@ -4042,58 +4357,96 @@ td.empty-state { border-width: 0 0 1px; }
 .idcard-body {
   flex: 1;
   min-height: 0;
-  padding: 0.5rem 0.85rem;
+  padding: 0.24rem 0.56rem 0.24rem 0.62rem;
   display: grid;
-  grid-template-columns: 1fr 112px;
-  gap: 0.72rem;
+  grid-template-columns: minmax(0, 1fr) 104px;
+  gap: 0.44rem;
   align-items: center;
 }
-.idcard-details-grid { display: flex; flex-direction: column; gap: 0.2rem; }
-.idcard-field { display: grid; grid-template-columns: 98px 1fr; gap: 0.42rem; align-items: baseline; font-size: 0.74rem; line-height: 1.18; }
-.idcard-label {
-  background: #dbeafe;
-  color: #0f2354;
-  font-weight: 700;
-  padding: 0.12rem 0.4rem;
+.idcard-details-grid { display: flex; flex-direction: column; gap: 0.22rem; min-width: 0; }
+.idcard-field {
+  display: grid;
+  grid-template-columns: 98px minmax(0, 1fr);
+  gap: 0.34rem;
+  align-items: center;
+  font-size: 0.8rem;
+  line-height: 1.12;
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(15, 118, 110, 0.16);
   border-radius: 5px;
-  font-size: 0.69rem;
+  padding: 0.08rem 0.32rem 0.08rem 0.08rem;
 }
-.idcard-val { color: #0f172a; font-weight: 700; word-break: break-word; }
-.idcard-val.highlight { color: #1d4ed8; font-weight: 800; }
+.idcard-label {
+  background: linear-gradient(90deg, #e2efff 0%, #f1f7ff 100%);
+  border: 1px solid #bfdbfe;
+  border-left: 3px solid #1d4ed8;
+  color: #0b245e;
+  font-weight: 800;
+  padding: 0.1rem 0.34rem;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+.idcard-val {
+  color: #071944;
+  font-weight: 800;
+  font-size: 0.8rem;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.idcard-val.highlight-reg { color: #0f766e; font-weight: 900; font-size: 0.81rem; letter-spacing: 0.015em; }
+.idcard-val.highlight { color: #1d4ed8; font-weight: 900; font-size: 0.81rem; }
 
-.idcard-right-col { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+.idcard-right-col { display: flex; flex-direction: column; align-items: center; gap: 0.24rem; height: 100%; justify-content: center; }
 .idcard-photo-frame {
   width: 92px;
-  height: 106px;
-  border: 2.5px solid #1d4ed8;
+  height: 102px;
+  border: 2.5px solid #0b245e;
   border-radius: 8px;
   background: #ffffff;
   overflow: hidden;
   display: grid;
   place-items: center;
-  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 4px 12px rgba(7, 25, 68, 0.22);
 }
 .idcard-photo-frame img { width: 100%; height: 100%; object-fit: cover; }
 .idcard-photo-fallback { font-size: 1.55rem; font-weight: 800; color: #1d4ed8; }
 
-.idcard-sign-box { width: 100%; text-align: center; }
-.idcard-sign-img { max-height: 30px; max-width: 104px; object-fit: contain; display: block; margin: 0 auto 2px; }
-.idcard-sign-placeholder { height: 26px; display: grid; place-items: center; font-size: 0.62rem; color: #64748b; font-style: italic; }
-.idcard-sign-line { border-top: 1px solid #334155; margin-bottom: 2px; }
-.idcard-sign-label { font-size: 0.64rem; font-weight: 700; color: #0f172a; }
+.idcard-sign-box { width: 100%; text-align: center; background: rgba(255, 255, 255, 0.84); border-radius: 6px; padding: 0.06rem 0.14rem 0.14rem; border: 1px solid rgba(11, 36, 94, 0.16); }
+.idcard-sign-img { height: 40px; width: 100%; max-width: 102px; object-fit: contain; display: block; margin: 0 auto 1px; transform: scale(1.18); transform-origin: center bottom; }
+.idcard-sign-placeholder { height: 32px; display: grid; place-items: center; font-size: 0.72rem; font-weight: 600; color: #475569; font-style: italic; }
+.idcard-sign-line { border-top: 1.4px solid #0f2354; margin-bottom: 2px; }
+.idcard-sign-label { font-size: 0.71rem; font-weight: 800; color: #0b1f3f; white-space: nowrap; }
 
+/* Dark Navy Footer Ribbon matching Back Side (Full Uppercase Address + Gold Phone) */
 .idcard-footer-ribbon {
   flex-shrink: 0;
-  background: linear-gradient(90deg, #dbeafe, #e0f2fe);
-  border-top: 1px solid #bfdbfe;
-  padding: 0.22rem 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  background: linear-gradient(90deg, #06183b 0%, #0a2a66 55%, #06183b 100%);
+  border-top: 2px solid #f5b301;
+  padding: 0.3rem 0.38rem;
   text-align: center;
-  font-size: 0.66rem;
-  font-weight: 700;
-  color: #1e3a8a;
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: #ffffff;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+.idcard-footer-pin {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  color: #facc15;
+}
+.idcard-footer-ribbon strong {
+  color: #fde047;
+  font-weight: 900;
 }
 
 @font-face {
@@ -4187,6 +4540,10 @@ td.empty-state { border-width: 0 0 1px; }
   padding: 2.2% 2.4% 0;
   gap: 1.5%;
 }
+.dtb-header.no-iso {
+  padding: 2% 4% 0 2.6%;
+  gap: 2%;
+}
 
 .dtb-logo-badge {
   width: 16%;
@@ -4224,26 +4581,29 @@ td.empty-state { border-width: 0 0 1px; }
 .dtb-title {
   margin: 0;
   font-family: 'Bahamas', 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif;
-  font-size: 8.6cqi;
+  font-size: 9.2cqi;
   font-weight: 900;
-  letter-spacing: -0.025em;
-  word-spacing: -0.04em;
+  letter-spacing: -0.02em;
+  word-spacing: -0.03em;
   line-height: 0.94;
   color: #0c42a3;
-  -webkit-text-stroke: 0.14cqi #ffffff;
+  -webkit-text-stroke: 0.15cqi #ffffff;
   paint-order: stroke fill;
   text-shadow:
-    0 0.28cqi 0 #f5b800,
-    0 0.55cqi 1.1cqi rgba(6, 29, 64, 0.22);
+    0 0.3cqi 0 #f5b800,
+    0 0.58cqi 1.15cqi rgba(6, 29, 64, 0.24);
   white-space: nowrap;
 }
 
 .dtb-subtitle {
-  margin-top: 0.4cqi;
-  font-size: 2.4cqi;
+  margin-top: 0.55cqi;
+  padding: 0.25cqi 1.8cqi;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(12, 66, 163, 0.1), rgba(14, 165, 233, 0.16), rgba(12, 66, 163, 0.1));
+  font-size: 2.75cqi;
   font-weight: 900;
-  letter-spacing: 0.06em;
-  color: #082442;
+  letter-spacing: 0.09em;
+  color: #07224d;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -4286,12 +4646,12 @@ td.empty-state { border-width: 0 0 1px; }
   display: block;
 }
 
-/* Layer 3: Middle-Left Contact Card */
+/* Layer 3: Middle-Left Contact Card (Moved Higher Toward Top) */
 .dtb-contact-card {
   position: absolute;
   left: 2.8%;
-  top: 40.5%;
-  width: 34.5%;
+  top: 34.5%;
+  width: 35.5%;
   z-index: 3;
   background: linear-gradient(160deg, #0c2650 0%, #061733 100%);
   border: 0.34cqi solid #facc15;
@@ -4736,6 +5096,31 @@ td.empty-state { border-width: 0 0 1px; }
     border-radius: 10px !important;
     page-break-inside: avoid;
     break-inside: avoid;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+  #print-sandbox.print-mode-cert .cert-bg-artwork {
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 0 !important;
+  }
+  #print-sandbox.print-mode-cert .cert-outer-frame {
+    position: relative !important;
+    z-index: 2 !important;
+  }
+
+  /* Guarantee front ID card layers always paint above printed background SVG */
+  #print-sandbox.print-mode-idcard .idcard-front-bg {
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 0 !important;
+  }
+  #print-sandbox.print-mode-idcard .idcard-header,
+  #print-sandbox.print-mode-idcard .idcard-subbar,
+  #print-sandbox.print-mode-idcard .idcard-body,
+  #print-sandbox.print-mode-idcard .idcard-footer-ribbon {
+    position: relative !important;
+    z-index: 2 !important;
   }
 
   /* Exact CR80 / PAN PVC Card Print Size: 85.6 mm x 54.0 mm */
@@ -4755,39 +5140,44 @@ td.empty-state { border-width: 0 0 1px; }
     box-shadow: none !important;
     page-break-inside: avoid;
     break-inside: avoid;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
   }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-header {
-    padding: 1.3mm 2.2mm !important;
-    grid-template-columns: 8.5mm 1fr 8.5mm !important;
-    gap: 1.3mm !important;
-    border-bottom-width: 0.55mm !important;
+    padding: 1.05mm 1.8mm !important;
+    grid-template-columns: 9.2mm 1fr 9.2mm !important;
+    gap: 1.1mm !important;
+    border-bottom-width: 0.6mm !important;
   }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-logo-box {
-    width: 8.5mm !important;
-    height: 8.5mm !important;
-    border-radius: 1.6mm !important;
-    padding: 0.3mm !important;
+    width: 9.2mm !important;
+    height: 9.2mm !important;
+    border-radius: 50% !important;
+    padding: 0.35mm !important;
   }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-brand-text h2 { font-family: 'Bahamas', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif !important; font-size: 8.8pt !important; letter-spacing: 0.05em !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-brand-text .brand-lockup span { font-size: 3.8pt !important; letter-spacing: 0.12em !important; margin-top: 0.2mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-brand-text p { font-size: 4.2pt !important; margin-top: 0.2mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-verified-seal .iso-seal-svg { width: 8mm !important; height: 8mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-subbar { padding: 0.6mm 2.2mm !important; font-size: 4.6pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-brand-text h2 { font-family: 'Bahamas', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif !important; font-size: 12pt !important; letter-spacing: 0.04em !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-brand-text .brand-lockup span { font-size: 5.2pt !important; letter-spacing: 0.1em !important; margin-top: 0.3mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-verified-seal { width: 9.2mm !important; height: 8.8mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-subbar { padding: 0.55mm 2.1mm !important; font-size: 4.9pt !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-body {
-    padding: 1.2mm 2.2mm !important;
-    grid-template-columns: 1fr 17.5mm !important;
-    gap: 1.5mm !important;
+    padding: 0.62mm 1.5mm !important;
+    grid-template-columns: minmax(0, 1fr) 17.6mm !important;
+    gap: 1.05mm !important;
     flex: 1 !important;
     align-items: center !important;
   }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-details-grid { gap: 0.45mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-field { grid-template-columns: 17mm 1fr !important; gap: 0.8mm !important; font-size: 5.1pt !important; line-height: 1.15 !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-label { font-size: 4.6pt !important; padding: 0.25mm 0.8mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-photo-frame { width: 15.5mm !important; height: 18mm !important; border-width: 0.4mm !important; border-radius: 1.3mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-right-col { gap: 0.7mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-img { max-height: 5.2mm !important; max-width: 15.5mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-label { font-size: 4.4pt !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-footer-ribbon { padding: 0.6mm 1.8mm !important; font-size: 4.2pt !important; line-height: 1.2 !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-details-grid { gap: 0.48mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-field { grid-template-columns: 16.8mm minmax(0, 1fr) !important; gap: 0.62mm !important; font-size: 5.3pt !important; line-height: 1.08 !important; padding: 0.16mm 0.55mm 0.16mm 0.2mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-label { font-size: 4.95pt !important; padding: 0.18mm 0.52mm !important; white-space: nowrap !important; border-left-width: 0.55mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-val { font-size: 5.35pt !important; white-space: nowrap !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-photo-frame { width: 15.2mm !important; height: 17.4mm !important; border-width: 0.42mm !important; border-radius: 1.3mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-right-col { gap: 0.45mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-box { padding: 0.12mm 0.22mm 0.2mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-img { height: 7.4mm !important; max-height: 7.4mm !important; width: 100% !important; max-width: 17mm !important; object-fit: contain !important; transform: scale(1.18) !important; transform-origin: center bottom !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-placeholder { height: 5.8mm !important; font-size: 4.7pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-label { font-size: 4.85pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-footer-ribbon { padding: 0.65mm 0.9mm !important; font-size: 4.3pt !important; line-height: 1.15 !important; text-transform: uppercase !important; white-space: nowrap !important; gap: 0.55mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-footer-pin { width: 2.1mm !important; height: 2.1mm !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-back { height: 54mm !important; min-height: 54mm !important; max-height: 54mm !important; padding: 0 !important; overflow: hidden !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-back .dtb-banner { width: 85.6mm !important; height: 54mm !important; }
 
@@ -4808,20 +5198,23 @@ td.empty-state { border-width: 0 0 1px; }
     box-shadow: none !important;
     page-break-inside: avoid;
     break-inside: avoid;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
   }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-header { padding: 2.2mm 3mm !important; grid-template-columns: 12mm 1fr 12mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-logo-box { width: 12mm !important; height: 12mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-brand-text h2 { font-family: 'Bahamas', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif !important; font-size: 11.6pt !important; letter-spacing: 0.05em !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-brand-text .brand-lockup span { font-size: 5pt !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-brand-text p { font-size: 5.6pt !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-verified-seal .iso-seal-svg { width: 11mm !important; height: 11mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-subbar { padding: 1mm 3mm !important; font-size: 6pt !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-body { padding: 2.4mm 3mm !important; grid-template-columns: 1fr 24mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-field { grid-template-columns: 22mm 1fr !important; font-size: 7pt !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-label { font-size: 6.2pt !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-photo-frame { width: 21mm !important; height: 24.5mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-sign-img { max-height: 7.5mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-footer-ribbon { font-size: 5.6pt !important; padding: 1mm 2.5mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-header { padding: 1.7mm 2.5mm !important; grid-template-columns: 12.2mm 1fr 12.2mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-logo-box { width: 12.2mm !important; height: 12.2mm !important; border-radius: 50% !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-brand-text h2 { font-family: 'Bahamas', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif !important; font-size: 14.8pt !important; letter-spacing: 0.04em !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-brand-text .brand-lockup span { font-size: 6.5pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-verified-seal { width: 12.2mm !important; height: 11.8mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-subbar { padding: 0.85mm 2.8mm !important; font-size: 6.2pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-body { padding: 1.6mm 2.4mm !important; grid-template-columns: minmax(0, 1fr) 22.5mm !important; gap: 1.8mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-field { grid-template-columns: 23.2mm minmax(0, 1fr) !important; font-size: 6.6pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-label { font-size: 6.2pt !important; white-space: nowrap !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-val { font-size: 6.6pt !important; white-space: nowrap !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-photo-frame { width: 19.8mm !important; height: 23mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-sign-img { max-height: 6.8mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-footer-ribbon { font-size: 5.1pt !important; padding: 0.9mm 1.8mm !important; text-transform: uppercase !important; white-space: nowrap !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-footer-pin { width: 2.6mm !important; height: 2.6mm !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-back { height: 68mm !important; min-height: 68mm !important; max-height: 68mm !important; padding: 0 !important; overflow: hidden !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-back .dtb-banner { width: 105mm !important; height: 68mm !important; }
 }

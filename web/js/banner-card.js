@@ -28,13 +28,13 @@ export const BANNER_ASSETS = {
 
 export const DEFAULT_BANNER_CONFIG = {
   title: "DIGITAL TECH",
-  subtitle: "COMPUTER TRAINING CENTRE",
+  subtitle: "COMPUTER ACCESSORIES",
   pills: [
     { label: "Computer Education", variant: "navy" },
     { label: "Skill Assessment", variant: "cyan" },
     { label: "Verified Certification", variant: "gold" },
   ],
-  director: `Director: ${INSTITUTE_DIRECTOR}`,
+  director: `Proprietor: ${INSTITUTE_DIRECTOR}`,
   phone: `+91 ${INSTITUTE_PHONE}`,
   dealsText: "DEALS IN: DESKTOP, LAPTOP & PRINTER",
   servicesText: "SALES, SPARE, REPAIR, ASSEMBLE & GAMING SYSTEM AVAILABLE",
@@ -127,6 +127,7 @@ export function renderDigitalTechBannerHtml(config = {}, opts = {}) {
   const cfg = { ...DEFAULT_BANNER_CONFIG, ...config };
   const variant = opts.variant || "banner";
   const rollNo = opts.rollNo ? String(opts.rollNo).trim() : "";
+  const showIsoBadge = opts.showIsoBadge !== undefined ? Boolean(opts.showIsoBadge) : variant !== "idcard-back";
 
   const pillsHtml = (cfg.pills || [])
     .map((pill) => {
@@ -153,7 +154,7 @@ export function renderDigitalTechBannerHtml(config = {}, opts = {}) {
       <div class="dtb-layer-bg">${BANNER_BG_SVG}</div>
 
       <!-- Layer 2: Top Header Zone -->
-      <div class="dtb-header">
+      <div class="dtb-header ${showIsoBadge ? "" : "no-iso"}">
         <div class="dtb-logo-badge">
           <img src="${escapeHtml(cfg.logoSrc)}" alt="${escapeHtml(cfg.title)} Logo" decoding="async" />
         </div>
@@ -164,9 +165,10 @@ export function renderDigitalTechBannerHtml(config = {}, opts = {}) {
           <div class="dtb-pills">${pillsHtml}</div>
         </div>
 
+        ${showIsoBadge ? `
         <div class="dtb-iso-badge">
           <img src="${escapeHtml(cfg.isoBadgeSrc)}" alt="ISO 9001:2015 Certified" decoding="async" />
-        </div>
+        </div>` : ""}
       </div>
 
       <!-- Layer 3: Contact Card (Director & Helpline) -->
@@ -212,20 +214,21 @@ export function renderDigitalTechBannerHtml(config = {}, opts = {}) {
  * Reusable ID Card Back Side renderer built on top of renderDigitalTechBannerHtml.
  */
 export function renderIdCardBackHtml(student = {}, branding = {}, config = {}) {
-  const split = formatInstituteSplit(branding.institute_name || "", "COMPUTER TRAINING CENTRE");
+  const split = formatInstituteSplit(branding.institute_name || "", "COMPUTER ACCESSORIES");
   const logoSrc = getEffectiveLogoUrl(branding.institute_logo);
-  const subtitle = split.sub || branding.institute_tagline || DEFAULT_BANNER_CONFIG.subtitle;
 
   return renderDigitalTechBannerHtml(
     {
       ...config,
       title: split.main || DEFAULT_BANNER_CONFIG.title,
-      subtitle,
+      subtitle: "COMPUTER ACCESSORIES",
+      director: `Proprietor: ${INSTITUTE_DIRECTOR}`,
       logoSrc,
     },
     {
       variant: "idcard-back",
       rollNo: "",
+      showIsoBadge: false,
     }
   );
 }

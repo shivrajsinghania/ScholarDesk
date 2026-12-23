@@ -1,6 +1,71 @@
 import { escapeHtml } from "./utils.js";
-import { getEffectiveLogoUrl, formatInstituteSplit, ISO_BADGE_SVG, INSTITUTE_ADDRESS, INSTITUTE_PHONE } from "./branding.js";
-import { renderIdCardBackHtml } from "./banner-card.js";
+import { getEffectiveLogoUrl, formatInstituteSplit, INSTITUTE_ADDRESS, INSTITUTE_PHONE } from "./branding.js";
+import { BANNER_ASSETS, renderIdCardBackHtml } from "./banner-card.js";
+
+const IDCARD_FRONT_BG_SVG = `
+  <svg class="idcard-front-bg-svg" viewBox="0 0 856 540" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="idFrontBase" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#fffdf7"/>
+        <stop offset="45%" stop-color="#eef8ff"/>
+        <stop offset="100%" stop-color="#d9eefc"/>
+      </linearGradient>
+      <linearGradient id="idFrontTealRibbon" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#0d9488" stop-opacity="0.24"/>
+        <stop offset="55%" stop-color="#0284c7" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0.05"/>
+      </linearGradient>
+      <linearGradient id="idFrontGoldRibbon" x1="0" y1="0" x2="1" y2="0.6">
+        <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.22"/>
+        <stop offset="60%" stop-color="#fbbf24" stop-opacity="0.12"/>
+        <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0.18"/>
+      </linearGradient>
+      <linearGradient id="idFrontCornerAccent" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#0f766e" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0.20"/>
+      </linearGradient>
+      <pattern id="idFrontGeoMesh" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+        <path d="M0,12 L12,0 L24,12 L12,24 Z" fill="none" stroke="#0284c7" stroke-width="0.75" stroke-opacity="0.11"/>
+        <circle cx="12" cy="12" r="1.2" fill="#0d9488" fill-opacity="0.13"/>
+      </pattern>
+    </defs>
+    <rect x="0" y="0" width="856" height="540" fill="url(#idFrontBase)"/>
+    <rect x="0" y="120" width="856" height="380" fill="url(#idFrontGeoMesh)"/>
+    <!-- Left vertical designer accent spine -->
+    <path d="M0,120 L26,120 C16,260 36,360 12,500 L0,500 Z" fill="url(#idFrontCornerAccent)"/>
+    <!-- Sweeping teal-sapphire & champagne-gold printed ribbons -->
+    <path d="M0,136 C210,208 470,115 856,192 L856,288 C515,212 245,305 0,242 Z" fill="url(#idFrontTealRibbon)"/>
+    <path d="M0,418 C250,350 560,448 856,330 L856,500 L0,500 Z" fill="url(#idFrontGoldRibbon)"/>
+    <!-- Right corner geometric tech accent -->
+    <path d="M675,500 L856,375 L856,500 Z" fill="#0d9488" fill-opacity="0.14"/>
+    <path d="M735,500 L856,418 L856,500 Z" fill="#1d4ed8" fill-opacity="0.18"/>
+    <!-- Clearly visible fine guilloche security waves -->
+    <g fill="none" stroke="#0f766e" stroke-opacity="0.22" stroke-width="1.35">
+      <path d="M-10,315 C175,248 365,388 575,298 C710,240 790,285 866,252"/>
+      <path d="M-10,328 C175,261 365,401 575,311 C710,253 790,298 866,265"/>
+      <path d="M-10,341 C175,274 365,414 575,324 C710,266 790,311 866,278"/>
+    </g>
+    <g fill="none" stroke="#d97706" stroke-opacity="0.22" stroke-width="1.1">
+      <path d="M-10,354 C175,287 365,427 575,337 C710,279 790,324 866,291"/>
+    </g>
+    <!-- Official Digital Tech circular security seal watermark -->
+    <g transform="translate(340,326)" opacity="0.11" fill="none" stroke="#0b245e">
+      <circle cx="0" cy="0" r="94" stroke-width="3.2" stroke-dasharray="7 4"/>
+      <circle cx="0" cy="0" r="76" stroke-width="2" stroke="#0d9488"/>
+      <circle cx="0" cy="0" r="56" stroke-width="1.4" stroke-dasharray="3 3"/>
+      <text x="0" y="15" text-anchor="middle" font-size="44" font-weight="900" fill="#0b245e" stroke="none" font-family="Bahamas, Segoe UI, sans-serif">DT</text>
+    </g>
+    <!-- Crisp PCB circuit accents -->
+    <g stroke="#0284c7" stroke-width="2" fill="none" opacity="0.24">
+      <path d="M16,455 L96,455 L124,427 L206,427"/>
+      <circle cx="206" cy="427" r="4" fill="#0d9488"/>
+      <path d="M856,196 L786,196 L760,222 L696,222"/>
+      <circle cx="696" cy="222" r="4" fill="#d97706"/>
+    </g>
+  </svg>
+`;
+
+const IDCARD_PIN_SVG = `<svg class="idcard-footer-pin" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/></svg>`;
 
 /**
  * Downscale a decoded Image once so live slider/tilt editing runs in <5ms even on old PCs.
@@ -208,6 +273,7 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
       <div id="student-id-card-sheet" class="idcard-flip-wrap size-${sizeMode} side-${viewSide}">
         <!-- FRONT SIDE -->
         <div class="student-id-card idcard-face idcard-front">
+          <div class="idcard-front-bg" aria-hidden="true">${IDCARD_FRONT_BG_SVG}</div>
           <div class="idcard-header">
             <div class="idcard-logo-box"><img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(instTitle)}" decoding="async" /></div>
             <div class="idcard-brand-text">
@@ -215,9 +281,10 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
                 <h2>${escapeHtml(instTitle)}</h2>
                 <span>${escapeHtml(instSub)}</span>
               </div>
-              <p>${escapeHtml(tagline)}</p>
             </div>
-            <div class="idcard-verified-seal">${ISO_BADGE_SVG}</div>
+            <div class="idcard-verified-seal">
+              <img src="${escapeHtml(BANNER_ASSETS.isoBadgeSrc)}" alt="ISO 9001:2015 Certified" class="idcard-iso-img" decoding="async" />
+            </div>
           </div>
 
           <div class="idcard-subbar">
@@ -228,7 +295,11 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
           <div class="idcard-body">
             <div class="idcard-details-grid">
               <div class="idcard-field">
-                <span class="idcard-label">Roll / Regd. No.</span>
+                <span class="idcard-label">Regd. No.</span>
+                <strong class="idcard-val highlight-reg">${escapeHtml(student.reg_no || "—")}</strong>
+              </div>
+              <div class="idcard-field">
+                <span class="idcard-label">Roll No.</span>
                 <strong class="idcard-val highlight">${escapeHtml(student.roll_no || "—")}</strong>
               </div>
               <div class="idcard-field">
@@ -264,7 +335,7 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
               <div class="idcard-sign-box">
                 ${activeSig
                   ? `<img src="${escapeHtml(activeSig)}" alt="Authorized Signature" class="idcard-sign-img" />`
-                  : `<div class="idcard-sign-placeholder">${showAdminControls ? "No Signature" : "Authorized Seal"}</div>`
+                  : `<div class="idcard-sign-placeholder">Signature</div>`
                 }
                 <div class="idcard-sign-line"></div>
                 <span class="idcard-sign-label">${escapeHtml(signLabel)}</span>
@@ -273,7 +344,7 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
           </div>
 
           <div class="idcard-footer-ribbon">
-            <span>${escapeHtml(INSTITUTE_ADDRESS)} &bull; Mob: ${escapeHtml(INSTITUTE_PHONE)}</span>
+            <span class="idcard-footer-text">${IDCARD_PIN_SVG}<span>${escapeHtml(INSTITUTE_ADDRESS.toUpperCase())} &bull; <strong>MOB: ${escapeHtml(INSTITUTE_PHONE)}</strong></span></span>
           </div>
         </div>
 
