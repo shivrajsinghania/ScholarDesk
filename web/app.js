@@ -13,8 +13,10 @@ import {
 } from "./js/branding.js";
 import {
   HERO_WORKSTATION_SVG, LOGIN_PORTAL_SVG, emptyStateSvg,
-  getSubjectVisual, renderPassDonutSvg,
+  SUBJECT_STREAMS, inferSubjectCategory, getSubjectVisual, renderPassDonutSvg,
 } from "./js/illustrations.js";
+import { formatRichText, SYMBOL_GROUPS } from "./js/math-format.js";
+import { initHiddenDevVault, trackAdminToolVisit } from "./js/dev-panel.js";
 import {
   prepareSignatureCanvas, processSignatureCanvas,
   getStudentCustomSig, setStudentCustomSig, renderStudentIdCardHtml,
@@ -88,6 +90,7 @@ async function switchView(viewName, { pushHash = true } = {}) {
   $("page-title").textContent = meta.title;
   $("page-subtitle").textContent = meta.subtitle;
   syncSpaHash(viewName, pushHash);
+  trackAdminToolVisit(meta.title);
   if (window.scrollY > 120) window.scrollTo({ top: 0, behavior: "instant" });
 
   try {
@@ -448,7 +451,7 @@ function renderDashboardData(data) {
       $("dash-subject-catalog").innerHTML = `<div class="empty-state-rich" style="grid-column:1/-1;">${emptyStateSvg("questions")}<p>Create subjects and add MCQs to populate your institute's Subject Catalog.</p></div>`;
     } else {
       $("dash-subject-catalog").innerHTML = subjStats.slice(0, 8).map((s, idx) => {
-        const vis = getSubjectVisual(s.subject, idx);
+        const vis = getSubjectVisual(s.subject, idx, state.subjectCategories[s.subject]);
         return `
           <div class="catalog-subj-card">
             <div class="catalog-subj-banner ${vis.cls}">
@@ -763,10 +766,38 @@ function updateBulkDeleteButton() {
   btn.classList.toggle("hidden", checked === 0);
 }
 
+function renderStreamPills(containerId, activeStream, subjectList, hideEmptyStreams = false) {
+  const el = $(containerId);
+  if (!el) return;
+  const counts = { all: subjectList.length, computer: 0, academic: 0, gk: 0 };
+  for (const subj of subjectList) {
+    const cat = inferSubjectCategory(subj, state.subjectCategories[subj]);
+    if (counts[cat] !== undefined) counts[cat] += 1;
+  }
+  const visibleStreams = SUBJECT_STREAMS.filter((st) => st.id === "all" || !hideEmptyStreams || counts[st.id] > 0);
+  if (hideEmptyStreams && visibleStreams.length <= 2) {
+    el.innerHTML = "";
+    el.classList.add("hidden");
+    return;
+  }
+  el.classList.remove("hidden");
+  el.innerHTML = visibleStreams.map((st) => {
+    const isActive = activeStream === st.id;
+    return `<button type="button" class="stream-pill ${isActive ? "active" : ""}" data-stream-filter="${st.id}" role="tab" aria-selected="${isActive}">${escapeHtml(st.label)} <span class="stream-pill-count">${counts[st.id] || 0}</span></button>`;
+  }).join("");
+}
+
 function renderSubjectCards() {
   const wrap = $("subject-cards-wrap");
-  const list = state.subjects || [];
-  if (!list.length) {
+  const allList = state.subjects || [];
+  renderStreamPills("question-stream-pills", state.questionStreamFilter || "all", allList, false);
+
+  const stream = state.questionStreamFilter || "all";
+  const list = stream === "all"
+    ? allList
+    : allList.filter((subj) => inferSubjectCategory(subj, state.subjectCategories[subj]) === stream);
+
+  if (!allList.length) {
     wrap.innerHTML = `
       <div class="card empty-state-rich" style="grid-column:1/-1;">
         ${emptyStateSvg("questions")}
@@ -776,17 +807,28 @@ function renderSubjectCards() {
     return;
   }
 
+  if (!list.length) {
+    const streamLabel = (SUBJECT_STREAMS.find((s) => s.id === stream) || {}).label || "this stream";
+    wrap.innerHTML = `
+      <div class="card empty-state-rich" style="grid-column:1/-1;">
+        ${emptyStateSvg("questions")}
+        <p>No subjects in <strong>${escapeHtml(streamLabel)}</strong> yet. Click <strong>+ Add Subject</strong> above to create one cleanly.</p>
+      </div>
+    `;
+    return;
+  }
+
   wrap.innerHTML = list.map((subj, idx) => {
     const cnt = state.subjectCounts[subj] || 0;
     const totalMarks = state.subjectMarks[subj] || 0;
-    const vis = getSubjectVisual(subj, idx);
+    const vis = getSubjectVisual(subj, idx, state.subjectCategories[subj]);
     return `
       <div class="subject-card" data-open-subject="${escapeHtml(subj)}">
         <div class="subject-card-banner ${vis.cls}">
           <div class="subject-card-banner-top">
             <span class="catalog-subj-tag">${escapeHtml(vis.tag)}</span>
             <div class="btn-group" style="gap:0.25rem;">
-              <button type="button" class="btn-icon small banner-icon-btn" data-rename-subject="${escapeHtml(subj)}" title="Rename subject" aria-label="Rename ${escapeHtml(subj)}">
+              <button type="button" class="btn-icon small banner-icon-btn" data-rename-subject="${escapeHtml(subj)}" title="Edit subject name or stream" aria-label="Edit ${escapeHtml(subj)}">
                 <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
               </button>
               <button type="button" class="btn-icon small banner-icon-btn danger" data-delete-subject="${escapeHtml(subj)}" title="Delete subject" aria-label="Delete ${escapeHtml(subj)}">
@@ -833,8 +875,8 @@ function renderQuestionsTable(list, subject, q) {
       <td>${idx + 1}</td>
       <td><span class="badge badge-info">${escapeHtml(item.subject)}</span></td>
       <td>
-        <strong>${escapeHtml(item.question)}</strong>
-        <div class="muted small">A: ${escapeHtml(item.option_a)} &bull; B: ${escapeHtml(item.option_b)} &bull; C: ${escapeHtml(item.option_c)} &bull; D: ${escapeHtml(item.option_d)}</div>
+        <strong class="rich-q-text">${formatRichText(item.question)}</strong>
+        <div class="muted small rich-q-text">A: ${formatRichText(item.option_a)} &bull; B: ${formatRichText(item.option_b)} &bull; C: ${formatRichText(item.option_c)} &bull; D: ${formatRichText(item.option_d)}</div>
       </td>
       <td><span class="badge badge-pass">${escapeHtml(item.correct_answer)}</span></td>
       <td>${item.marks}</td>
@@ -855,6 +897,7 @@ async function loadQuestions(navSeq = null) {
 
   $("btn-toggle-q-view").textContent = state.questionViewMode === "cards" ? "All List View" : "Cards View";
   $("subject-cards-wrap").classList.toggle("hidden", !showCards);
+  if ($("question-stream-pills")) $("question-stream-pills").classList.toggle("hidden", !showCards);
   $("questions-list-wrap").classList.toggle("hidden", showCards);
 
   if (showCards) {
@@ -881,6 +924,28 @@ function setQuickAnswerValue(val) {
   });
 }
 
+function updateQuestionLivePreview() {
+  const box = $("q-live-preview-box");
+  const qEl = $("q-live-preview-question");
+  const optsEl = $("q-live-preview-options");
+  if (!box || !qEl || !optsEl) return;
+  const qText = ($("q-text")?.value || "").trim();
+  const opts = [
+    { k: "A", v: ($("q-a")?.value || "").trim() },
+    { k: "B", v: ($("q-b")?.value || "").trim() },
+    { k: "C", v: ($("q-c")?.value || "").trim() },
+    { k: "D", v: ($("q-d")?.value || "").trim() },
+  ];
+  const hasAny = Boolean(qText || opts.some((o) => o.v));
+  box.classList.toggle("hidden", !hasAny);
+  if (!hasAny) return;
+  qEl.innerHTML = qText ? formatRichText(qText) : `<span class="muted">Question preview...</span>`;
+  optsEl.innerHTML = opts
+    .filter((o) => o.v)
+    .map((o) => `<div class="q-live-preview-opt"><span class="q-live-preview-key">${o.k}</span><span class="rich-q-text">${formatRichText(o.v)}</span></div>`)
+    .join("");
+}
+
 function openQuestionModal(item = null, forcedSubject = "") {
   $("question-form").reset();
   const filterSubj = $("question-filter-subject").value;
@@ -904,6 +969,7 @@ function openQuestionModal(item = null, forcedSubject = "") {
   } else {
     $("q-session-count").classList.add("hidden");
   }
+  updateQuestionLivePreview();
   openModal("question-modal");
   setTimeout(() => $("q-text").focus(), 50);
 }
@@ -941,6 +1007,7 @@ async function saveQuestionFromModal(keepOpenForNext = false) {
     $("q-subject").value = subject;
     $("q-marks").value = keepMarks;
     setQuickAnswerValue("");
+    updateQuestionLivePreview();
     $("q-text").focus();
   } else {
     closeModal("question-modal");
@@ -970,11 +1037,18 @@ function renderExamSubjectCards() {
   const totalQ = activeSubjects.reduce((sum, s) => sum + (state.subjectCounts[s] || 0), 0);
 
   if (!activeSubjects.length) {
+    if ($("exam-stream-pills")) $("exam-stream-pills").classList.add("hidden");
     picker.innerHTML = "";
     return;
   }
 
-  const allCard = `
+  renderStreamPills("exam-stream-pills", state.examStreamFilter || "all", activeSubjects, true);
+  const stream = state.examStreamFilter || "all";
+  const filteredActive = stream === "all"
+    ? activeSubjects
+    : activeSubjects.filter((s) => inferSubjectCategory(s, state.subjectCategories[s]) === stream);
+
+  const allCard = stream === "all" ? `
     <button type="button" class="exam-subj-tile ${selected === "ALL" ? "active" : ""}" data-pick-exam-subj="ALL">
       <div class="exam-subj-tile-icon subj-theme-cobalt">
         <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -984,10 +1058,10 @@ function renderExamSubjectCards() {
         <span class="muted small">${totalQ} Questions Ready</span>
       </div>
     </button>
-  `;
+  ` : "";
 
-  const cards = activeSubjects.map((s, idx) => {
-    const vis = getSubjectVisual(s, idx);
+  const cards = filteredActive.map((s, idx) => {
+    const vis = getSubjectVisual(s, idx, state.subjectCategories[s]);
     const cnt = state.subjectCounts[s] || 0;
     const marks = state.subjectMarks[s] || cnt;
     return `
@@ -1272,7 +1346,7 @@ function renderCurrentQuestion() {
   const lockPrev = Boolean(state.exam.runtimeSettings?.lock_previous_questions);
 
   $("runner-q-number").textContent = `Question ${idx + 1} of ${qs.length} (${q.marks} Mark${q.marks > 1 ? "s" : ""})`;
-  $("runner-q-text").textContent = q.question;
+  $("runner-q-text").innerHTML = formatRichText(q.question);
 
   const answeredCount = Object.keys(state.exam.answers).length;
   $("exam-progress-bar").style.width = `${Math.round((answeredCount / qs.length) * 100)}%`;
@@ -1280,7 +1354,7 @@ function renderCurrentQuestion() {
   $("runner-options").innerHTML = opts.map((o) => `
     <div class="option-card ${selectedOrig === o.origKey ? "selected" : ""}" data-orig="${o.origKey}">
       <span class="option-key">${o.displayKey}</span>
-      <span>${escapeHtml(o.text)}</span>
+      <span class="rich-q-text">${formatRichText(o.text)}</span>
     </div>
   `).join("");
 
@@ -1326,12 +1400,12 @@ function renderReviewHtml(reviewList) {
     return `
       <div class="review-item ${statusClass}">
         <div class="review-item-head">
-          <span>Q${idx + 1}. ${escapeHtml(item.question)}</span>
+          <span class="rich-q-text">Q${idx + 1}. ${formatRichText(item.question)}</span>
           <span class="badge ${badgeClass}">${statusLabel}</span>
         </div>
         <div class="review-answers">
-          <span><strong>Your Answer:</strong> ${escapeHtml(yourText)}</span>
-          <span><strong>Correct Answer:</strong> ${escapeHtml(corrText)}</span>
+          <span class="rich-q-text"><strong>Your Answer:</strong> ${formatRichText(yourText)}</span>
+          <span class="rich-q-text"><strong>Correct Answer:</strong> ${formatRichText(corrText)}</span>
         </div>
       </div>
     `;
@@ -1748,14 +1822,14 @@ function renderAiStagedList(statusLabel = "") {
       <div class="review-item-head">
         <label class="checkbox-row" style="padding:0;border:none;background:none;margin:0;flex:1;">
           <input type="checkbox" class="ai-pick-chk" data-ai-idx="${i}" ${q._selected !== false ? "checked" : ""} />
-          <span>Q${i + 1}. ${escapeHtml(q.question)}</span>
+          <span class="rich-q-text">Q${i + 1}. ${formatRichText(q.question)}</span>
         </label>
         <div class="ai-staged-actions">
           <span class="badge badge-pass">${escapeHtml(q.correct_answer)}</span>
           <button type="button" class="btn-icon small" data-ai-remove="${i}" title="Remove from staged list" aria-label="Remove question">&times;</button>
         </div>
       </div>
-      <div class="muted small">A: ${escapeHtml(q.option_a)} &bull; B: ${escapeHtml(q.option_b)} &bull; C: ${escapeHtml(q.option_c)} &bull; D: ${escapeHtml(q.option_d)}</div>
+      <div class="muted small rich-q-text">A: ${formatRichText(q.option_a)} &bull; B: ${formatRichText(q.option_b)} &bull; C: ${formatRichText(q.option_c)} &bull; D: ${formatRichText(q.option_d)}</div>
     </div>
   `).join("");
   const allChecked = state.aiGenerated.every((q) => q._selected !== false);
@@ -1769,6 +1843,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   initTheme();
   initModalSwipeGestures();
+  initHiddenDevVault();
 
   // Global SPA Keyboard Shortcuts (Alt+1..7, Alt+K, Esc)
   document.addEventListener("keydown", (e) => {
@@ -2485,28 +2560,55 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("subject-form").reset();
     $("subject-old-name").value = oldName;
     $("new-subject-name").value = oldName;
-    $("subject-modal-title").textContent = oldName ? "Rename Subject" : "Add New Subject";
-    $("subject-modal-submit").textContent = oldName ? "Save Name" : "Add Subject";
+    if ($("new-subject-category")) {
+      if (oldName) {
+        $("new-subject-category").value = state.subjectCategories[oldName] || "";
+      } else {
+        const currStream = state.questionStreamFilter || "all";
+        $("new-subject-category").value = currStream !== "all" ? currStream : "";
+      }
+    }
+    $("subject-modal-title").textContent = oldName ? "Edit Subject" : "Add New Subject";
+    $("subject-modal-submit").textContent = oldName ? "Save Changes" : "Add Subject";
     openModal("subject-modal");
     setTimeout(() => $("new-subject-name").focus(), 50);
   }
 
   $("btn-add-subject").addEventListener("click", () => openSubjectModal(""));
 
+  if ($("question-stream-pills")) {
+    $("question-stream-pills").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-stream-filter]");
+      if (!btn) return;
+      state.questionStreamFilter = btn.dataset.streamFilter || "all";
+      renderSubjectCards();
+    });
+  }
+
+  if ($("exam-stream-pills")) {
+    $("exam-stream-pills").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-stream-filter]");
+      if (!btn) return;
+      state.examStreamFilter = btn.dataset.streamFilter || "all";
+      renderExamSubjectCards();
+    });
+  }
+
   $("subject-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const oldName = $("subject-old-name").value.trim();
     const name = $("new-subject-name").value.trim();
+    const category = $("new-subject-category") ? $("new-subject-category").value : "";
     try {
       if (oldName) {
-        await api("/api/subjects", { method: "PUT", body: JSON.stringify({ old_name: oldName, new_name: name }) });
-        showToast(`Subject renamed to "${name}"!`, "success");
+        await api("/api/subjects", { method: "PUT", body: JSON.stringify({ old_name: oldName, new_name: name, category }) });
+        showToast(oldName === name ? `Subject "${name}" updated!` : `Subject renamed to "${name}"!`, "success");
       } else {
-        await api("/api/subjects", { method: "POST", body: JSON.stringify({ name }) });
+        await api("/api/subjects", { method: "POST", body: JSON.stringify({ name, category }) });
         showToast(`Subject "${name}" added!`, "success");
       }
       closeModal("subject-modal");
-      await refreshSubjects();
+      await refreshSubjects(true);
       if ($("question-filter-subject").value === oldName) {
         $("question-filter-subject").value = name;
       }
@@ -2615,6 +2717,66 @@ document.addEventListener("DOMContentLoaded", async () => {
     const pill = e.target.closest("[data-pick-ans]");
     if (pill) setQuickAnswerValue(pill.dataset.pickAns);
   });
+
+  // Math / Science Symbol Picker & Live Clean Preview inside Question Modal
+  let activeSymbolGroup = SYMBOL_GROUPS[0].id;
+  let lastFocusedQField = $("q-text");
+  ["q-text", "q-a", "q-b", "q-c", "q-d"].forEach((fid) => {
+    const el = $(fid);
+    if (!el) return;
+    el.addEventListener("focus", () => { lastFocusedQField = el; });
+    el.addEventListener("input", updateQuestionLivePreview);
+  });
+
+  function renderSymbolPicker() {
+    const tabsEl = $("q-symbol-tabs");
+    const gridEl = $("q-symbol-grid");
+    if (!tabsEl || !gridEl) return;
+    tabsEl.innerHTML = SYMBOL_GROUPS.map((g) =>
+      `<button type="button" class="q-symbol-tab ${g.id === activeSymbolGroup ? "active" : ""}" data-sym-tab="${g.id}" role="tab" aria-selected="${g.id === activeSymbolGroup}">${escapeHtml(g.label)}</button>`
+    ).join("");
+    const group = SYMBOL_GROUPS.find((g) => g.id === activeSymbolGroup) || SYMBOL_GROUPS[0];
+    gridEl.innerHTML = group.items.map((item, idx) =>
+      `<button type="button" class="q-symbol-btn" data-sym-idx="${idx}" title="${escapeHtml(item.title)}">${escapeHtml(item.label)}</button>`
+    ).join("");
+  }
+  renderSymbolPicker();
+
+  if ($("q-symbol-tabs")) {
+    $("q-symbol-tabs").addEventListener("click", (e) => {
+      const tab = e.target.closest("[data-sym-tab]");
+      if (!tab) return;
+      activeSymbolGroup = tab.dataset.symTab;
+      renderSymbolPicker();
+    });
+  }
+
+  if ($("q-symbol-grid")) {
+    $("q-symbol-grid").addEventListener("mousedown", (e) => {
+      // Keep focus on active text input so cursor position is preserved
+      if (e.target.closest("[data-sym-idx]")) e.preventDefault();
+    });
+    $("q-symbol-grid").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-sym-idx]");
+      if (!btn) return;
+      const group = SYMBOL_GROUPS.find((g) => g.id === activeSymbolGroup) || SYMBOL_GROUPS[0];
+      const item = group.items[Number(btn.dataset.symIdx)];
+      if (!item) return;
+      const target = lastFocusedQField || $("q-text");
+      if (!target) return;
+      const start = target.selectionStart ?? target.value.length;
+      const end = target.selectionEnd ?? target.value.length;
+      const before = target.value.slice(0, start);
+      const after = target.value.slice(end);
+      target.value = before + item.insert + after;
+      const nextPos = start + item.insert.length + (item.cursorOffset || 0);
+      target.focus();
+      if (typeof target.setSelectionRange === "function") {
+        target.setSelectionRange(nextPos, nextPos);
+      }
+      updateQuestionLivePreview();
+    });
+  }
 
   $("question-modal").addEventListener("keydown", async (e) => {
     if (e.ctrlKey && e.key === "Enter") {

@@ -1,4 +1,4 @@
-const CACHE_NAME = "digital-tech-pwa-v17";
+const CACHE_NAME = "digital-tech-pwa-v21";
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -25,6 +25,7 @@ const CORE_ASSETS = [
   "/js/cert-templates.js",
   "/js/i18n.js",
   "/js/illustrations.js",
+  "/js/math-format.js",
   "/js/mobile-gestures.js",
   "/js/offline.js",
   "/js/signature.js",
@@ -51,7 +52,7 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/") || url.pathname.includes("dev-panel")) return;
 
   // SPA navigation routes (/admin, /student, /institute, /): serve cached shell instantly, revalidate in background
   if (req.mode === "navigate") {

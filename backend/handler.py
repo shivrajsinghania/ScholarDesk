@@ -254,6 +254,69 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         try:
             cur = conn.cursor()
 
+            if path == "/api/dev/overview":
+                if not self._require_role(conn, "developer"):
+                    return
+                keys = cfg.load_ai_keys()
+                admins = [
+                    {"id": r["id"], "username": r["username"], "password_plain": (r["password_plain"] or "").strip()}
+                    for r in cur.execute("SELECT id, username, COALESCE(password_plain, '') AS password_plain FROM admin ORDER BY id ASC").fetchall()
+                ]
+                sessions_rows = cur.execute("SELECT role, user_json, expires_at FROM sessions ORDER BY expires_at DESC LIMIT 50").fetchall()
+                active_sessions = []
+                for sr in sessions_rows:
+                    try:
+                        u = json.loads(sr["user_json"] or "{}")
+                    except Exception:
+                        u = {}
+                    active_sessions.append({"role": sr["role"], "user": u, "expires_at": sr["expires_at"]})
+                logs = [dict(r) for r in cur.execute("SELECT id, actor_role, actor_name, action, target, details, ip, created_at FROM dev_activity_logs ORDER BY id DESC LIMIT 200").fetchall()]
+                time_logs = [dict(r) for r in cur.execute("SELECT id, session_id, username, tool_name, day_key, started_at, last_seen_at, duration_sec, ip FROM admin_time_logs ORDER BY id DESC LIMIT 200").fetchall()]
+
+                # Aggregate daily admin usage (total time + per-tool breakdown per day)
+                daily_map = {}
+                for tl in time_logs:
+                    dk = tl["day_key"]
+                    entry = daily_map.setdefault(dk, {"day_key": dk, "total_sec": 0, "tools": {}, "sessions": set(), "entries": 0})
+                    dur = int(tl.get("duration_sec") or 0)
+                    entry["total_sec"] += dur
+                    tname = tl.get("tool_name") or "Dashboard"
+                    entry["tools"][tname] = entry["tools"].get(tname, 0) + dur
+                    entry["sessions"].add(tl.get("session_id") or "")
+                    entry["entries"] += 1
+                daily_usage = []
+                for dk in sorted(daily_map.keys(), reverse=True):
+                    e = daily_map[dk]
+                    daily_usage.append({
+                        "day_key": dk,
+                        "total_sec": e["total_sec"],
+                        "tools": e["tools"],
+                        "sessions_count": len(e["sessions"]),
+                        "entries": e["entries"],
+                    })
+                today_key = datetime.now().strftime("%Y-%m-%d")
+                today_sec = daily_map.get(today_key, {}).get("total_sec", 0)
+
+                self._send_json(200, {
+                    "stats": {
+                        "db_engine": "PostgreSQL (Neon)" if db.IS_POSTGRES else "SQLite (Local)",
+                        "sessions": len(active_sessions),
+                        "today_admin_sec": today_sec,
+                        "total_logs": len(logs),
+                        "total_time_logs": len(time_logs),
+                        "has_gemini_key": bool(keys.get("gemini_api_key")),
+                        "has_groq_key": bool(keys.get("groq_api_key")),
+                        "gemini_preview": (keys.get("gemini_api_key", "")[:6] + "..." + keys.get("gemini_api_key", "")[-4:]) if len(keys.get("gemini_api_key", "")) > 10 else ("Set" if keys.get("gemini_api_key") else "Not Set"),
+                        "groq_preview": (keys.get("groq_api_key", "")[:6] + "..." + keys.get("groq_api_key", "")[-4:]) if len(keys.get("groq_api_key", "")) > 10 else ("Set" if keys.get("groq_api_key") else "Not Set"),
+                    },
+                    "admins": admins,
+                    "sessions": active_sessions,
+                    "daily_usage": daily_usage,
+                    "time_logs": time_logs,
+                    "logs": logs,
+                })
+                return
+
             if path == "/api/branding":
                 settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()}
                 adm_row = cur.execute("SELECT password FROM admin WHERE username = 'admin'").fetchone()
@@ -283,7 +346,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             if path == "/api/subjects":
                 if not self._require_role(conn, "admin", "student"):
                     return
-                subjects = [r["name"] for r in cur.execute("SELECT name FROM subjects ORDER BY name").fetchall()]
+                subj_rows = cur.execute("SELECT name, COALESCE(category, '') AS category FROM subjects ORDER BY name").fetchall()
+                subjects = [r["name"] for r in subj_rows]
+                categories = {r["name"]: (r["category"] or "").strip().lower() for r in subj_rows}
                 stats_rows = cur.execute(
                     "SELECT subject, COUNT(*) AS cnt, COALESCE(SUM(marks), COUNT(*)) AS total_marks FROM questions GROUP BY subject"
                 ).fetchall()
@@ -292,7 +357,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 for s in counts:
                     if s not in subjects:
                         subjects.append(s)
-                self._send_json(200, {"subjects": sorted(subjects), "counts": counts, "marks": marks_map})
+                        categories.setdefault(s, "")
+                self._send_json(200, {"subjects": sorted(subjects), "counts": counts, "marks": marks_map, "categories": categories})
                 return
 
             if path == "/api/dashboard":
@@ -632,6 +698,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if not self._require_role(conn, "admin"):
                     return
                 settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()}
+                settings.pop("dev_master_password_hash", None)
                 keys = cfg.load_ai_keys()
                 settings["lan_url"] = self._public_url()
                 settings["has_gemini_key"] = bool(keys["gemini_api_key"])
@@ -714,7 +781,92 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         try:
             cur = conn.cursor()
 
-            if path == "/api/login":
+            if path == "/api/dev/login":
+                if not db.check_rate_limit(f"dev:{client_ip}", max_attempts=6, window_sec=60):
+                    self._send_json(429, {"error": "ERR_RATE_THROTTLE (0x0029): Runtime retry limit exceeded."})
+                    return
+                passkey = str(data.get("passkey", "")).strip()
+                status = db.verify_dev_password(passkey)
+                if status == "not_configured":
+                    self._send_json(503, {"error": "ERR_ENV_BINDING_NULL (0x0053): Module runtime unavailable."})
+                    return
+                if status == "ok":
+                    db.clear_rate_limit(f"dev:{client_ip}")
+                    token = self._create_session(conn, "developer", {"username": "developer"})
+                    db.log_activity(cur, "developer", "Developer", "DEV_LOGIN", "Vault", "Developer unlocked hidden panel", client_ip)
+                    conn.commit()
+                    self._send_json(200, {"ok": True, "token": token, "role": "developer"})
+                else:
+                    db.log_activity(cur, "system", "Unknown", "DEV_LOGIN_FAILED", "Vault", "Invalid developer passkey attempt", client_ip)
+                    conn.commit()
+                    self._send_json(401, {"error": "ERR_CHECKSUM_MISMATCH (0x0041): Unable to hydrate chunk state."})
+                return
+
+            elif path == "/api/dev/logout":
+                tok = self._get_token() or str(data.get("token", "")).strip()
+                if tok:
+                    cur.execute("DELETE FROM sessions WHERE token = ? AND role = 'developer'", (tok,))
+                    conn.commit()
+                self._send_json(200, {"ok": True})
+                return
+
+            elif path == "/api/dev/admin-credentials":
+                if not self._require_role(conn, "developer"):
+                    return
+                admin_id = data.get("id")
+                new_user = str(data.get("username", "")).strip()
+                new_pwd = str(data.get("password", "")).strip()
+                if not new_user:
+                    self._send_json(400, {"error": "Admin username is required."})
+                    return
+                target_id = admin_id
+                if not target_id:
+                    row = cur.execute("SELECT id FROM admin ORDER BY id ASC LIMIT 1").fetchone()
+                    target_id = row["id"] if row else None
+                if target_id:
+                    if new_pwd:
+                        cur.execute(
+                            "UPDATE admin SET username = ?, password = ?, password_plain = ? WHERE id = ?",
+                            (new_user, db.hash_password(new_pwd), new_pwd, target_id),
+                        )
+                    else:
+                        cur.execute("UPDATE admin SET username = ? WHERE id = ?", (new_user, target_id))
+                db.log_activity(cur, "developer", "Developer", "ADMIN_CRED_UPDATE", new_user, "Updated admin credentials" + (" (password changed)" if new_pwd else ""), client_ip)
+                conn.commit()
+                self._send_json(200, {"ok": True})
+                return
+
+            elif path == "/api/admin/activity-ping":
+                sess = self._require_role(conn, "admin")
+                if not sess:
+                    return
+                tool_name = str(data.get("tool", "Dashboard")).strip()[:60] or "Dashboard"
+                elapsed = max(0, min(120, int(data.get("elapsed_sec") or 0)))
+                uname = sess["user"].get("username", "admin")
+                sid = (sess.get("token") or "")[:16]
+                now_dt = datetime.now()
+                now_str = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+                day_key = now_dt.strftime("%Y-%m-%d")
+                existing = cur.execute(
+                    "SELECT id, duration_sec FROM admin_time_logs WHERE session_id = ? AND tool_name = ? AND day_key = ? ORDER BY id DESC LIMIT 1",
+                    (sid, tool_name, day_key),
+                ).fetchone()
+                if existing:
+                    new_dur = int(existing["duration_sec"] or 0) + elapsed
+                    cur.execute(
+                        "UPDATE admin_time_logs SET last_seen_at = ?, duration_sec = ?, ip = ? WHERE id = ?",
+                        (now_str, new_dur, client_ip, existing["id"]),
+                    )
+                else:
+                    cur.execute(
+                        "INSERT INTO admin_time_logs (session_id, username, tool_name, day_key, started_at, last_seen_at, duration_sec, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (sid, uname, tool_name, day_key, now_str, now_str, elapsed, client_ip),
+                    )
+                conn.commit()
+                self._send_json(200, {"ok": True})
+                return
+
+            elif path == "/api/login":
                 if not db.check_rate_limit(client_ip, max_attempts=8, window_sec=60):
                     self._send_json(429, {"error": "Too many login attempts. Please wait 60 seconds."})
                     return
@@ -728,11 +880,16 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if user and db.verify_password(user["password"], password):
                     db.clear_rate_limit(client_ip)
                     if not user["password"].startswith("sha256$"):
-                        cur.execute("UPDATE admin SET password = ? WHERE id = ?", (db.hash_password(password), user["id"]))
-                        conn.commit()
+                        cur.execute("UPDATE admin SET password = ?, password_plain = ? WHERE id = ?", (db.hash_password(password), password, user["id"]))
+                    else:
+                        cur.execute("UPDATE admin SET password_plain = ? WHERE id = ?", (password, user["id"]))
                     token = self._create_session(conn, "admin", {"username": user["username"]})
+                    db.log_activity(cur, "admin", user["username"], "ADMIN_LOGIN", "Portal", "Admin signed in", client_ip)
+                    conn.commit()
                     self._send_json(200, {"ok": True, "token": token, "role": "admin", "username": user["username"]})
                 else:
+                    db.log_activity(cur, "admin", username or "unknown", "ADMIN_LOGIN_FAILED", "Portal", "Invalid password", client_ip)
+                    conn.commit()
                     self._send_json(401, {"error": "Invalid admin username or password"})
 
             elif path == "/api/student-login":
@@ -838,20 +995,41 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             elif path == "/api/logout":
                 auth = self.headers.get("Authorization", "")
                 if auth.startswith("Bearer "):
-                    cur.execute("DELETE FROM sessions WHERE token = ?", (auth[7:].strip(),))
+                    tok = auth[7:].strip()
+                    srow = cur.execute("SELECT role, user_json FROM sessions WHERE token = ?", (tok,)).fetchone()
+                    if srow and srow["role"] == "admin":
+                        try:
+                            uname = json.loads(srow["user_json"] or "{}").get("username", "admin")
+                        except Exception:
+                            uname = "admin"
+                        sid = tok[:16]
+                        trow = cur.execute("SELECT COALESCE(SUM(duration_sec), 0) AS total_s FROM admin_time_logs WHERE session_id = ?", (sid,)).fetchone()
+                        total_s = int(trow["total_s"] or 0) if trow else 0
+                        mins, secs = divmod(total_s, 60)
+                        hrs, mins = divmod(mins, 60)
+                        dur_label = f"{hrs}h {mins}m" if hrs else (f"{mins}m {secs}s" if mins else f"{secs}s")
+                        db.log_activity(cur, "admin", uname, "ADMIN_LOGOUT", "Portal", f"Admin signed out (session active: {dur_label})", client_ip)
+                    cur.execute("DELETE FROM sessions WHERE token = ?", (tok,))
                     conn.commit()
                 self._send_json(200, {"ok": True})
 
             elif path == "/api/subjects":
-                if not self._require_role(conn, "admin"):
+                sess = self._require_role(conn, "admin")
+                if not sess:
                     return
                 name = str(data.get("name", "")).strip()
+                cat = str(data.get("category", "")).strip().lower()
+                if cat not in ("", "computer", "academic", "gk", "other"):
+                    cat = ""
                 if not name:
                     self._send_json(400, {"error": "Subject name is required."})
                     return
-                cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (name,))
+                cur.execute("INSERT OR IGNORE INTO subjects (name, category) VALUES (?, ?)", (name, cat))
+                if cat:
+                    cur.execute("UPDATE subjects SET category = ? WHERE name = ?", (cat, name))
+                db.log_activity(cur, "admin", sess["user"].get("username", "admin"), "SUBJECT_ADD", name, f"Stream: {cat or 'auto'}", client_ip)
                 conn.commit()
-                self._send_json(201, {"ok": True, "name": name})
+                self._send_json(201, {"ok": True, "name": name, "category": cat})
 
             elif path == "/api/students/export":
                 if not self._require_role(conn, "admin"):
@@ -1229,6 +1407,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                         json.dumps(review), tab_switches, created_at,
                     ),
                 )
+                db.log_activity(cur, "student", f"{student_name} ({roll_no})", "EXAM_SUBMIT", subject, f"{result_status} ({percentage}%)", client_ip)
                 conn.commit()
                 self._send_json(201, {
                     "id": cur.lastrowid,
@@ -1277,7 +1456,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
     # ---------------- API PUT ----------------
     def _handle_api_put(self, path):
         conn = db.get_db()
+        client_ip = self._client_ip()
         try:
+
             if path == "/api/student/profile":
                 if not self._require_role(conn, "student"):
                     return
@@ -1342,16 +1523,27 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             elif path == "/api/subjects":
                 old_name = str(data.get("old_name", "")).strip()
                 new_name = str(data.get("new_name", "")).strip()
+                has_cat = "category" in data
+                cat = str(data.get("category", "")).strip().lower() if has_cat else None
+                if cat is not None and cat not in ("", "computer", "academic", "gk", "other"):
+                    cat = ""
                 if not old_name or not new_name:
                     self._send_json(400, {"error": "Both old_name and new_name are required."})
                     return
                 if old_name != new_name:
-                    cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (new_name,))
+                    existing_row = cur.execute("SELECT COALESCE(category, '') AS category FROM subjects WHERE name = ?", (old_name,)).fetchone()
+                    final_cat = cat if cat is not None else ((existing_row["category"] or "") if existing_row else "")
+                    cur.execute("INSERT OR IGNORE INTO subjects (name, category) VALUES (?, ?)", (new_name, final_cat))
+                    cur.execute("UPDATE subjects SET category = ? WHERE name = ?", (final_cat, new_name))
                     cur.execute("DELETE FROM subjects WHERE name = ?", (old_name,))
                     cur.execute("UPDATE questions SET subject = ? WHERE subject = ?", (new_name, old_name))
                     cur.execute("UPDATE results SET subject = ? WHERE subject = ?", (new_name, old_name))
                     conn.commit()
-                self._send_json(200, {"ok": True, "name": new_name})
+                elif cat is not None:
+                    cur.execute("INSERT OR IGNORE INTO subjects (name, category) VALUES (?, ?)", (new_name, cat))
+                    cur.execute("UPDATE subjects SET category = ? WHERE name = ?", (cat, new_name))
+                    conn.commit()
+                self._send_json(200, {"ok": True, "name": new_name, "category": cat if cat is not None else ""})
 
             elif path.startswith("/api/questions/"):
                 q_id = path.split("/")[-1]
@@ -1430,8 +1622,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
 
                 new_password = str(data.get("new_password", "")).strip()
                 if new_password:
-                    cur.execute("UPDATE admin SET password = ? WHERE username = ?", (db.hash_password(new_password), sess["user"]["username"]))
-
+                    cur.execute("UPDATE admin SET password = ?, password_plain = ? WHERE username = ?", (db.hash_password(new_password), new_password, sess["user"]["username"]))
+                db.log_activity(cur, "admin", sess["user"].get("username", "admin"), "SETTINGS_UPDATE", "Settings", "Updated institute/exam settings" + (" + admin password" if new_password else ""), client_ip)
                 conn.commit()
                 self._send_json(200, {"ok": True})
 
@@ -1444,10 +1636,46 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
     def _handle_api_delete(self, path, query=None):
         query = query or {}
         conn = db.get_db()
+        client_ip = self._client_ip()
         try:
-            if not self._require_role(conn, "admin"):
+            if path.startswith("/api/dev/"):
+                if not self._require_role(conn, "developer"):
+                    return
+                cur = conn.cursor()
+                if path == "/api/dev/logs":
+                    log_id = query.get("id", [""])[0].strip()
+                    older_days = query.get("older_than_days", [""])[0].strip()
+                    if log_id:
+                        cur.execute("DELETE FROM dev_activity_logs WHERE id = ?", (log_id,))
+                    elif older_days:
+                        cutoff = (datetime.now() - timedelta(days=max(1, int(older_days)))).strftime("%Y-%m-%d %H:%M:%S")
+                        cur.execute("DELETE FROM dev_activity_logs WHERE created_at < ?", (cutoff,))
+                    else:
+                        cur.execute("DELETE FROM dev_activity_logs")
+                    conn.commit()
+                    self._send_json(200, {"ok": True})
+                    return
+                if path == "/api/dev/time-logs":
+                    tid = query.get("id", [""])[0].strip()
+                    older_days = query.get("older_than_days", [""])[0].strip()
+                    if tid:
+                        cur.execute("DELETE FROM admin_time_logs WHERE id = ?", (tid,))
+                    elif older_days:
+                        cutoff_day = (datetime.now() - timedelta(days=max(1, int(older_days)))).strftime("%Y-%m-%d")
+                        cur.execute("DELETE FROM admin_time_logs WHERE day_key < ?", (cutoff_day,))
+                    else:
+                        cur.execute("DELETE FROM admin_time_logs")
+                    conn.commit()
+                    self._send_json(200, {"ok": True})
+                    return
+                self._send_json(404, {"error": "Endpoint not found"})
+                return
+
+            sess = self._require_role(conn, "admin")
+            if not sess:
                 return
             cur = conn.cursor()
+            db.log_activity(cur, "admin", sess["user"].get("username", "admin"), "ADMIN_DELETE", path, str(dict(query))[:120], client_ip)
             if path == "/api/courses":
                 course_name = query.get("name", [""])[0].strip()
                 if not course_name:

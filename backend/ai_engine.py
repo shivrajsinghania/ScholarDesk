@@ -175,7 +175,8 @@ def build_professional_mcq_prompt(subject, count, difficulty, operator_prompt, e
         "2. All 4 options (A, B, C, D) must be plausible, distinct, and similar in tone/length. Never include 'A)' or '1.' prefixes inside option strings.\n"
         "3. Avoid lazy 'All of the above' / 'None of the above' options unless truly essential.\n"
         "4. Distribute correct answers evenly across Option A, Option B, Option C, and Option D.\n"
-        "5. Every question in the array must test a different concept or angle—never produce duplicates or near-duplicates."
+        "5. Every question in the array must test a different concept or angle—never produce duplicates or near-duplicates.\n"
+        "6. RICH SYMBOLS, EQUATIONS & VISUALS (WHEN APPROPRIATE OR REQUESTED): Use proper notebook math/science notation cleanly—stacked fractions like \\\\frac{1}{3} or (1/3), roots like \\\\sqrt{x+1}, powers like x^{2}, chemical formulas like H2SO4 / CaCO3 -> CaO + CO2, and proper symbols (π, θ, α, β, Δ, Ω, °, ±, ×, ÷, ≤, ≥, ≠, ∑, ∫, ∠, △, →, ⇌). Whenever a question involves a pie chart, bar graph, or coordinate graph (or when the operator asks for graphs/pie charts/diagrams), embed our inline visual tag directly inside 'question': [pie: Label1=40, Label2=30, Label3=20, Label4=10], [bar: A=10, B=25, C=15, D=30], or [graph: y=x^2] / [graph: (0,0),(1,2),(2,4)]."
     )
 
     user_prompt = (

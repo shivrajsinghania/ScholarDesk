@@ -4,6 +4,35 @@ import socket
 import ssl
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _load_dotenv_files():
+    """Load local .env / .env.local files into os.environ without overriding existing env vars."""
+    for fname in (".env", ".env.local"):
+        fpath = os.path.join(BASE_DIR, fname)
+        if not os.path.isfile(fpath):
+            continue
+        try:
+            with open(fpath, "r", encoding="utf-8-sig") as f:
+                for raw_line in f:
+                    line = raw_line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    if line.startswith("export "):
+                        line = line[7:].strip()
+                    key, val = line.split("=", 1)
+                    key = key.strip()
+                    val = val.strip()
+                    if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+                        val = val[1:-1]
+                    if key and key not in os.environ:
+                        os.environ[key] = val
+        except Exception:
+            pass
+
+
+_load_dotenv_files()
+
 DATA_DIR = BASE_DIR
 DB_PATH = os.environ.get("DB_PATH") or os.path.join(DATA_DIR, "database", "exam.db")
 AI_KEYS_PATH = os.path.join(DATA_DIR, "config", "ai_keys.json")

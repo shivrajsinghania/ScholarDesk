@@ -67,6 +67,40 @@ def verify_password(stored, provided):
     return secrets.compare_digest(stored, provided)
 
 
+def verify_dev_password(provided):
+    """Verify developer master passkey strictly against DEV_MASTER_PASSWORD env var (never hardcoded or saved in DB)."""
+    expected = (
+        os.environ.get("DEV_MASTER_PASSWORD")
+        or os.environ.get("dev_master_password")
+        or ""
+    ).strip()
+    if not expected:
+        return "not_configured"
+    if not provided:
+        return "invalid"
+    return "ok" if secrets.compare_digest(expected, str(provided).strip()) else "invalid"
+
+
+def log_activity(cur, actor_role, actor_name, action, target="", details="", ip=""):
+    try:
+        from datetime import datetime
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        cur.execute(
+            "INSERT INTO dev_activity_logs (actor_role, actor_name, action, target, details, ip, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                str(actor_role or "system")[:32],
+                str(actor_name or "unknown")[:80],
+                str(action or "")[:80],
+                str(target or "")[:140],
+                str(details or "")[:300],
+                str(ip or "")[:64],
+                now_str,
+            ),
+        )
+    except Exception:
+        pass
+
+
 def normalize_q_key(text):
     return re.sub(r"[^\w]+", " ", (text or "").lower(), flags=re.UNICODE).strip()
 
@@ -154,7 +188,7 @@ def _translate_sql_pg(sql):
     elif upper.startswith("INSERT OR IGNORE INTO "):
         s = re.sub(r"(?i)^INSERT\s+OR\s+IGNORE\s+INTO\s+", "INSERT INTO ", s, count=1)
         s = f"{s} ON CONFLICT DO NOTHING"
-    elif re.match(r"(?i)^INSERT\s+INTO\s+(students|questions|results|student_audit_logs)\b", s) and "RETURNING" not in upper:
+    elif re.match(r"(?i)^INSERT\s+INTO\s+(students|questions|results|student_audit_logs|dev_activity_logs|admin_time_logs)\b", s) and "RETURNING" not in upper:
         s = f"{s} RETURNING id"
         needs_returning_id = True
 
@@ -308,7 +342,7 @@ def init_db():
         try:
             if IS_POSTGRES:
                 try:
-                    if conn.execute("SELECT 1 FROM settings WHERE key = 'schema_v' AND value = '2' LIMIT 1").fetchone():
+                    if conn.execute("SELECT 1 FROM settings WHERE key = 'schema_v' AND value = '5' LIMIT 1").fetchone():
                         _PG_INIT_DONE = True
                         return
                 except Exception:
@@ -325,6 +359,7 @@ def init_db():
                 password TEXT
             )
             """)
+            _ensure_column(cur, "admin", "password_plain", "TEXT DEFAULT ''")
 
             cur.execute(f"""
             CREATE TABLE IF NOT EXISTS students (
@@ -392,6 +427,7 @@ def init_db():
                 name TEXT UNIQUE NOT NULL
             )
             """)
+            _ensure_column(cur, "subjects", "category", "TEXT DEFAULT ''")
 
             cur.execute(f"""
             CREATE TABLE IF NOT EXISTS questions (
@@ -455,9 +491,38 @@ def init_db():
             )
             """)
 
+            cur.execute(f"""
+            CREATE TABLE IF NOT EXISTS dev_activity_logs (
+                id {pk},
+                actor_role TEXT NOT NULL,
+                actor_name TEXT NOT NULL,
+                action TEXT NOT NULL,
+                target TEXT DEFAULT '',
+                details TEXT DEFAULT '',
+                ip TEXT DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+            """)
+
             cur.execute("CREATE INDEX IF NOT EXISTS idx_results_roll ON results(roll_no)")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_questions_subject ON questions(subject)")
+            cur.execute(f"""
+            CREATE TABLE IF NOT EXISTS admin_time_logs (
+                id {pk},
+                session_id TEXT NOT NULL,
+                username TEXT NOT NULL,
+                tool_name TEXT NOT NULL,
+                day_key TEXT NOT NULL,
+                started_at TEXT NOT NULL,
+                last_seen_at TEXT NOT NULL,
+                duration_sec INTEGER DEFAULT 0,
+                ip TEXT DEFAULT ''
+            )
+            """)
+
             cur.execute("CREATE INDEX IF NOT EXISTS idx_audit_student ON student_audit_logs(student_id)")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_dev_logs_created ON dev_activity_logs(created_at)")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_admin_time_day ON admin_time_logs(day_key)")
 
             cur.execute(
                 "INSERT OR IGNORE INTO admin (username, password) VALUES (?, ?)",
@@ -520,7 +585,8 @@ def init_db():
                 "UPDATE settings SET value = ? WHERE key = 'institute_name' AND value = 'My Educational Institute'",
                 (cfg.DEFAULT_INSTITUTE_NAME,),
             )
-            cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("schema_v", "2"))
+            cur.execute("DELETE FROM settings WHERE key = 'dev_master_password_hash'")
+            cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("schema_v", "5"))
 
             conn.commit()
             if IS_POSTGRES:

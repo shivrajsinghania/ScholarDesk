@@ -221,6 +221,7 @@ export async function refreshSubjects(force = false) {
     state.subjects = list;
     state.subjectCounts = data.counts || {};
     state.subjectMarks = data.marks || {};
+    state.subjectCategories = data.categories || {};
 
     const filterSel = $("question-filter-subject");
     const currFilter = filterSel.value || "ALL";

@@ -1,4 +1,7 @@
 # Runtime user data & private API keys (never commit!)
+.env
+.env.*
+PRIVATE_DEV_NOTES.md
 database/*.db
 database/*.db-*
 config/ai_keys.json

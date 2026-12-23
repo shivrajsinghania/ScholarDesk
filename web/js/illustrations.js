@@ -185,7 +185,45 @@ export function emptyStateSvg(kind = "default") {
   return `<svg class="empty-illustration" viewBox="0 0 64 64" fill="none" aria-hidden="true">${icons[kind] || icons.questions}</svg>`;
 }
 
+export const SUBJECT_STREAMS = [
+  { id: "all", label: "All Streams" },
+  { id: "computer", label: "Computer / IT" },
+  { id: "academic", label: "Academic / Matric" },
+  { id: "gk", label: "GK & Current Affairs" },
+];
+
+const GK_MATCH = /(^|\b)(gk|g\.k\.?|general\s*knowledge|current\s*affairs?|samanya\s*gyan|static\s*gk|awareness|quiz)(\b|$)/i;
+const ACADEMIC_MATCH = /(matric|class\s*\d+|board|10th|12th|science|physics|chem|bio|math|algebra|geometry|trig|stat|calc|social|history|geo|geography|civics|polity|econom|hindi|english|sanskrit|grammar|ncert|bseb|cbse|academic|aptitude|reason)/i;
+const COMPUTER_MATCH = /(python|java|c\+\+|coding|program|software|algo|sql|dbms|data|tally|excel|office|word|powerpoint|account|gst|typing|mscit|ccc|dca|adca|html|css|web|internet|network|cyber|cloud|react|js|javascript|computer|hardware|os|operating)/i;
+
+export function inferSubjectCategory(subjectName = "", explicitCategory = "") {
+  const clean = String(explicitCategory || "").trim().toLowerCase();
+  if (clean === "computer" || clean === "academic" || clean === "gk") return clean;
+  if (GK_MATCH.test(subjectName)) return "gk";
+  if (ACADEMIC_MATCH.test(subjectName)) return "academic";
+  if (COMPUTER_MATCH.test(subjectName)) return "computer";
+  return "computer";
+}
+
+const GK_THEME = {
+  cls: "subj-theme-gk",
+  tag: "General Knowledge",
+  svg: `<svg viewBox="0 0 64 44" fill="none" aria-hidden="true"><circle cx="32" cy="22" r="15" fill="rgba(255,255,255,0.18)" stroke="#fff" stroke-width="2"/><path d="M32 12l4 10-4 10-4-10 4-10z" fill="rgba(255,255,255,0.35)" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><circle cx="32" cy="22" r="2.2" fill="#fff"/></svg>`,
+};
+
+const MATRIC_THEME = {
+  cls: "subj-theme-academic",
+  tag: "Academic / Matric",
+  svg: `<svg viewBox="0 0 64 44" fill="none" aria-hidden="true"><path d="M12 18l20-9 20 9-20 9-20-9z" fill="rgba(255,255,255,0.2)" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M20 22v9c0 3 5.5 5 12 5s12-2 12-5v-9" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M52 18v11" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`,
+};
+
 const SUBJECT_THEMES = [
+  {
+    match: GK_MATCH,
+    cls: GK_THEME.cls,
+    tag: GK_THEME.tag,
+    svg: GK_THEME.svg,
+  },
   {
     match: /(python|java|c\+\+|coding|program|software|algo|sql|dbms|data)/i,
     cls: "subj-theme-code",
@@ -205,16 +243,22 @@ const SUBJECT_THEMES = [
     svg: `<svg viewBox="0 0 64 44" fill="none" aria-hidden="true"><circle cx="32" cy="22" r="15" fill="rgba(255,255,255,0.16)" stroke="#fff" stroke-width="2"/><ellipse cx="32" cy="22" rx="7" ry="15" stroke="#fff" stroke-width="1.8"/><path d="M17 22h30" stroke="#fff" stroke-width="1.8"/></svg>`,
   },
   {
-    match: /(math|aptitude|reason|stat|calc|algebra|geometry)/i,
+    match: /(math|aptitude|reason|stat|calc|algebra|geometry|trig)/i,
     cls: "subj-theme-math",
     tag: "Quantitative & Math",
     svg: `<svg viewBox="0 0 64 44" fill="none" aria-hidden="true"><rect x="10" y="5" width="44" height="34" rx="8" fill="rgba(255,255,255,0.18)" stroke="rgba(255,255,255,0.45)" stroke-width="1.5"/><path d="M22 15v10M17 20h10M37 20h10M20 31l8-6M38 29h8M38 33h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>`,
   },
   {
-    match: /(science|physics|chem|bio|gk|general|english|hindi)/i,
+    match: /(science|physics|chem|bio|social|history|geo|civics|econom|english|hindi|sanskrit)/i,
     cls: "subj-theme-science",
-    tag: "Core Academics",
+    tag: "Academic / Matric",
     svg: `<svg viewBox="0 0 64 44" fill="none" aria-hidden="true"><path d="M16 11h14a4 4 0 014 4v21a3 3 0 00-3-3H16V11zM48 11H34a4 4 0 00-4 4v21a3 3 0 013-3h15V11z" fill="rgba(255,255,255,0.18)" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`,
+  },
+  {
+    match: /(matric|class\s*\d+|board|10th|12th|ncert|bseb|cbse|academic)/i,
+    cls: MATRIC_THEME.cls,
+    tag: MATRIC_THEME.tag,
+    svg: MATRIC_THEME.svg,
   },
 ];
 
@@ -231,9 +275,12 @@ const FALLBACK_THEMES = [
   },
 ];
 
-export function getSubjectVisual(subjectName = "", idx = 0) {
+export function getSubjectVisual(subjectName = "", idx = 0, explicitCategory = "") {
+  const cat = String(explicitCategory || "").trim().toLowerCase();
+  if (cat === "gk") return GK_THEME;
   const matched = SUBJECT_THEMES.find((t) => t.match.test(subjectName));
   if (matched) return matched;
+  if (cat === "academic") return MATRIC_THEME;
   return FALLBACK_THEMES[idx % FALLBACK_THEMES.length];
 }
 

@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" href="/assets/icon-192.png" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="preload" as="image" href="/assets/digital-tech-logo.jpg" />
-  <link rel="stylesheet" href="styles.css?v=20261223d" />
+  <link rel="stylesheet" href="styles.css?v=20261223h" />
   <link rel="stylesheet" href="mobile.css?v=20261221f" />
 </head>
 <body>
@@ -340,7 +340,16 @@
         <input id="subject-old-name" type="hidden" />
         <div class="form-group">
           <label for="new-subject-name">Subject Name *</label>
-          <input id="new-subject-name" type="text" placeholder="e.g. Physics, Mathematics, Python, Tally" required />
+          <input id="new-subject-name" type="text" placeholder="e.g. Matric Science, Static GK, Python, Tally" required />
+        </div>
+        <div class="form-group">
+          <label for="new-subject-category">Stream / Category</label>
+          <select id="new-subject-category">
+            <option value="">Auto-detect from Name</option>
+            <option value="computer">Computer / IT</option>
+            <option value="academic">Academic / Matric</option>
+            <option value="gk">GK &amp; Current Affairs</option>
+          </select>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-secondary" data-close-modal="subject-modal">Cancel</button>
@@ -1121,6 +1130,9 @@
             </div>
           </div>
 
+          <!-- Stream Filter Pills -->
+          <div id="question-stream-pills" class="stream-filter-bar" role="tablist" aria-label="Filter subjects by stream"></div>
+
           <!-- Subject Cards Overview -->
           <div id="subject-cards-wrap" class="subject-cards-grid"></div>
 
@@ -1188,6 +1200,7 @@
                   <label for="exam-subject-select">Select Subject</label>
                   <select id="exam-subject-select"></select>
                 </div>
+                <div id="exam-stream-pills" class="stream-filter-bar compact" role="tablist" aria-label="Filter exam subjects by stream"></div>
                 <div id="exam-subject-cards-picker" class="exam-subject-picker-grid"></div>
                 <div id="exam-availability-note" class="alert alert-info"></div>
                 <div class="actions-end">
@@ -1927,9 +1940,16 @@
             <input id="q-marks" type="number" min="1" value="1" tabindex="-1" required />
           </div>
         </div>
+        <div class="q-symbol-picker" id="q-symbol-picker">
+          <div class="q-symbol-picker-head">
+            <div class="q-symbol-tabs" id="q-symbol-tabs" role="tablist"></div>
+            <span class="muted small q-symbol-hint">Click any symbol to insert at cursor (supports <code>(1/3)</code>, <code>x^2</code>, <code>H2O</code>, <code>√(x+1)</code>, <code>[pie:...]</code>, <code>[graph:y=x^2]</code>)</span>
+          </div>
+          <div class="q-symbol-grid" id="q-symbol-grid"></div>
+        </div>
         <div class="form-group">
           <label for="q-text">Question *</label>
-          <textarea id="q-text" rows="2" required></textarea>
+          <textarea id="q-text" rows="2" placeholder="Type question or insert Math/Science symbols above (e.g. H2O, x^2 + y^2 = r^2, \frac{1}{2})" required></textarea>
         </div>
         <div class="form-grid-2">
           <div class="form-group">
@@ -1964,6 +1984,14 @@
             <option value="Option C">Option C</option>
             <option value="Option D">Option D</option>
           </select>
+        </div>
+        <div id="q-live-preview-box" class="q-live-preview hidden">
+          <div class="q-live-preview-head">
+            <span>Live Student Preview</span>
+            <span class="muted small">Exact symbols &amp; formatting shown in exam</span>
+          </div>
+          <div id="q-live-preview-question" class="q-live-preview-q"></div>
+          <div id="q-live-preview-options" class="q-live-preview-opts"></div>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-secondary" data-close-modal="question-modal">Cancel</button>
@@ -2025,6 +2053,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261223d" type="module"></script>
+  <script src="app.js?v=20261223h" type="module"></script>
 </body>
 </html>
