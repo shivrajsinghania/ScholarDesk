@@ -685,22 +685,25 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     self._send_json(200, [dict(r) for r in rows])
                     return
                 search = query.get("q", [""])[0].strip()
+                base_sql = (
+                    "SELECT s.*, COALESCE(a.cnt, 0) AS edit_count "
+                    "FROM students s "
+                    "LEFT JOIN (SELECT student_id, COUNT(*) AS cnt FROM student_audit_logs GROUP BY student_id) a "
+                    "ON a.student_id = s.id "
+                )
                 if search:
                     like = f"%{search}%"
                     rows = cur.execute(
-                        "SELECT * FROM students WHERE student_name LIKE ? OR roll_no LIKE ? OR course LIKE ? OR mobile LIKE ? ORDER BY id DESC",
+                        f"{base_sql} WHERE s.student_name LIKE ? OR s.roll_no LIKE ? OR s.course LIKE ? OR s.mobile LIKE ? ORDER BY s.id DESC",
                         (like, like, like, like),
                     ).fetchall()
                 else:
-                    rows = cur.execute("SELECT * FROM students ORDER BY id DESC").fetchall()
-                edit_counts = {
-                    r["student_id"]: r["cnt"]
-                    for r in cur.execute("SELECT student_id, COUNT(*) AS cnt FROM student_audit_logs GROUP BY student_id").fetchall()
-                }
+                    rows = cur.execute(f"{base_sql} ORDER BY s.id DESC").fetchall()
                 out = []
                 for r in rows:
+                    ec = int(r["edit_count"] or 0)
                     sd = db.sanitize_student(r, include_admin_pwd=True)
-                    sd["edit_count"] = edit_counts.get(sd["id"], 0)
+                    sd["edit_count"] = ec
                     out.append(sd)
                 self._send_json(200, out)
 
@@ -1217,8 +1220,23 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (name, father, mobile, course, batch, roll_no, reg_no, photo, pwd_hash, password),
                 )
+                new_id = cur.lastrowid
                 conn.commit()
-                self._send_json(201, {"ok": True, "id": cur.lastrowid, "reg_no": reg_no})
+                student_obj = {
+                    "id": new_id,
+                    "student_name": name,
+                    "father_name": father,
+                    "mobile": mobile,
+                    "course": course,
+                    "batch": batch,
+                    "roll_no": roll_no,
+                    "reg_no": reg_no,
+                    "photo": photo,
+                    "has_password": bool(password),
+                    "admin_password": password,
+                    "edit_count": 0,
+                }
+                self._send_json(201, {"ok": True, "id": new_id, "reg_no": reg_no, "student": student_obj})
 
             elif path == "/api/questions/bulk":
                 if not self._require_role(conn, "admin"):
@@ -1294,8 +1312,17 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "INSERT INTO questions (subject, question, option_a, option_b, option_c, option_d, correct_answer, marks) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     (subject, question, option_a, option_b, option_c, option_d, correct_answer, marks),
                 )
+                q_id_new = cur.lastrowid
                 conn.commit()
-                self._send_json(201, {"ok": True, "id": cur.lastrowid})
+                self._send_json(201, {
+                    "ok": True,
+                    "id": q_id_new,
+                    "question": {
+                        "id": q_id_new, "subject": subject, "question": question,
+                        "option_a": option_a, "option_b": option_b, "option_c": option_c, "option_d": option_d,
+                        "correct_answer": correct_answer, "marks": marks,
+                    },
+                })
 
             elif path == "/api/questions/import":
                 if not self._require_role(conn, "admin"):
@@ -1624,7 +1651,20 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                         (name, father, mobile, course, batch, roll_no, reg_no, photo, student_id),
                     )
                 conn.commit()
-                self._send_json(200, {"ok": True, "reg_no": reg_no})
+                updated_row = cur.execute(
+                    "SELECT s.*, COALESCE(a.cnt, 0) AS edit_count FROM students s "
+                    "LEFT JOIN (SELECT student_id, COUNT(*) AS cnt FROM student_audit_logs GROUP BY student_id) a ON a.student_id = s.id "
+                    "WHERE s.id = ?",
+                    (student_id,),
+                ).fetchone()
+                sd = db.sanitize_student(updated_row, include_admin_pwd=True) if updated_row else {
+                    "id": student_id, "student_name": name, "father_name": father, "mobile": mobile,
+                    "course": course, "batch": batch, "roll_no": roll_no, "reg_no": reg_no, "photo": photo,
+                    "has_password": bool(password), "admin_password": password, "edit_count": 0,
+                }
+                if updated_row:
+                    sd["edit_count"] = int(updated_row["edit_count"] or 0)
+                self._send_json(200, {"ok": True, "reg_no": reg_no, "student": sd})
 
             elif path == "/api/subjects":
                 old_name = str(data.get("old_name", "")).strip()
@@ -1678,7 +1718,14 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     (subject, question, option_a, option_b, option_c, option_d, correct_answer, marks, q_id),
                 )
                 conn.commit()
-                self._send_json(200, {"ok": True})
+                self._send_json(200, {
+                    "ok": True,
+                    "question": {
+                        "id": q_id, "subject": subject, "question": question,
+                        "option_a": option_a, "option_b": option_b, "option_c": option_c, "option_d": option_d,
+                        "correct_answer": correct_answer, "marks": marks,
+                    },
+                })
 
             elif path == "/api/settings":
                 changing_ai_keys = any([

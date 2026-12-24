@@ -209,19 +209,25 @@ def _translate_sql_pg(sql):
 
 
 class PgCursorWrapper:
-    def __init__(self, raw_cur):
+    def __init__(self, raw_cur, conn_wrapper=None):
         self._cur = raw_cur
+        self._conn_wrapper = conn_wrapper
         self.lastrowid = None
 
     def execute(self, sql, params=None):
         pg_sql, needs_id = _translate_sql_pg(sql)
-        if params is not None:
-            self._cur.execute(pg_sql, tuple(params))
-        else:
-            self._cur.execute(pg_sql)
-        if needs_id:
-            row = self._cur.fetchone()
-            self.lastrowid = row[0] if row else None
+        try:
+            if params is not None:
+                self._cur.execute(pg_sql, tuple(params))
+            else:
+                self._cur.execute(pg_sql)
+            if needs_id:
+                row = self._cur.fetchone()
+                self.lastrowid = row[0] if row else None
+        except Exception:
+            if self._conn_wrapper is not None:
+                self._conn_wrapper._errored = True
+            raise
         return self
 
     def fetchone(self):
@@ -246,9 +252,10 @@ class PgCursorWrapper:
 class PgConnWrapper:
     def __init__(self, raw_conn):
         self._conn = raw_conn
+        self._errored = False
 
     def cursor(self):
-        return PgCursorWrapper(self._conn.cursor())
+        return PgCursorWrapper(self._conn.cursor(), self)
 
     def execute(self, sql, params=None):
         cur = self.cursor()
@@ -256,14 +263,27 @@ class PgConnWrapper:
         return cur
 
     def commit(self):
-        self._conn.commit()
+        try:
+            self._conn.commit()
+        except Exception:
+            self._errored = True
+            raise
 
     def rollback(self):
-        self._conn.rollback()
+        try:
+            self._conn.rollback()
+        except Exception:
+            self._errored = True
 
     def close(self):
         global _WARM_PG_CONN, _WARM_PG_TS
         if not self._conn or self._conn.closed:
+            return
+        if self._errored:
+            try:
+                self._conn.close()
+            except Exception:
+                pass
             return
         try:
             self._conn.rollback()
@@ -300,20 +320,27 @@ def get_db():
             ts = _WARM_PG_TS
             _WARM_PG_CONN = None
         if raw is not None and not raw.closed:
-            # Skip SELECT 1 only if connection was active within the last 5s (Neon pooler drops idle conns fast)
-            if time.time() - ts < 5.0:
+            age = time.time() - ts
+            # Reuse warm connection safely within 12s; Neon pooler drops idle conns fast,
+            # so discard older sockets immediately instead of risking a hanging SELECT 1.
+            if age < 12.0:
                 return PgConnWrapper(raw)
             try:
-                raw.execute("SELECT 1")
-                return PgConnWrapper(raw)
+                raw.close()
             except Exception:
-                try:
-                    raw.close()
-                except Exception:
-                    pass
+                pass
         import psycopg
 
-        raw = psycopg.connect(url, connect_timeout=10)
+        conn_kwargs = dict(
+            connect_timeout=8,
+            keepalives=1,
+            keepalives_idle=15,
+            keepalives_interval=5,
+            keepalives_count=2,
+        )
+        if "-pooler" not in url.lower():
+            conn_kwargs["options"] = "-c statement_timeout=12000"
+        raw = psycopg.connect(url, **conn_kwargs)
         return PgConnWrapper(raw)
 
     conn = sqlite3.connect(cfg.DB_PATH, timeout=10.0)

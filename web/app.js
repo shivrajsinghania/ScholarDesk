@@ -1,6 +1,6 @@
 import { getLang, t, applyLanguage, initLanguage } from "./js/i18n.js";
 import {
-  state, $, setUnauthorizedHandler, escapeHtml, copyToClipboard, api, getCachedApi,
+  state, $, setUnauthorizedHandler, escapeHtml, copyToClipboard, api, getCachedApi, setCachedApi,
   fetchSWR, prefetchApi, invalidateApiCache, clearAllApiCaches, withButtonLock, downloadWithAuth,
   showToast, confirmDialog, openModal, closeModal, debounce, compressImageFile,
   openLightbox, promptAdminCredentials, generateStudentPassword, renderAuditLogsHtml,
@@ -633,7 +633,15 @@ function renderStudentsTable(list) {
     `;
   }
   const courseFilter = courseFilterEl ? courseFilterEl.value : "ALL";
-  const visibleStudents = courseFilter === "ALL" ? list : list.filter((s) => s.course === courseFilter);
+  const searchVal = ($("student-search")?.value || "").trim().toLowerCase();
+  const visibleStudents = list.filter((s) => {
+    if (courseFilter !== "ALL" && s.course !== courseFilter) return false;
+    if (searchVal) {
+      const hay = `${s.student_name || ""} ${s.roll_no || ""} ${s.course || ""} ${s.mobile || ""} ${s.reg_no || ""}`.toLowerCase();
+      if (!hay.includes(searchVal)) return false;
+    }
+    return true;
+  });
   const tbody = $("students-tbody");
   if (!visibleStudents.length) {
     tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No students found. Click <strong>+ Register Student</strong> to add one.</td></tr>`;
@@ -670,12 +678,19 @@ function renderStudentsTable(list) {
 }
 
 async function loadStudents(query = "", navSeq = null) {
-  const url = query ? `/api/students?q=${encodeURIComponent(query)}` : "/api/students";
+  const cleanQ = (query || "").trim();
+  // Instant 0ms client-side search when students are already loaded in memory
+  if (cleanQ && state.students.length) {
+    renderStudentsTable(state.students);
+    return;
+  }
+  const url = cleanQ ? `/api/students?q=${encodeURIComponent(cleanQ)}` : "/api/students";
   await fetchSWR(url, (list) => {
-    state.students = list;
-    renderStudentsTable(list);
+    if (!cleanQ) state.students = list;
+    renderStudentsTable(cleanQ ? list : state.students);
   }, {
-    freshMs: query ? 10_000 : 25_000,
+    freshMs: cleanQ ? 10_000 : 25_000,
+    staleMs: 1_800_000,
     isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
     onLoading: () => {
       if (!state.students.length) renderTableSkeleton($("students-tbody"), 6, 4);
@@ -1076,26 +1091,59 @@ async function saveQuestionFromModal(keepOpenForNext = false) {
     option_d: $("q-d").value,
     correct_answer: $("q-correct").value,
   };
-  await api(id ? `/api/questions/${id}` : "/api/questions", {
-    method: id ? "PUT" : "POST",
-    body: JSON.stringify(payload),
-  });
-  showToast(id ? "Question updated!" : "Question saved!", "success");
-  await refreshSubjects();
-  await loadQuestions();
+  const submitBtn = $("question-form").querySelector('button[type="submit"]');
+  const runSave = async () => {
+    const saved = await api(id ? `/api/questions/${id}` : "/api/questions", {
+      method: id ? "PUT" : "POST",
+      body: JSON.stringify(payload),
+      skipCacheInvalidate: true,
+    });
+    const qObj = saved?.question || { ...payload, id: saved?.id || Number(id) };
+    const prevQ = id ? state.questions.find((x) => x.id === Number(id)) : null;
 
-  if (keepOpenForNext && !id) {
-    state.qSessionAdded += 1;
-    $("q-session-count").textContent = `Added: ${state.qSessionAdded}`;
-    const keepMarks = $("q-marks").value || 1;
-    $("question-form").reset();
-    $("q-subject").value = subject;
-    $("q-marks").value = keepMarks;
-    setQuickAnswerValue("");
-    updateQuestionLivePreview();
-    $("q-text").focus();
+    if (id) {
+      const idx = state.questions.findIndex((x) => x.id === Number(id));
+      if (idx >= 0) state.questions[idx] = qObj;
+      if (prevQ && prevQ.subject !== qObj.subject) {
+        state.subjectCounts[prevQ.subject] = Math.max(0, (state.subjectCounts[prevQ.subject] || 1) - 1);
+        state.subjectCounts[qObj.subject] = (state.subjectCounts[qObj.subject] || 0) + 1;
+      }
+    } else {
+      state.questions.unshift(qObj);
+      if (!state.subjects.includes(qObj.subject)) state.subjects.push(qObj.subject);
+      state.subjectCounts[qObj.subject] = (state.subjectCounts[qObj.subject] || 0) + 1;
+      state.subjectMarks[qObj.subject] = (state.subjectMarks[qObj.subject] || 0) + (qObj.marks || 1);
+    }
+
+    invalidateApiCache("/api/dashboard");
+    invalidateApiCache("/api/questions");
+    invalidateApiCache("/api/subjects");
+    invalidateApiCache("/api/exam/questions");
+
+    showToast(id ? "Question updated!" : "Question saved!", "success");
+
+    if (keepOpenForNext && !id) {
+      state.qSessionAdded += 1;
+      $("q-session-count").textContent = `Added: ${state.qSessionAdded}`;
+      const keepMarks = $("q-marks").value || 1;
+      $("question-form").reset();
+      $("q-subject").value = subject;
+      $("q-marks").value = keepMarks;
+      setQuickAnswerValue("");
+      updateQuestionLivePreview();
+      $("q-text").focus();
+    } else {
+      closeModal("question-modal");
+    }
+
+    // Re-render current questions view in background (non-blocking)
+    loadQuestions().catch(() => {});
+  };
+
+  if (submitBtn && !keepOpenForNext) {
+    await withButtonLock(submitBtn, "Saving...", runSave);
   } else {
-    closeModal("question-modal");
+    await runSave();
   }
 }
 
@@ -1793,6 +1841,7 @@ async function loadResults(filter = "", navSeq = null) {
     renderResultsView(filter);
   }, {
     freshMs: 25_000,
+    staleMs: 1_800_000,
     isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
     onLoading: () => {
       if (!state.results.length) renderTableSkeleton($("results-tbody"), 8, 5);
@@ -1858,9 +1907,10 @@ async function loadCertificates(preselectId = null, navSeq = null) {
     renderCertEligibleList(preselectId || state.activeCertResult?.id || null);
   }, {
     freshMs: 25_000,
+    staleMs: 1_800_000,
     isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
     onLoading: () => {
-      if ($("cert-eligible-list")) {
+      if (!state.results.length && $("cert-eligible-list")) {
         $("cert-eligible-list").innerHTML = `<div class="stack-sm" style="padding:0.5rem;"><span class="skeleton-line" style="width:88%;height:42px;"></span><span class="skeleton-line" style="width:80%;height:42px;"></span><span class="skeleton-line" style="width:84%;height:42px;"></span></div>`;
       }
     },
@@ -2028,6 +2078,7 @@ async function loadSettings(navSeq = null) {
   await Promise.all([
     fetchSWR("/api/settings", renderSettingsForm, {
       freshMs: 30_000,
+      staleMs: 1_800_000,
       isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
     }),
     refreshCourses(),
@@ -2691,10 +2742,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // Students
-  $("student-search").addEventListener("input", debounce((e) => loadStudents(e.target.value), 180));
+  // Students (instant 0ms client-side search & course filter — zero network round-trips)
+  $("student-search").addEventListener("input", debounce((e) => {
+    if (state.students.length) {
+      renderStudentsTable(state.students);
+    } else {
+      loadStudents(e.target.value);
+    }
+  }, 90));
   if ($("student-course-filter")) {
-    $("student-course-filter").addEventListener("change", () => loadStudents($("student-search").value));
+    $("student-course-filter").addEventListener("change", () => renderStudentsTable(state.students));
   }
   $("btn-add-student").addEventListener("click", () => openStudentModal());
   if ($("btn-export-students")) {
@@ -2736,28 +2793,61 @@ document.addEventListener("DOMContentLoaded", async () => {
       pwdVal = generateStudentPassword(digits);
       $("stu-password").value = pwdVal;
     }
-    try {
-      const saved = await api(id ? `/api/students/${id}` : "/api/students", {
-        method: id ? "PUT" : "POST",
-        body: JSON.stringify({
-          student_name: $("stu-name").value,
-          father_name: $("stu-father").value,
+    const submitBtn = $("student-form").querySelector('button[type="submit"]');
+    await withButtonLock(submitBtn, "Saving...", async () => {
+      try {
+        const saved = await api(id ? `/api/students/${id}` : "/api/students", {
+          method: id ? "PUT" : "POST",
+          skipCacheInvalidate: true,
+          body: JSON.stringify({
+            student_name: $("stu-name").value,
+            father_name: $("stu-father").value,
+            mobile: rawMobile,
+            roll_no: $("stu-roll").value,
+            reg_no: $("stu-reg-no") ? $("stu-reg-no").value : "",
+            course: $("stu-course").value,
+            batch: $("stu-batch").value,
+            photo: $("stu-photo").value,
+            password: pwdVal,
+          }),
+        });
+        const savedStu = saved?.student || {
+          id: saved?.id || Number(id),
+          student_name: $("stu-name").value.trim(),
+          father_name: $("stu-father").value.trim(),
           mobile: rawMobile,
-          roll_no: $("stu-roll").value,
-          reg_no: $("stu-reg-no") ? $("stu-reg-no").value : "",
-          course: $("stu-course").value,
-          batch: $("stu-batch").value,
+          roll_no: $("stu-roll").value.trim(),
+          reg_no: saved?.reg_no || ($("stu-reg-no") ? $("stu-reg-no").value.trim().toUpperCase() : ""),
+          course: $("stu-course").value.trim(),
+          batch: $("stu-batch").value.trim(),
           photo: $("stu-photo").value,
-          password: pwdVal,
-        }),
-      });
-      closeModal("student-modal");
-      const regTag = saved?.reg_no ? ` (Regd. No: ${saved.reg_no})` : "";
-      showToast(id ? "Student updated!" : `Student registered!${regTag}`, "success");
-      await loadStudents($("student-search").value);
-    } catch (err) {
-      showToast(err.message, "error");
-    }
+          has_password: Boolean(pwdVal),
+          admin_password: pwdVal,
+          edit_count: 0,
+        };
+        if (id) {
+          const idx = state.students.findIndex((s) => s.id === Number(id));
+          if (idx >= 0) state.students[idx] = savedStu;
+          else state.students.unshift(savedStu);
+        } else {
+          state.students.unshift(savedStu);
+        }
+        setCachedApi("/api/students", state.students);
+        invalidateApiCache("/api/students?compact=1");
+        invalidateApiCache("/api/dashboard");
+        if (state.examStudents) {
+          state.examStudents = state.students.map((s) => ({
+            id: s.id, student_name: s.student_name, roll_no: s.roll_no, course: s.course, batch: s.batch,
+          }));
+        }
+        renderStudentsTable(state.students);
+        closeModal("student-modal");
+        const regTag = savedStu?.reg_no ? ` (Regd. No: ${savedStu.reg_no})` : "";
+        showToast(id ? "Student updated!" : `Student registered!${regTag}`, "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
   });
 
   $("students-tbody").addEventListener("click", async (e) => {
@@ -2771,9 +2861,21 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (stu) openStudentModal(stu);
     } else if (delEl) {
       if (!(await confirmDialog("Delete Student", "Remove this student record?"))) return;
-      await api(`/api/students/${delEl.dataset.delStudent}`, { method: "DELETE" });
-      showToast("Student deleted.", "info");
-      await loadStudents($("student-search").value);
+      const delId = Number(delEl.dataset.delStudent);
+      const prevList = state.students.slice();
+      state.students = state.students.filter((s) => s.id !== delId);
+      renderStudentsTable(state.students);
+      try {
+        await api(`/api/students/${delId}`, { method: "DELETE", skipCacheInvalidate: true });
+        setCachedApi("/api/students", state.students);
+        invalidateApiCache("/api/students?compact=1");
+        invalidateApiCache("/api/dashboard");
+        showToast("Student deleted.", "info");
+      } catch (err) {
+        state.students = prevList;
+        renderStudentsTable(state.students);
+        showToast(err.message, "error");
+      }
     }
   });
 
@@ -4245,14 +4347,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     pill.className = "net-status-pill hidden";
   }
 
+  let _offlineToastTimer = null;
   window.addEventListener("offline", () => {
     updateNetStatusPill();
-    if (state.exam && state.exam.attemptId) {
-      saveExamDraft();
-      showToast("Internet lost. Your exam draft is safely saved - reconnect before submitting.", "error");
-    } else {
-      showToast("Internet connection lost. Reconnect before saving or submitting.", "error");
-    }
+    if (state.exam && state.exam.attemptId) saveExamDraft();
+    clearTimeout(_offlineToastTimer);
+    _offlineToastTimer = setTimeout(() => {
+      _offlineToastTimer = null;
+      if (!navigator.onLine) {
+        if (state.exam && state.exam.attemptId) {
+          showToast("Internet lost. Your exam draft is safely saved - reconnect before submitting.", "error");
+        } else {
+          showToast("Internet connection lost. Reconnect before saving or submitting.", "error");
+        }
+      }
+    }, 1500);
   });
   window.addEventListener("pagehide", () => {
     if (state.exam && state.exam.attemptId) saveExamDraft();
@@ -4262,9 +4371,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   window.addEventListener("online", () => {
+    const hadOfflineToast = Boolean(_offlineToastTimer);
+    clearTimeout(_offlineToastTimer);
+    _offlineToastTimer = null;
     updateNetStatusPill();
-    invalidateApiCache();
-    showToast("Internet connection restored.", "success");
+    if (!hadOfflineToast) {
+      showToast("Internet connection restored.", "success");
+    }
   });
 
   if (state.token && state.role) {

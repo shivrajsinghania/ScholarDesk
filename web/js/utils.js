@@ -72,11 +72,20 @@ export async function copyToClipboard(text) {
 const _memApiCache = new Map(); // url -> { data, ts }
 const _inflightGets = new Map(); // url -> Promise
 const _SWR_STORE_PREFIX = "dt_swr:";
-const _PERSIST_PREFIXES = ["/api/dashboard", "/api/subjects", "/api/courses", "/api/student/profile", "/api/exam/questions?"];
+const _PERSIST_PREFIXES = [
+  "/api/dashboard",
+  "/api/subjects",
+  "/api/courses",
+  "/api/students",
+  "/api/results",
+  "/api/settings",
+  "/api/student/profile",
+  "/api/exam/questions?",
+];
 
 function _canPersistUrl(url) {
-  if (!url || url.includes("issue=1")) return false;
-  return _PERSIST_PREFIXES.some((p) => url.startsWith(p));
+  if (!url || url.includes("issue=1") || url.includes("?q=")) return false;
+  return _PERSIST_PREFIXES.some((p) => url === p || url.startsWith(p));
 }
 
 function _readPersistCache(url) {
@@ -95,8 +104,17 @@ function _readPersistCache(url) {
 function _writePersistCache(url, data, ts) {
   if (!_canPersistUrl(url)) return;
   try {
-    sessionStorage.setItem(_SWR_STORE_PREFIX + url, JSON.stringify({ data, ts }));
+    const serialized = JSON.stringify({ data, ts });
+    if (serialized.length > 450_000) return; // Keep sessionStorage fast & safe from quota errors
+    sessionStorage.setItem(_SWR_STORE_PREFIX + url, serialized);
   } catch {}
+}
+
+export function setCachedApi(url, data) {
+  if (!url || url.includes("issue=1")) return;
+  const ts = Date.now();
+  _memApiCache.set(url, { data, ts });
+  _writePersistCache(url, data, ts);
 }
 
 function _clearPersistCache(prefix = "") {
@@ -133,7 +151,7 @@ function _syncTopBar() {
         _barWatchdogTimer = null;
         _activeNetRequests = 0;
         bar.classList.remove("active");
-      }, 8_000);
+      }, 10_000);
     }
   } else {
     if (_barDelayTimer) {
@@ -304,9 +322,11 @@ export async function api(url, options = {}) {
     return _inflightGets.get(url);
   }
 
-  const runFetch = async () => {
-    if (!isSilent) beginTopLoading();
-    const timeoutMs = options.timeoutMs || (url.startsWith("/api/ai/") ? 90_000 : 12_000);
+  const runFetch = async (attempt = 0) => {
+    if (!isSilent && attempt === 0) beginTopLoading();
+    const isWrite = method !== "GET";
+    const defaultTimeout = url.startsWith("/api/ai/") ? 90_000 : (isWrite ? 25_000 : 18_000);
+    const timeoutMs = options.timeoutMs || defaultTimeout;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
@@ -322,16 +342,20 @@ export async function api(url, options = {}) {
       }
       if (method === "GET") {
         if (!url.includes("issue=1")) {
-          const ts = Date.now();
-          _memApiCache.set(url, { data, ts });
-          _writePersistCache(url, data, ts);
+          setCachedApi(url, data);
         }
-      } else {
+      } else if (!options.skipCacheInvalidate) {
         // Any write invalidates stale GET caches so subsequent views stay 100% fresh
         invalidateApiCache();
       }
       return data;
     } catch (err) {
+      const isTransient = err && (err.name === "AbortError" || err instanceof TypeError);
+      if (method === "GET" && attempt === 0 && isTransient && navigator.onLine && !url.includes("issue=1")) {
+        clearTimeout(timer);
+        await new Promise((r) => setTimeout(r, 350));
+        return runFetch(1);
+      }
       if (err && err.name === "AbortError") {
         throw new Error("Server took too long to respond. Please try again.");
       }
@@ -341,7 +365,7 @@ export async function api(url, options = {}) {
       throw err;
     } finally {
       clearTimeout(timer);
-      if (!isSilent) endTopLoading();
+      if (!isSilent && attempt === 0) endTopLoading();
     }
   };
 
