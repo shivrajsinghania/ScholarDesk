@@ -1,4 +1,4 @@
-const CACHE_NAME = "digital-tech-pwa-v21";
+const CACHE_NAME = "digital-tech-pwa-v26";
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -23,11 +23,24 @@ const CORE_ASSETS = [
   "/js/banner-card.js",
   "/js/branding.js",
   "/js/cert-templates.js",
+  "/js/cert-template-mithila.js",
+  "/js/cert-new-templates.js",
+  "/js/cert-template-spine.js",
+  "/js/cert-template-boarding.js",
+  "/js/cert-template-diploma.js",
+  "/js/cert-template-growth.js",
+  "/js/cert-template-blacktie.js",
+  "/css/cert-template-spine.css",
+  "/css/cert-template-boarding.css",
+  "/css/cert-template-diploma.css",
+  "/css/cert-template-growth.css",
+  "/css/cert-template-blacktie.css",
+  "/css/cert-template-mithila.css",
   "/js/i18n.js",
   "/js/illustrations.js",
+  "/js/export-studio.js",
   "/js/math-format.js",
   "/js/mobile-gestures.js",
-  "/js/offline.js",
   "/js/signature.js",
   "/js/utils.js"
 ];

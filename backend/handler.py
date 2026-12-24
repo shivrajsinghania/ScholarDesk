@@ -28,32 +28,90 @@ def _col_letter(idx):
     return out
 
 
-def _build_students_xlsx(rows):
-    """Build a structured, styled .xlsx workbook using Python stdlib zipfile + XML."""
-    col_widths = [8, 24, 15, 24, 18, 16, 16, 18, 13]
+def _parse_int_id(raw):
+    s = str(raw or "").strip()
+    return int(s) if s.isdigit() else None
+
+
+def _csv_safe(val):
+    s = str(val if val is not None else "")
+    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + s
+    return s
+
+
+def _decode_data_uri_image(data_uri):
+    """Decode a data:image/...;base64,... string into (ext, raw_bytes) or (None, None)."""
+    import base64
+    if not data_uri or not isinstance(data_uri, str) or not data_uri.startswith("data:image/"):
+        return None, None
+    try:
+        header, b64 = data_uri.split(",", 1)
+        mime = header.split(";", 1)[0].split(":", 1)[1].strip().lower()
+        ext_map = {"image/jpeg": "jpeg", "image/jpg": "jpeg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
+        ext = ext_map.get(mime)
+        if not ext:
+            return None, None
+        raw = base64.b64decode(b64)
+        return (ext, raw) if raw else (None, None)
+    except Exception:
+        return None, None
+
+
+def _build_students_xlsx(rows, photo_uris=None):
+    """Build a structured, styled .xlsx workbook with embedded student photos using Python stdlib."""
+    photo_uris = photo_uris or []
+    col_widths = [7, 13, 16, 24, 14, 22, 18, 15, 16, 13]
     cols_xml = "".join(
         f'<col min="{i}" max="{i}" width="{w}" customWidth="1"/>'
         for i, w in enumerate(col_widths, 1)
     )
+
+    media_files = []
+    img_counter = 0
+    for idx, uri in enumerate(photo_uris):
+        ext, raw = _decode_data_uri_image(uri)
+        if ext and raw:
+            img_counter += 1
+            r_id = f"rId{img_counter}"
+            fname = f"photo_{img_counter}.{ext}"
+            media_files.append((idx + 1, r_id, ext, fname, raw))
+
+    has_photos = len(media_files) > 0
+    photo_row_set = {m[0] + 1 for m in media_files}
+
     row_xml_parts = []
     for r_idx, row in enumerate(rows, 1):
         cells = []
-        style_id = "1" if r_idx == 1 else "2"
         for c_idx, val in enumerate(row, 1):
             ref = f"{_col_letter(c_idx)}{r_idx}"
+            if r_idx == 1:
+                style_id = "1"
+            elif c_idx in (1, 2, 10):
+                style_id = "3"
+            else:
+                style_id = "2"
             if isinstance(val, (int, float)) and r_idx > 1:
                 cells.append(f'<c r="{ref}" s="{style_id}"><v>{val}</v></c>')
             else:
                 txt = xml_escape(str(val or ""))
                 cells.append(f'<c r="{ref}" t="inlineStr" s="{style_id}"><is><t>{txt}</t></is></c>')
-        ht = ' ht="22" customHeight="1"' if r_idx == 1 else ' ht="19" customHeight="1"'
+        if r_idx == 1:
+            ht = ' ht="26" customHeight="1"'
+        elif r_idx in photo_row_set:
+            ht = ' ht="58" customHeight="1"'
+        else:
+            ht = ' ht="28" customHeight="1"'
         row_xml_parts.append(f'<row r="{r_idx}"{ht}>{"".join(cells)}</row>')
 
+    drawing_tag = '<drawing r:id="rId1"/>' if has_photos else ""
     sheet_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
         f'<cols>{cols_xml}</cols>'
         f'<sheetData>{"".join(row_xml_parts)}</sheetData>'
+        f'{drawing_tag}'
         '</worksheet>'
     )
     styles_xml = (
@@ -66,25 +124,36 @@ def _build_students_xlsx(rows):
         '<fills count="3">'
         '<fill><patternFill patternType="none"/></fill>'
         '<fill><patternFill patternType="gray125"/></fill>'
-        '<fill><patternFill patternType="solid"><fgColor rgb="FF1D4ED8"/></patternFill></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/></patternFill></fill>'
         '</fills>'
         '<borders count="2">'
         '<border><left/><right/><top/><bottom/><diagonal/></border>'
         '<border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom></border>'
         '</borders>'
         '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-        '<cellXfs count="3">'
+        '<cellXfs count="4">'
         '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
         '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" horizontal="center"/></xf>'
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" horizontal="center"/></xf>'
         '</cellXfs>'
         '</styleSheet>'
     )
+
+    extra_ct = ""
+    if has_photos:
+        used_exts = {m[2] for m in media_files}
+        mime_map = {"jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
+        for ext in sorted(used_exts):
+            extra_ct += f'<Default Extension="{ext}" ContentType="{mime_map[ext]}"/>'
+        extra_ct += '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>'
+
     content_types = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
         '<Default Extension="xml" ContentType="application/xml"/>'
+        f'{extra_ct}'
         '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
         '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
         '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
@@ -119,6 +188,51 @@ def _build_students_xlsx(rows):
         zf.writestr("xl/_rels/workbook.xml.rels", workbook_rels)
         zf.writestr("xl/styles.xml", styles_xml)
         zf.writestr("xl/worksheets/sheet1.xml", sheet_xml)
+
+        if has_photos:
+            sheet_rels = (
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>'
+                '</Relationships>'
+            )
+            drawing_rels_items = []
+            anchors_xml = []
+            for pic_num, (row_0, r_id, ext, fname, raw) in enumerate(media_files, 1):
+                zf.writestr(f"xl/media/{fname}", raw)
+                drawing_rels_items.append(
+                    f'<Relationship Id="{r_id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/{fname}"/>'
+                )
+                anchors_xml.append(
+                    '<xdr:twoCellAnchor editAs="oneCell">'
+                    f'<xdr:from><xdr:col>1</xdr:col><xdr:colOff>114300</xdr:colOff><xdr:row>{row_0}</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from>'
+                    f'<xdr:to><xdr:col>1</xdr:col><xdr:colOff>742950</xdr:colOff><xdr:row>{row_0}</xdr:row><xdr:rowOff>695325</xdr:rowOff></xdr:to>'
+                    '<xdr:pic>'
+                    f'<xdr:nvPicPr><xdr:cNvPr id="{pic_num + 1}" name="Photo {pic_num}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
+                    f'<xdr:blipFill><a:blip r:embed="{r_id}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
+                    '<xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>'
+                    '</xdr:pic>'
+                    '<xdr:clientData/>'
+                    '</xdr:twoCellAnchor>'
+                )
+            drawing_xml = (
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
+                'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+                'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+                f'{"".join(anchors_xml)}'
+                '</xdr:wsDr>'
+            )
+            drawing_rels = (
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                f'{"".join(drawing_rels_items)}'
+                '</Relationships>'
+            )
+            zf.writestr("xl/worksheets/_rels/sheet1.xml.rels", sheet_rels)
+            zf.writestr("xl/drawings/drawing1.xml", drawing_xml)
+            zf.writestr("xl/drawings/_rels/drawing1.xml.rels", drawing_rels)
+
     return buf.getvalue()
 
 
@@ -183,6 +297,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
         self.end_headers()
         self.wfile.write(body)
 
@@ -237,6 +353,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         ct = f"{mime_type}; charset=utf-8" if mime_type.startswith("text/") or mime_type == "application/javascript" else mime_type
         self.send_header("Content-Type", ct)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
         if rel_path.endswith((".html", ".css", ".js")):
             self.send_header("Cache-Control", "no-cache, must-revalidate")
         elif rel_path.endswith((".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff", ".woff2", ".ico")):
@@ -475,7 +593,10 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             elif path.startswith("/api/students/") and path.endswith("/profile"):
                 if not self._require_role(conn, "admin"):
                     return
-                stu_id = path.split("/")[-2]
+                stu_id = _parse_int_id(path.split("/")[-2])
+                if stu_id is None:
+                    self._send_json(400, {"error": "Invalid student ID"})
+                    return
                 stu = cur.execute("SELECT * FROM students WHERE id = ?", (stu_id,)).fetchone()
                 if not stu:
                     self._send_json(404, {"error": "Student not found"})
@@ -502,13 +623,16 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     r["roll_no"]: r["cnt"]
                     for r in cur.execute("SELECT roll_no, COUNT(*) AS cnt FROM results GROUP BY roll_no").fetchall()
                 }
-                headers = ["S.No", "Regd. No", "Student Name", "Roll No", "Father's Name", "Course", "Batch", "Mobile No", "Password", "Exams Taken"]
+                headers = ["S.No", "Photo", "Regd. No", "Student Name", "Roll No", "Father's Name", "Course", "Batch", "Mobile No", "Exams Taken"]
                 sheet_rows = [headers]
+                photo_uris = []
                 for idx, r in enumerate(rows, 1):
-                    sd = db.sanitize_student(r, include_admin_pwd=True)
-                    pwd_val = sd.get("admin_password") or ("Set (Hidden)" if sd.get("has_password") else "Not Set")
+                    sd = db.sanitize_student(r, include_admin_pwd=False)
+                    has_img = bool(sd.get("photo") and str(sd.get("photo")).startswith("data:image/"))
+                    photo_uris.append(sd.get("photo") if has_img else "")
                     sheet_rows.append([
                         idx,
+                        "" if has_img else "No Photo",
                         sd.get("reg_no") or "",
                         sd.get("student_name") or "",
                         sd.get("roll_no") or "",
@@ -516,10 +640,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                         sd.get("course") or "",
                         sd.get("batch") or "Standard",
                         sd.get("mobile") or "",
-                        pwd_val,
                         exam_counts.get(sd.get("roll_no"), 0),
                     ])
-                xlsx_bytes = _build_students_xlsx(sheet_rows)
+                xlsx_bytes = _build_students_xlsx(sheet_rows, photo_uris)
                 self.send_response(200)
                 self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                 self.send_header("Content-Disposition", 'attachment; filename="Digital_Tech_Students.xlsx"')
@@ -572,8 +695,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 writer.writerow(["subject", "question", "option_a", "option_b", "option_c", "option_d", "correct_answer", "marks"])
                 for r in rows:
                     writer.writerow([
-                        r["subject"], r["question"], r["option_a"], r["option_b"],
-                        r["option_c"], r["option_d"], r["correct_answer"], r["marks"] or 1,
+                        _csv_safe(r["subject"]), _csv_safe(r["question"]), _csv_safe(r["option_a"]), _csv_safe(r["option_b"]),
+                        _csv_safe(r["option_c"]), _csv_safe(r["option_d"]), _csv_safe(r["correct_answer"]), r["marks"] or 1,
                     ])
                 csv_bytes = buf.getvalue().encode("utf-8")
                 self.send_response(200)
@@ -627,9 +750,10 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 attempt_id = None
                 if issue and q_list:
                     attempt_id = secrets.token_urlsafe(16)
+                    att_roll = sess["user"].get("roll_no", "") if sess["role"] == "student" else ""
                     cur.execute(
-                        "INSERT INTO exam_attempts (attempt_id, session_token, subject, question_ids_json, started_at) VALUES (?, ?, ?, ?, ?)",
-                        (attempt_id, sess["token"], subject or "ALL", json.dumps([q["id"] for q in q_list]), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+                        "INSERT INTO exam_attempts (attempt_id, session_token, roll_no, subject, question_ids_json, started_at) VALUES (?, ?, ?, ?, ?, ?)",
+                        (attempt_id, sess["token"], att_roll, subject or "ALL", json.dumps([q["id"] for q in q_list]), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
                     )
                     conn.commit()
 
@@ -666,9 +790,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 writer.writerow(["ID", "Student Name", "Roll No", "Course", "Subject", "Total Questions", "Correct", "Wrong", "Skipped", "Marks", "Percentage", "Status", "Tab Switches", "Date"])
                 for r in rows:
                     writer.writerow([
-                        r["id"], r["student_name"], r["roll_no"], r["course"], r["subject"],
+                        r["id"], _csv_safe(r["student_name"]), _csv_safe(r["roll_no"]), _csv_safe(r["course"]), _csv_safe(r["subject"]),
                         r["total_questions"], r["correct_answers"], r["wrong_answers"], r["not_attempted"],
-                        r["total_marks"], r["percentage"], r["result_status"], r["tab_switches"] or 0, r["created_at"] or "",
+                        r["total_marks"], r["percentage"], _csv_safe(r["result_status"]), r["tab_switches"] or 0, _csv_safe(r["created_at"] or ""),
                     ])
                 csv_bytes = buf.getvalue().encode("utf-8")
                 self.send_response(200)
@@ -682,7 +806,10 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 sess = self._require_role(conn, "admin", "student")
                 if not sess:
                     return
-                r_id = path.split("/")[-1]
+                r_id = _parse_int_id(path.split("/")[-1])
+                if r_id is None:
+                    self._send_json(400, {"error": "Invalid result ID"})
+                    return
                 row = cur.execute("SELECT * FROM results WHERE id = ?", (r_id,)).fetchone()
                 if not row:
                     self._send_json(404, {"error": "Result not found"})
@@ -1031,37 +1158,6 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 conn.commit()
                 self._send_json(201, {"ok": True, "name": name, "category": cat})
 
-            elif path == "/api/students/export":
-                if not self._require_role(conn, "admin"):
-                    return
-                rows = cur.execute("SELECT * FROM students ORDER BY id ASC").fetchall()
-                exam_counts = {
-                    r["roll_no"]: r["cnt"]
-                    for r in cur.execute("SELECT roll_no, COUNT(*) AS cnt FROM results GROUP BY roll_no").fetchall()
-                }
-                headers = ["S.No", "Student Name", "Roll No", "Father's Name", "Course", "Batch", "Mobile No", "Password", "Exams Taken"]
-                sheet_rows = [headers]
-                for idx, r in enumerate(rows, 1):
-                    sd = db.sanitize_student(r, include_admin_pwd=True)
-                    pwd_val = sd.get("admin_password") or ("Set (Hidden)" if sd.get("has_password") else "Not Set")
-                    sheet_rows.append([
-                        idx,
-                        sd.get("student_name") or "",
-                        sd.get("roll_no") or "",
-                        sd.get("father_name") or "",
-                        sd.get("course") or "",
-                        sd.get("batch") or "Standard",
-                        sd.get("mobile") or "",
-                        pwd_val,
-                        exam_counts.get(sd.get("roll_no"), 0),
-                    ])
-                xlsx_bytes = _build_students_xlsx(sheet_rows)
-                self.send_response(200)
-                self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                self.send_header("Content-Disposition", 'attachment; filename="Digital_Tech_Students.xlsx"')
-                self.send_header("Content-Length", str(len(xlsx_bytes)))
-                self.end_headers()
-                self.wfile.write(xlsx_bytes)
 
             elif path == "/api/students":
                 if not self._require_role(conn, "admin"):
@@ -1311,21 +1407,16 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 attempt_id = str(data.get("attempt_id", "")).strip()
                 tab_switches = int(data.get("tab_switches") or 0)
 
-                if attempt_id.startswith("offline-"):
-                    # Idempotent sync for offline PWA exam submissions
-                    existing_att = cur.execute("SELECT submitted FROM exam_attempts WHERE attempt_id = ?", (attempt_id,)).fetchone()
-                    if existing_att and existing_att["submitted"]:
-                        self._send_json(200, {"ok": True, "already_synced": True})
-                        return
-                    question_ids = [int(x) for x in (data.get("question_ids") or list(answers.keys())) if str(x).isdigit()]
-                    if question_ids:
-                        cur.execute(
-                            "INSERT OR IGNORE INTO exam_attempts (attempt_id, session_token, subject, question_ids_json, started_at, submitted) VALUES (?, ?, ?, ?, ?, 1)",
-                            (attempt_id, sess["token"], subject or "ALL", json.dumps(question_ids), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
-                        )
-                elif attempt_id:
+                if attempt_id:
                     att = cur.execute("SELECT * FROM exam_attempts WHERE attempt_id = ?", (attempt_id,)).fetchone()
-                    if not att or att["session_token"] != sess["token"]:
+                    same_session = bool(att and att["session_token"] == sess["token"])
+                    same_student_roll = bool(
+                        att
+                        and sess["role"] == "student"
+                        and att["roll_no"]
+                        and str(att["roll_no"]).strip() == str(sess["user"].get("roll_no", "")).strip()
+                    )
+                    if not att or (not same_session and not same_student_roll):
                         self._send_json(400, {"error": "Invalid exam attempt."})
                         return
                     if att["submitted"]:
@@ -1428,25 +1519,6 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "review": review,
                 })
 
-            elif path == "/api/certificates/download":
-                if not self._require_role(conn, "admin"):
-                    return
-                import base64
-                raw_name = os.path.basename(str(data.get("filename") or "Certificate.png"))
-                safe_name = "".join(c for c in raw_name if c.isalnum() or c in ("_", "-", ".", " ")).strip() or "Certificate.png"
-                if not safe_name.lower().endswith(".png"):
-                    safe_name += ".png"
-                data_url = str(data.get("data_url") or "")
-                if not data_url.startswith("data:image/png;base64,"):
-                    self._send_json(400, {"error": "Invalid PNG data"})
-                    return
-                b64 = data_url.split(",", 1)[1]
-                downloads_dir = os.path.join(os.path.expanduser("~"), "Downloads")
-                os.makedirs(downloads_dir, exist_ok=True)
-                out_path = os.path.join(downloads_dir, safe_name)
-                with open(out_path, "wb") as f:
-                    f.write(base64.b64decode(b64))
-                self._send_json(200, {"ok": True, "path": out_path, "filename": safe_name})
 
             else:
                 self._send_json(404, {"error": "Endpoint not found"})
@@ -1479,7 +1551,10 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             cur = conn.cursor()
 
             if path.startswith("/api/students/"):
-                student_id = path.split("/")[-1]
+                student_id = _parse_int_id(path.split("/")[-1])
+                if student_id is None:
+                    self._send_json(400, {"error": "Invalid student ID"})
+                    return
                 name = str(data.get("student_name", "")).strip()
                 father = str(data.get("father_name", "")).strip()
                 mobile = str(data.get("mobile", "")).strip()
@@ -1546,7 +1621,10 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json(200, {"ok": True, "name": new_name, "category": cat if cat is not None else ""})
 
             elif path.startswith("/api/questions/"):
-                q_id = path.split("/")[-1]
+                q_id = _parse_int_id(path.split("/")[-1])
+                if q_id is None:
+                    self._send_json(400, {"error": "Invalid question ID"})
+                    return
                 subject = str(data.get("subject", "")).strip()
                 question = str(data.get("question", "")).strip()
                 option_a = str(data.get("option_a", "")).strip()
@@ -1554,7 +1632,10 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 option_c = str(data.get("option_c", "")).strip()
                 option_d = str(data.get("option_d", "")).strip()
                 correct_answer = str(data.get("correct_answer", "")).strip()
-                marks = max(1, int(data.get("marks") or 1))
+                try:
+                    marks = max(1, int(data.get("marks") or 1))
+                except (TypeError, ValueError):
+                    marks = 1
                 if not all([subject, question, option_a, option_b, option_c, option_d, correct_answer]):
                     self._send_json(400, {"error": "All question fields are required."})
                     return
@@ -1581,14 +1662,18 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                         self._send_json(401, {"error": "Admin username and password required to change or remove API keys."})
                         return
 
-                if "exam_duration_minutes" in data:
-                    data["exam_duration_minutes"] = str(min(300, max(1, int(data["exam_duration_minutes"]))))
-                if "pass_percentage" in data:
-                    data["pass_percentage"] = str(min(100, max(1, int(float(data["pass_percentage"])))))
-                if "questions_per_exam" in data:
-                    data["questions_per_exam"] = str(min(500, max(1, int(data["questions_per_exam"]))))
-                if "negative_marking" in data:
-                    data["negative_marking"] = str(min(10.0, max(0.0, float(data["negative_marking"]))))
+                try:
+                    if "exam_duration_minutes" in data:
+                        data["exam_duration_minutes"] = str(min(300, max(1, int(data["exam_duration_minutes"]))))
+                    if "pass_percentage" in data:
+                        data["pass_percentage"] = str(min(100, max(1, int(float(data["pass_percentage"])))))
+                    if "questions_per_exam" in data:
+                        data["questions_per_exam"] = str(min(500, max(1, int(data["questions_per_exam"]))))
+                    if "negative_marking" in data:
+                        data["negative_marking"] = str(min(10.0, max(0.0, float(data["negative_marking"]))))
+                except (TypeError, ValueError):
+                    self._send_json(400, {"error": "Invalid numeric value in exam settings."})
+                    return
                 if "institute_logo" in data and len(str(data["institute_logo"])) > 2_000_000:
                     self._send_json(400, {"error": "Logo image is too large (max ~1.5 MB)."})
                     return
@@ -1692,11 +1777,23 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if delete_q:
                     cur.execute("DELETE FROM questions WHERE subject = ?", (subj_name,))
             elif path.startswith("/api/students/"):
-                cur.execute("DELETE FROM students WHERE id = ?", (path.split("/")[-1],))
+                sid = _parse_int_id(path.split("/")[-1])
+                if sid is None:
+                    self._send_json(400, {"error": "Invalid student ID"})
+                    return
+                cur.execute("DELETE FROM students WHERE id = ?", (sid,))
             elif path.startswith("/api/questions/"):
-                cur.execute("DELETE FROM questions WHERE id = ?", (path.split("/")[-1],))
+                qid = _parse_int_id(path.split("/")[-1])
+                if qid is None:
+                    self._send_json(400, {"error": "Invalid question ID"})
+                    return
+                cur.execute("DELETE FROM questions WHERE id = ?", (qid,))
             elif path.startswith("/api/results/"):
-                cur.execute("DELETE FROM results WHERE id = ?", (path.split("/")[-1],))
+                rid = _parse_int_id(path.split("/")[-1])
+                if rid is None:
+                    self._send_json(400, {"error": "Invalid result ID"})
+                    return
+                cur.execute("DELETE FROM results WHERE id = ?", (rid,))
             else:
                 self._send_json(404, {"error": "Endpoint not found"})
                 return

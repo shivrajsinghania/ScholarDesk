@@ -1,0 +1,284 @@
+/* ==========================================================================
+   NEW TEMPLATE 5: "Growth Journey" (Isolated Stylesheet - Refined Executive Scale)
+   Canvas: Fixed A4 Landscape 297mm x 210mm. Prefix: .dt-growth-*
+   Palette: Off-white #F7FAF4, Forest #14532D, Leaf #4C9A2A, Sand #E9DFC4
+   Fonts: Candara (text), Segoe Script (accent line). Zero gradients.
+   ========================================================================== */
+
+.dt-growth-host {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 297 / 210;
+  overflow: hidden;
+  background: #F7FAF4;
+  border-radius: 6px;
+}
+
+.dt-growth-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 297mm;
+  height: 210mm;
+  transform-origin: top left;
+  background: #F7FAF4;
+  color: #14532D;
+  font-family: "Candara", "Segoe UI", Arial, sans-serif;
+  overflow: hidden;
+  box-sizing: border-box;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.dt-growth-canvas *,
+.dt-growth-canvas *::before,
+.dt-growth-canvas *::after {
+  box-sizing: border-box;
+}
+
+/* Right third organic flowing SVG shape */
+.dt-growth-right-svg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 106mm;
+  height: 210mm;
+  display: block;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Header top LEFT: logo + institute name in one row */
+.dt-growth-header {
+  position: absolute;
+  top: 14mm;
+  left: 16mm;
+  width: 178mm;
+  display: flex;
+  align-items: center;
+  gap: 5mm;
+  z-index: 3;
+}
+
+.dt-growth-logo {
+  width: 20mm;
+  height: 20mm;
+  border-radius: 50%;
+  object-fit: contain;
+  background: #FFFFFF;
+  border: 0.7mm solid #4C9A2A;
+  padding: 1mm;
+  flex-shrink: 0;
+}
+
+.dt-growth-inst-main {
+  font-size: 19pt;
+  font-weight: 700;
+  color: #14532D;
+  line-height: 1.06;
+}
+
+.dt-growth-inst-sub {
+  font-size: 10pt;
+  font-weight: 700;
+  letter-spacing: 1pt;
+  color: #4C9A2A;
+  text-transform: uppercase;
+  margin-top: 0.8mm;
+}
+
+.dt-growth-addr {
+  font-size: 8.8pt;
+  color: #3F6249;
+  margin-top: 0.6mm;
+}
+
+/* ISO badge floating top right inside green shape */
+.dt-growth-iso {
+  position: absolute;
+  top: 15mm;
+  right: 15mm;
+  width: 28mm;
+  height: 28mm;
+  border-radius: 50%;
+  background: #FFFFFF;
+  padding: 1.4mm;
+  object-fit: contain;
+  z-index: 3;
+}
+
+/* Left side 16-190mm, left aligned */
+.dt-growth-hero {
+  position: absolute;
+  top: 48mm;
+  left: 16mm;
+  width: 174mm;
+  z-index: 3;
+}
+
+.dt-growth-script {
+  margin: 0;
+  font-family: "Segoe Script", "Brush Script MT", cursive;
+  font-size: 25pt;
+  color: #4C9A2A;
+  line-height: 1.15;
+}
+
+.dt-growth-name {
+  margin: 1mm 0 0;
+  font-size: 46pt;
+  font-weight: 700;
+  color: #14532D;
+  line-height: 1.04;
+  word-break: break-word;
+}
+.dt-growth-name.is-long { font-size: 35pt; }
+.dt-growth-name.is-xlong { font-size: 27pt; }
+
+.dt-growth-sentence {
+  margin: 4mm 0 0;
+  font-size: 15pt;
+  font-weight: 600;
+  color: #2D4F36;
+  line-height: 1.42;
+  max-width: 166mm;
+}
+
+/* Horizontal vine timeline with 4 round nodes */
+.dt-growth-timeline {
+  position: absolute;
+  top: 108mm;
+  left: 16mm;
+  width: 176mm;
+  z-index: 3;
+}
+
+.dt-growth-vine-line {
+  position: absolute;
+  top: 8mm;
+  left: 14mm;
+  right: 14mm;
+  height: 1.5mm;
+  background: #4C9A2A;
+  border-radius: 2mm;
+}
+
+.dt-growth-steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3.5mm;
+}
+
+.dt-growth-step {
+  text-align: center;
+  padding-top: 1mm;
+}
+
+.dt-growth-node {
+  width: 14mm;
+  height: 14mm;
+  margin: 0 auto 3.5mm;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 1.3mm solid #14532D;
+  color: #14532D;
+  font-weight: 700;
+  font-size: 13.5pt;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dt-growth-node.done {
+  background: #4C9A2A;
+  border-color: #14532D;
+  color: #FFFFFF;
+}
+
+.dt-growth-step-lbl {
+  font-size: 8.5pt;
+  font-weight: 700;
+  letter-spacing: 0.6pt;
+  text-transform: uppercase;
+  color: #4C9A2A;
+}
+
+.dt-growth-step-val {
+  margin-top: 1.2mm;
+  font-size: 11.8pt;
+  font-weight: 700;
+  color: #14532D;
+  line-height: 1.24;
+  overflow-wrap: break-word;
+}
+
+/* Signatures at bottom left */
+.dt-growth-signs {
+  position: absolute;
+  bottom: 14mm;
+  left: 16mm;
+  width: 168mm;
+  display: flex;
+  justify-content: space-between;
+  gap: 20mm;
+  z-index: 3;
+}
+
+.dt-growth-sign-col {
+  flex: 1;
+}
+
+.dt-growth-sign-slot {
+  height: 15mm;
+  display: flex;
+  align-items: flex-end;
+  margin-bottom: 1.4mm;
+}
+
+.dt-growth-sign-slot img {
+  max-height: 14.5mm;
+  max-width: 54mm;
+  object-fit: contain;
+  display: block;
+}
+
+.dt-growth-sign-rule {
+  border-top: 0.55mm solid #14532D;
+  margin-bottom: 1.6mm;
+}
+
+.dt-growth-sign-lbl {
+  font-size: 10.5pt;
+  font-weight: 700;
+  color: #14532D;
+}
+
+/* Metadata stacked inside green shape bottom right in white */
+.dt-growth-right-meta {
+  position: absolute;
+  bottom: 15mm;
+  right: 12mm;
+  width: 68mm;
+  text-align: right;
+  color: #FFFFFF;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 4mm;
+}
+
+.dt-growth-rm-lbl {
+  font-size: 8.2pt;
+  letter-spacing: 1pt;
+  text-transform: uppercase;
+  color: #E9DFC4;
+  font-weight: 700;
+}
+
+.dt-growth-rm-val {
+  font-size: 13.5pt;
+  font-weight: 700;
+  color: #FFFFFF;
+  margin-top: 0.4mm;
+}

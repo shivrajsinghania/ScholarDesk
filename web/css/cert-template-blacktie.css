@@ -1,0 +1,274 @@
+/* ==========================================================================
+   NEW TEMPLATE 6: "Black Tie Medallion" (Isolated Stylesheet - Refined Executive Scale)
+   Canvas: Fixed A4 Landscape 297mm x 210mm. Prefix: .dt-blacktie-*
+   Palette: Near Black #0C0C0E, Gold #D4AF37, Champagne #F3E5AB (No navy!)
+   Fonts: Century Gothic (wide spacing), Constantia (name). Zero gradients.
+   ========================================================================== */
+
+.dt-blacktie-host {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 297 / 210;
+  overflow: hidden;
+  background: #0C0C0E;
+  border-radius: 6px;
+}
+
+.dt-blacktie-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 297mm;
+  height: 210mm;
+  transform-origin: top left;
+  background: #0C0C0E;
+  color: #F3E5AB;
+  font-family: "Century Gothic", "Segoe UI", Arial, sans-serif;
+  overflow: hidden;
+  box-sizing: border-box;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.dt-blacktie-canvas *,
+.dt-blacktie-canvas *::before,
+.dt-blacktie-canvas *::after {
+  box-sizing: border-box;
+}
+
+/* Art deco fans in two opposite corners only */
+.dt-blacktie-fan {
+  position: absolute;
+  width: 46mm;
+  height: 46mm;
+  pointer-events: none;
+  z-index: 1;
+}
+.dt-blacktie-fan.tl { top: 0; left: 0; }
+.dt-blacktie-fan.br { bottom: 0; right: 0; transform: rotate(180deg); }
+
+/* Left column 0-124mm: giant 104mm medallion + ISO below */
+.dt-blacktie-left {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 124mm;
+  height: 210mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-top: 8mm;
+  z-index: 2;
+}
+
+.dt-blacktie-medallion-wrap {
+  position: relative;
+  width: 104mm;
+  height: 104mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dt-blacktie-medallion-svg {
+  position: absolute;
+  inset: 0;
+  width: 104mm;
+  height: 104mm;
+  display: block;
+}
+
+.dt-blacktie-score-center {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  margin-top: -4mm;
+}
+
+.dt-blacktie-score-val {
+  font-family: "Constantia", Georgia, serif;
+  font-size: 42pt;
+  font-weight: 700;
+  color: #D4AF37;
+  line-height: 1;
+}
+
+.dt-blacktie-score-lbl {
+  margin-top: 1.5mm;
+  font-size: 8.5pt;
+  letter-spacing: 2.2pt;
+  text-transform: uppercase;
+  color: #F3E5AB;
+}
+
+.dt-blacktie-iso-wrap {
+  margin-top: 10mm;
+  text-align: center;
+}
+
+.dt-blacktie-iso {
+  width: 25mm;
+  height: 25mm;
+  border-radius: 50%;
+  background: #F3E5AB;
+  padding: 1.3mm;
+  object-fit: contain;
+  display: block;
+}
+
+/* Right area 132-272mm, right aligned (clean 25mm right buffer so vertical strip NEVER overlaps) */
+.dt-blacktie-right {
+  position: absolute;
+  top: 18mm;
+  left: 132mm;
+  width: 140mm;
+  height: 174mm;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  z-index: 2;
+}
+
+.dt-blacktie-brand {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4.5mm;
+}
+
+.dt-blacktie-inst-main {
+  font-size: 17pt;
+  font-weight: 700;
+  letter-spacing: 2.2pt;
+  color: #F3E5AB;
+  text-transform: uppercase;
+}
+
+.dt-blacktie-inst-sub {
+  font-size: 9pt;
+  letter-spacing: 1.6pt;
+  color: #D4AF37;
+  text-transform: uppercase;
+  margin-top: 0.8mm;
+}
+
+.dt-blacktie-logo {
+  width: 19mm;
+  height: 19mm;
+  border-radius: 50%;
+  background: #FFFFFF;
+  padding: 1mm;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.dt-blacktie-kicker {
+  margin: 12mm 0 0;
+  font-size: 13pt;
+  font-weight: 700;
+  letter-spacing: 4.2pt;
+  text-transform: uppercase;
+  color: #D4AF37;
+}
+
+.dt-blacktie-name {
+  margin: 3.5mm 0 0;
+  font-family: "Constantia", Georgia, serif;
+  font-size: 46pt;
+  font-weight: 700;
+  color: #D4AF37;
+  line-height: 1.04;
+  word-break: break-word;
+}
+.dt-blacktie-name.is-long { font-size: 34pt; }
+.dt-blacktie-name.is-xlong { font-size: 26pt; }
+
+.dt-blacktie-rule {
+  width: 72mm;
+  height: 0.6mm;
+  background: #D4AF37;
+  margin: 5mm 0 5mm auto;
+}
+
+.dt-blacktie-desc {
+  margin: 0;
+  font-size: 14pt;
+  line-height: 1.55;
+  color: #F3E5AB;
+}
+
+.dt-blacktie-desc strong {
+  color: #D4AF37;
+  font-weight: 700;
+}
+
+.dt-blacktie-diamond-line {
+  margin-top: 5.5mm;
+  font-size: 10.5pt;
+  font-weight: 700;
+  letter-spacing: 1.5pt;
+  text-transform: uppercase;
+  color: #D4AF37;
+}
+
+.dt-blacktie-signs {
+  margin-top: auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 16mm;
+}
+
+.dt-blacktie-sign-col {
+  width: 58mm;
+  text-align: center;
+}
+
+.dt-blacktie-sign-slot {
+  height: 15mm;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-bottom: 1.5mm;
+}
+
+.dt-blacktie-sign-slot img {
+  max-height: 14.5mm;
+  max-width: 50mm;
+  object-fit: contain;
+  display: block;
+  filter: invert(1) brightness(1.3);
+}
+
+.dt-blacktie-sign-rule {
+  border-top: 0.5mm solid #D4AF37;
+  margin-bottom: 1.8mm;
+}
+
+.dt-blacktie-sign-lbl {
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.9pt;
+  text-transform: uppercase;
+  color: #F3E5AB;
+}
+
+/* Clean vertical cert no & date pinned to far right margin (zero overlap!) */
+.dt-blacktie-vertical {
+  position: absolute;
+  top: 22mm;
+  bottom: 48mm;
+  right: 7mm;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8.5pt;
+  font-weight: 700;
+  letter-spacing: 2.2pt;
+  text-transform: uppercase;
+  color: #D4AF37;
+  white-space: nowrap;
+  z-index: 3;
+}

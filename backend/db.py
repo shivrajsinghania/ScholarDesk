@@ -54,16 +54,28 @@ def clear_rate_limit(ip):
 
 
 def hash_password(password):
-    salt = secrets.token_hex(8)
-    digest = hashlib.sha256(f"{salt}:{password}".encode("utf-8")).hexdigest()
-    return f"sha256${salt}${digest}"
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", str(password).encode("utf-8"), salt.encode("utf-8"), 120_000).hex()
+    return f"pbkdf2_sha256$120000${salt}${dk}"
 
 
 def verify_password(stored, provided):
+    stored = str(stored or "")
+    provided = str(provided or "")
+    if stored.startswith("pbkdf2_sha256$"):
+        try:
+            _, iters, salt, digest = stored.split("$", 3)
+            check = hashlib.pbkdf2_hmac("sha256", provided.encode("utf-8"), salt.encode("utf-8"), int(iters)).hex()
+            return secrets.compare_digest(digest, check)
+        except Exception:
+            return False
     if stored.startswith("sha256$"):
-        _, salt, digest = stored.split("$", 2)
-        check = hashlib.sha256(f"{salt}:{provided}".encode("utf-8")).hexdigest()
-        return secrets.compare_digest(digest, check)
+        try:
+            _, salt, digest = stored.split("$", 2)
+            check = hashlib.sha256(f"{salt}:{provided}".encode("utf-8")).hexdigest()
+            return secrets.compare_digest(digest, check)
+        except Exception:
+            return False
     return secrets.compare_digest(stored, provided)
 
 
@@ -288,8 +300,8 @@ def get_db():
             ts = _WARM_PG_TS
             _WARM_PG_CONN = None
         if raw is not None and not raw.closed:
-            # Skip redundant SELECT 1 round-trip if connection was used recently (<30s)
-            if time.time() - ts < 30.0:
+            # Skip SELECT 1 only if connection was active within the last 5s (Neon pooler drops idle conns fast)
+            if time.time() - ts < 5.0:
                 return PgConnWrapper(raw)
             try:
                 raw.execute("SELECT 1")
@@ -484,12 +496,17 @@ def init_db():
             CREATE TABLE IF NOT EXISTS exam_attempts (
                 attempt_id TEXT PRIMARY KEY,
                 session_token TEXT NOT NULL,
+                roll_no TEXT DEFAULT '',
                 subject TEXT NOT NULL,
                 question_ids_json TEXT NOT NULL,
                 started_at TEXT NOT NULL,
                 submitted INTEGER DEFAULT 0
             )
             """)
+            try:
+                cur.execute("ALTER TABLE exam_attempts ADD COLUMN roll_no TEXT DEFAULT ''")
+            except Exception:
+                pass
 
             cur.execute(f"""
             CREATE TABLE IF NOT EXISTS dev_activity_logs (

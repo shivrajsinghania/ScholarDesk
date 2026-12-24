@@ -1,0 +1,271 @@
+/* ==========================================================================
+   NEW TEMPLATE 4: "University Diploma" (A4 LANDSCAPE — Executive Royal Red)
+   Canvas: Fixed A4 Landscape 297mm x 210mm. Prefix: .dt-diploma-*
+   Palette: Ivory #FFFDF6, Maroon #6E0F25, Black #111111, Gold #A8842C
+   Fonts: Old English Text MT (institute name only), Garamond (rest). Zero gradients.
+   ========================================================================== */
+
+.dt-diploma-host {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 297 / 210;
+  overflow: hidden;
+  background: #FFFDF6;
+  border-radius: 6px;
+}
+
+.dt-diploma-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 297mm;
+  height: 210mm;
+  transform-origin: top left;
+  background: #FFFDF6;
+  color: #111111;
+  font-family: "Garamond", "Palatino Linotype", Georgia, serif;
+  overflow: hidden;
+  box-sizing: border-box;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.dt-diploma-canvas *,
+.dt-diploma-canvas *::before,
+.dt-diploma-canvas *::after {
+  box-sizing: border-box;
+}
+
+/* Crisp double academic frame: outer maroon rule + inner fine gold rule */
+.dt-diploma-rule {
+  position: absolute;
+  inset: 9mm;
+  border: 0.8mm solid #6E0F25;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.dt-diploma-rule::after {
+  content: "";
+  position: absolute;
+  inset: 2.2mm;
+  border: 0.35mm solid #A8842C;
+}
+
+/* Top corner metadata */
+.dt-diploma-top-meta {
+  position: absolute;
+  top: 15mm;
+  left: 17mm;
+  right: 17mm;
+  display: flex;
+  justify-content: space-between;
+  font-size: 11pt;
+  color: #6E0F25;
+  font-weight: 700;
+  letter-spacing: 0.4pt;
+  z-index: 3;
+}
+
+/* Faint logo watermark in centre */
+.dt-diploma-watermark {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  width: 102mm;
+  height: 102mm;
+  transform: translate(-50%, -50%);
+  opacity: 0.055;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Header: Logo + Old English institute name + address */
+.dt-diploma-header {
+  position: absolute;
+  top: 16mm;
+  left: 36mm;
+  right: 36mm;
+  text-align: center;
+  z-index: 3;
+}
+
+.dt-diploma-logo {
+  width: 21mm;
+  height: 21mm;
+  object-fit: contain;
+  border-radius: 50%;
+  display: block;
+  margin: 0 auto 2.5mm;
+}
+
+.dt-diploma-inst-main {
+  margin: 0;
+  font-family: "Old English Text MT", "UnifrakturMaguntia", "Garamond", Georgia, serif;
+  font-size: 34pt;
+  font-weight: 400;
+  color: #6E0F25;
+  line-height: 1.02;
+}
+
+.dt-diploma-inst-sub {
+  margin: 1mm 0 0;
+  font-family: "Garamond", Georgia, serif;
+  font-size: 12pt;
+  font-weight: 700;
+  letter-spacing: 2pt;
+  text-transform: uppercase;
+  color: #111111;
+}
+
+.dt-diploma-addr {
+  margin: 1mm 0 0;
+  font-size: 10pt;
+  color: #4B3F39;
+}
+
+.dt-diploma-gold-line {
+  width: 68mm;
+  height: 0.7mm;
+  background: #A8842C;
+  margin: 3.5mm auto 0;
+}
+
+/* Student name in italic */
+.dt-diploma-name-zone {
+  position: absolute;
+  top: 69mm;
+  left: 24mm;
+  right: 24mm;
+  text-align: center;
+  z-index: 3;
+}
+
+.dt-diploma-name {
+  margin: 0;
+  font-family: "Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 38pt;
+  font-weight: 700;
+  color: #6E0F25;
+  line-height: 1.06;
+  word-break: break-word;
+}
+.dt-diploma-name.is-long { font-size: 30pt; }
+.dt-diploma-name.is-xlong { font-size: 24pt; }
+
+/* Formal centred text */
+.dt-diploma-body-zone {
+  position: absolute;
+  top: 92mm;
+  left: 38mm;
+  right: 38mm;
+  text-align: center;
+  z-index: 3;
+}
+
+.dt-diploma-body {
+  margin: 0;
+  font-size: 14.5pt;
+  line-height: 1.52;
+  color: #111111;
+}
+
+.dt-diploma-body strong {
+  color: #6E0F25;
+  font-weight: 700;
+}
+
+/* Ruled academic table */
+.dt-diploma-table-zone {
+  position: absolute;
+  top: 117mm;
+  left: 32mm;
+  right: 32mm;
+  z-index: 3;
+}
+
+.dt-diploma-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13pt;
+  text-align: center;
+}
+
+.dt-diploma-table th {
+  border-top: 0.7mm solid #6E0F25;
+  border-bottom: 0.5mm solid #6E0F25;
+  padding: 2.8mm 3mm;
+  font-weight: 700;
+  letter-spacing: 0.7pt;
+  text-transform: uppercase;
+  font-size: 10.5pt;
+  color: #6E0F25;
+  background: rgba(168, 132, 44, 0.1);
+}
+
+.dt-diploma-table td {
+  border-bottom: 0.5mm solid #A8842C;
+  padding: 3.5mm 3mm;
+  font-weight: 700;
+  color: #111111;
+}
+
+/* Footer: ISO far left | Left Sig | Right Sig | Wax Seal far right */
+.dt-diploma-footer {
+  position: absolute;
+  bottom: 16mm;
+  left: 20mm;
+  right: 20mm;
+  display: grid;
+  grid-template-columns: 28mm 1fr 1fr 28mm;
+  align-items: end;
+  gap: 10mm;
+  z-index: 3;
+}
+
+.dt-diploma-iso {
+  width: 26mm;
+  height: 26mm;
+  object-fit: contain;
+  display: block;
+  justify-self: center;
+}
+
+.dt-diploma-wax {
+  width: 26mm;
+  height: 31mm;
+  display: block;
+  justify-self: center;
+}
+
+.dt-diploma-sign-col {
+  text-align: center;
+}
+
+.dt-diploma-sign-slot {
+  height: 15mm;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-bottom: 1.5mm;
+}
+
+.dt-diploma-sign-slot img {
+  max-height: 14.5mm;
+  max-width: 54mm;
+  object-fit: contain;
+  display: block;
+}
+
+.dt-diploma-sign-rule {
+  border-top: 0.5mm solid #6E0F25;
+  margin-bottom: 1.8mm;
+}
+
+.dt-diploma-sign-lbl {
+  font-size: 11pt;
+  font-weight: 700;
+  color: #111111;
+}

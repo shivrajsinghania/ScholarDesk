@@ -44,7 +44,7 @@ An online-first & offline-capable MCQ examination, multi-stream academic & IT qu
 Requires **Python 3.10+** (zero third-party `pip` packages needed for local SQLite mode):
 
 ```bash
-python python_files/main.py
+python server.py
 ```
 
 Or run the web server directly:

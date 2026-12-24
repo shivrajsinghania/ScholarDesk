@@ -12,8 +12,20 @@
   <link rel="icon" type="image/png" href="/assets/icon-192.png" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="preload" as="image" href="/assets/digital-tech-logo.jpg" />
-  <link rel="stylesheet" href="styles.css?v=20261223h" />
-  <link rel="stylesheet" href="mobile.css?v=20261221f" />
+  <link rel="modulepreload" href="app.js?v=20261224e" />
+  <link rel="modulepreload" href="js/utils.js" />
+  <link rel="modulepreload" href="js/branding.js" />
+  <link rel="modulepreload" href="js/export-studio.js" />
+  <link rel="modulepreload" href="js/cert-template-mithila.js" />
+  <link rel="modulepreload" href="js/i18n.js" />
+  <link rel="stylesheet" href="styles.css?v=20261224f" />
+  <link rel="stylesheet" href="mobile.css?v=20261224f" />
+  <link rel="stylesheet" href="css/cert-template-spine.css?v=20261224e" />
+  <link rel="stylesheet" href="css/cert-template-mithila.css?v=20261224e" />
+  <link rel="stylesheet" href="css/cert-template-boarding.css?v=20261224e" />
+  <link rel="stylesheet" href="css/cert-template-diploma.css?v=20261224e" />
+  <link rel="stylesheet" href="css/cert-template-growth.css?v=20261224e" />
+  <link rel="stylesheet" href="css/cert-template-blacktie.css?v=20261224e" />
 </head>
 <body>
   <div id="top-loading-bar" class="top-loading-bar" aria-hidden="true"></div>
@@ -23,16 +35,16 @@
   <!-- Digital Tech Official Welcome Pamphlet Popup (Appears on PWA / Site Open) -->
   <div id="dt-welcome-pamphlet" class="modal-backdrop dt-pamphlet-backdrop" role="dialog" aria-modal="true" aria-label="Digital Tech Computer Training Centre Pamphlet">
     <div class="dt-pamphlet-card">
-      <button type="button" id="btn-close-pamphlet" class="dt-pamphlet-close" aria-label="Close Pamphlet">&times;</button>
+      <button type="button" id="btn-close-pamphlet" class="dt-pamphlet-close" aria-label="Close Pamphlet" onclick="window.__dtDismissPamphlet&&window.__dtDismissPamphlet()">&times;</button>
 
       <!-- Full-Color Printed Studio Header -->
       <div class="dt-pamphlet-hero">
-        <img class="dt-pamphlet-hero-bg" src="/assets/ads/ad-pamphlet-hero.jpg" alt="" aria-hidden="true" />
+        <img class="dt-pamphlet-hero-bg" src="/assets/ads/ad-pamphlet-hero.jpg" alt="" aria-hidden="true" decoding="async" />
         <div class="dt-pamphlet-hero-scrim" aria-hidden="true"></div>
         <div class="dt-pamphlet-hero-inner">
           <div class="dt-pamphlet-top-row">
             <div class="dt-pamphlet-logo brand-logo-slot">
-              <img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH Logo" />
+              <img src="/assets/digital-tech-logo.jpg" alt="DIGITAL TECH Logo" decoding="async" />
             </div>
             <div class="dt-pamphlet-brand-block">
               <span class="dt-pamphlet-ribbon">ADMISSIONS OPEN &bull; 2027 BATCH</span>
@@ -45,7 +57,7 @@
               </div>
             </div>
             <div class="dt-pamphlet-iso">
-              <img src="/assets/banner/iso-9001-certified-badge.png" alt="ISO 9001:2015 Certified" />
+              <img src="/assets/banner/iso-9001-certified-badge.png" alt="ISO 9001:2015 Certified" decoding="async" />
             </div>
           </div>
         </div>
@@ -118,7 +130,7 @@
         <div class="dt-pamphlet-col hardware-col">
           <div class="dt-pamphlet-sec-badge gold">DEALS IN: DESKTOP, LAPTOP &amp; PRINTER</div>
           <div class="dt-pamphlet-hw-visual">
-            <img src="/assets/banner/hardware-cluster.png" alt="Desktop, Gaming PC, Laptop, Monitor, Printer and Hardware" />
+            <img src="/assets/banner/hardware-cluster.png" alt="Desktop, Gaming PC, Laptop, Monitor, Printer and Hardware" decoding="async" />
           </div>
           <div class="dt-pamphlet-hw-strip">SALES &bull; SPARE &bull; REPAIR &bull; ASSEMBLE &amp; GAMING PC</div>
           <div class="dt-pamphlet-hw-features">
@@ -151,24 +163,48 @@
 
       <!-- Authorized Partner Brands Strip -->
       <div class="dt-pamphlet-brands" aria-label="Authorized Hardware Brands">
-        <img src="/assets/banner/brands/consistent.png" alt="Consistent" />
-        <img src="/assets/banner/brands/frontech.png" alt="Frontech" />
-        <img src="/assets/banner/brands/dell.png" alt="Dell" />
-        <img src="/assets/banner/brands/prodot.png" alt="ProDot" />
-        <img src="/assets/banner/brands/hp.png" alt="HP" />
-        <img src="/assets/banner/brands/logitech.png" alt="Logitech" />
-        <img src="/assets/banner/brands/zebronics.png" alt="Zebronics" />
-        <img src="/assets/banner/brands/ryzen.png" alt="AMD Ryzen" />
-        <img src="/assets/banner/brands/nvidia.png" alt="NVIDIA" />
+        <img src="/assets/banner/brands/consistent.png" alt="Consistent" loading="lazy" decoding="async" />
+        <img src="/assets/banner/brands/frontech.png" alt="Frontech" loading="lazy" decoding="async" />
+        <img src="/assets/banner/brands/dell.png" alt="Dell" loading="lazy" decoding="async" />
+        <img src="/assets/banner/brands/prodot.png" alt="ProDot" loading="lazy" decoding="async" />
+        <img src="/assets/banner/brands/hp.png" alt="HP" loading="lazy" decoding="async" />
+        <img src="/assets/banner/brands/logitech.png" alt="Logitech" loading="lazy" decoding="async" />
+        <img src="/assets/banner/brands/zebronics.png" alt="Zebronics" loading="lazy" decoding="async" />
+        <img src="/assets/banner/brands/ryzen.png" alt="AMD Ryzen" loading="lazy" decoding="async" />
+        <img src="/assets/banner/brands/nvidia.png" alt="NVIDIA" loading="lazy" decoding="async" />
       </div>
 
       <!-- Deep Navy Printed Footer + Enter CTA -->
       <div class="dt-pamphlet-footer">
         <div class="dt-pamphlet-addr">&#128205; Simli, Opposite SBI Bank, Maharani Mandir Lane, Patna City, Patna-8</div>
-        <button type="button" id="btn-pamphlet-enter" class="btn btn-sm btn-gold dt-pamphlet-enter-btn">Continue to Portal &rarr;</button>
+        <button type="button" id="btn-pamphlet-enter" class="btn btn-sm btn-gold dt-pamphlet-enter-btn" onclick="window.__dtDismissPamphlet&&window.__dtDismissPamphlet()">Continue to Portal &rarr;</button>
       </div>
     </div>
   </div>
+  <script>
+    (function () {
+      var el = document.getElementById("dt-welcome-pamphlet");
+      if (!el) return;
+      window.__dtDismissPamphlet = function () {
+        el.classList.add("hidden");
+        try { sessionStorage.setItem("dt_pamphlet_seen", "1"); } catch (e) {}
+      };
+      try {
+        if (sessionStorage.getItem("dt_token") || sessionStorage.getItem("dt_pamphlet_seen") === "1") {
+          el.classList.add("hidden");
+        }
+      } catch (e) {}
+      el.addEventListener("click", function (e) {
+        if (e.target === el) window.__dtDismissPamphlet();
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !el.classList.contains("hidden")) window.__dtDismissPamphlet();
+      });
+      if (navigator.onLine) {
+        fetch("/api/health", { cache: "no-store" }).catch(function () {});
+      }
+    })();
+  </script>
 
   <!-- Confirmation Modal -->
   <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
@@ -1089,7 +1125,7 @@
               </select>
             </div>
             <div class="btn-group">
-              <button id="btn-export-students" type="button" class="btn btn-secondary">Export Student Data (.xlsx)</button>
+              <button id="btn-export-students" type="button" class="btn btn-secondary">Export Students (PDF / Word / Excel)</button>
               <button id="btn-add-student" class="btn btn-primary">+ Register Student</button>
             </div>
           </div>
@@ -1124,6 +1160,7 @@
             </div>
             <div class="btn-group">
               <button id="btn-toggle-q-view" type="button" class="btn btn-secondary" title="Switch between Subject Cards and Full List">All List View</button>
+              <button id="btn-export-questions" type="button" class="btn btn-secondary" title="Export stream &amp; subject-wise formatted exam paper">Export Paper (Word / PDF)</button>
               <button id="btn-open-ai" class="btn btn-secondary">AI Generate</button>
               <button id="btn-open-extract" class="btn btn-secondary">Extract from File</button>
               <button id="btn-add-question" class="btn btn-primary">+ Add Question</button>
@@ -1355,12 +1392,22 @@
                 <div class="btn-group" style="align-items:center;">
                   <span class="muted small">Format:</span>
                   <select id="cert-template-select">
-                    <option value="scholarship-royal">1. Classic Blue</option>
-                    <option value="classic-gold">2. Golden Frame</option>
-                    <option value="executive-indigo">3. Modern Navy</option>
-                    <option value="crimson-prestige">4. Royal Red</option>
-                    <option value="emerald-laurel">5. Green Leaf</option>
-                    <option value="midnight-gold">6. Dark Gold</option>
+                    <optgroup label="Original Templates">
+                      <option value="scholarship-royal">1. Classic Blue (Original)</option>
+                      <option value="classic-gold">2. Golden Frame (Original)</option>
+                      <option value="executive-indigo">3. Modern Navy (Original)</option>
+                      <option value="crimson-prestige">4. Royal Red (Original)</option>
+                      <option value="emerald-laurel">5. Green Leaf (Original)</option>
+                      <option value="midnight-gold">6. Dark Gold (Original)</option>
+                    </optgroup>
+                    <optgroup label="New Designs (To Verify)">
+                      <option value="new-the-spine">7. Classic Blue - The Spine (New)</option>
+                      <option value="new-mithila-heritage">8. Golden Frame - Mithila Heritage (New)</option>
+                      <option value="new-boarding-pass">9. Modern Navy - Boarding Pass (New)</option>
+                      <option value="new-university-diploma">10. Royal Red - University Diploma (New)</option>
+                      <option value="new-growth-journey">11. Green Leaf - Growth Journey (New)</option>
+                      <option value="new-black-tie">12. Dark Gold - Black Tie Medallion (New)</option>
+                    </optgroup>
                   </select>
                   <div class="tab-bar compact" role="tablist" aria-label="Certificate Side">
                     <button type="button" class="tab-btn active" data-cert-side="front">Front</button>
@@ -2053,6 +2100,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261223h" type="module"></script>
+  <script src="app.js?v=20261224e" type="module"></script>
 </body>
 </html>

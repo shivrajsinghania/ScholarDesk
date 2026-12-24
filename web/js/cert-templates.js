@@ -14,6 +14,8 @@ export const CERT_TEMPLATE_KEYS = [
 ];
 
 export function normalizeCertTemplate(tpl) {
+  const rawStr = String(tpl || "").trim();
+  if (rawStr.startsWith("new-")) return rawStr;
   if (tpl === "heritage-emerald") return "emerald-laurel";
   return CERT_TEMPLATE_KEYS.includes(tpl) ? tpl : "scholarship-royal";
 }

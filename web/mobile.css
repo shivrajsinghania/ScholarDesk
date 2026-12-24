@@ -1053,8 +1053,8 @@
   .dash-ad-brand-mini { font-size: 0.66rem; }
   .dash-ad-iso-chip { display: none; }
   .dash-ad-helpline-chip { font-size: 0.62rem; padding: 0.12rem 0.44rem; white-space: nowrap; }
-  .dash-ad-viewport { height: 248px; }
-  .dash-ad-slide { padding: 0.78rem 0.85rem; align-items: center; }
+  .dash-ad-viewport { height: 280px; }
+  .dash-ad-slide { padding: 1.25rem 0.9rem 0.9rem; align-items: center; }
   .das-overlay-content { max-width: 100%; gap: 0.34rem; }
   .das-scrim-navy { background: linear-gradient(180deg, rgba(6, 17, 46, 0.84) 0%, rgba(8, 25, 68, 0.82) 100%); }
   .das-scrim-emerald { background: linear-gradient(180deg, rgba(5, 31, 43, 0.84) 0%, rgba(7, 46, 63, 0.82) 100%); }

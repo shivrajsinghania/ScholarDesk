@@ -68,7 +68,6 @@ export async function copyToClipboard(text) {
   return true;
 }
 
-import { offlineCacheGet, offlineCacheSet, offlineMutate } from "./offline.js";
 
 const _memApiCache = new Map(); // url -> { data, ts }
 const _inflightGets = new Map(); // url -> Promise
@@ -81,11 +80,11 @@ function _syncTopBar() {
   if (!bar) return;
   if (_activeNetRequests > 0) {
     if (!_barDelayTimer && !bar.classList.contains("active")) {
-      // 180ms grace delay: sub-180ms local/cached SPA actions never flash a loading bar
+      // 260ms grace delay: fast SPA & cached actions never flash a loading bar
       _barDelayTimer = setTimeout(() => {
         _barDelayTimer = null;
         if (_activeNetRequests > 0) bar.classList.add("active");
-      }, 180);
+      }, 260);
     }
     if (!_barWatchdogTimer) {
       // Hard watchdog: never allow the loading bar to get stuck indefinitely
@@ -182,20 +181,6 @@ export async function fetchSWR(url, onData, options = {}) {
       }
       return staleHit;
     }
-
-    // Try persistent IndexedDB cache for instant 0ms first-paint (capped at 250ms so IDB never stalls UI)
-    const idbHit = await Promise.race([
-      offlineCacheGet(url).catch(() => null),
-      new Promise((r) => setTimeout(() => r(null), 250)),
-    ]);
-    if (isStale()) return null;
-    if (idbHit !== null) {
-      emit(idbHit);
-      if (navigator.onLine) {
-        api(url, { silent: true }).then((netData) => emit(netData)).catch(() => {});
-      }
-      return idbHit;
-    }
   }
 
   if (onLoading && !isStale()) onLoading();
@@ -212,6 +197,11 @@ export function invalidateApiCache(prefix = "") {
   for (const key of _memApiCache.keys()) {
     if (key.startsWith(prefix)) _memApiCache.delete(key);
   }
+}
+
+export function clearAllApiCaches() {
+  _memApiCache.clear();
+  _inflightGets.clear();
 }
 
 export function withButtonLock(btn, busyLabel, asyncFn) {
@@ -238,7 +228,6 @@ export function withButtonLock(btn, busyLabel, asyncFn) {
 export async function api(url, options = {}) {
   const method = (options.method || "GET").toUpperCase();
   const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
-  if (state.token) headers["Authorization"] = `Bearer ${state.token}`;
   const isSilent = Boolean(options.silent);
   const skipDedupe = Boolean(options.noDedupe) || url.includes("issue=1");
   const freshMs = Number(options.freshMs || 0);
@@ -248,30 +237,15 @@ export async function api(url, options = {}) {
     if (fresh !== null) return fresh;
   }
 
-  const readOfflineFallback = async () => {
-    const mem = getCachedApi(url, 0);
-    if (mem !== null) return mem;
-    const cached = await offlineCacheGet(url);
-    if (cached !== null) return cached;
-    if (url === "/api/students?compact=1") {
-      const fullStu = await offlineCacheGet("/api/students");
-      if (fullStu !== null) return fullStu;
-    }
-    if (url.includes("&issue=1")) {
-      const baseExam = await offlineCacheGet(url.replace("&issue=1", ""));
-      if (baseExam !== null) return baseExam;
-    }
-    return null;
-  };
+  const reqToken = state.token;
+  if (reqToken) headers["Authorization"] = `Bearer ${reqToken}`;
 
   if (!navigator.onLine) {
     if (method === "GET") {
-      const fallback = await readOfflineFallback();
-      if (fallback !== null) return fallback;
-      throw new Error("Offline: data not cached yet.");
+      const mem = getCachedApi(url, 0);
+      if (mem !== null) return mem;
     }
-    invalidateApiCache();
-    return offlineMutate(url, method, options.body);
+    throw new Error("No internet connection. Please reconnect and try again.");
   }
 
   // Deduplicate concurrent identical GET requests (prevents double-fetches on Vercel)
@@ -281,20 +255,23 @@ export async function api(url, options = {}) {
 
   const runFetch = async () => {
     if (!isSilent) beginTopLoading();
-    const timeoutMs = options.timeoutMs || (url.startsWith("/api/ai/") ? 90_000 : 12_000);
+    const timeoutMs = options.timeoutMs || (url.startsWith("/api/ai/") ? 90_000 : 20_000);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await fetch(url, { ...options, headers, signal: ctrl.signal });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (res.status === 401 && state.token && _onUnauthorized) _onUnauthorized();
+        // Only log out on genuine session 401s matching the active online token (never on password-confirm modals or stale requests)
+        const isPasswordConfirmEndpoint = url.includes("/api/ai-keys/reveal") || (url === "/api/settings" && method === "PUT") || url.includes("/api/logout");
+        if (res.status === 401 && reqToken && reqToken === state.token && !isPasswordConfirmEndpoint && _onUnauthorized) {
+          _onUnauthorized();
+        }
         throw new Error(data.error || `Request failed (${res.status})`);
       }
       if (method === "GET") {
         if (!url.includes("issue=1")) {
           _memApiCache.set(url, { data, ts: Date.now() });
-          offlineCacheSet(url, data);
         }
       } else {
         // Any write invalidates stale GET caches so subsequent views stay 100% fresh
@@ -302,18 +279,11 @@ export async function api(url, options = {}) {
       }
       return data;
     } catch (err) {
-      const isNetFail = !navigator.onLine || err instanceof TypeError || (err && err.name === "AbortError");
-      if (isNetFail) {
-        if (method === "GET") {
-          const fallback = await readOfflineFallback();
-          if (fallback !== null) return fallback;
-        } else {
-          invalidateApiCache();
-          return offlineMutate(url, method, options.body);
-        }
-      }
       if (err && err.name === "AbortError") {
         throw new Error("Server took too long to respond. Please try again.");
+      }
+      if (!navigator.onLine) {
+        throw new Error("No internet connection. Please reconnect and try again.");
       }
       throw err;
     } finally {

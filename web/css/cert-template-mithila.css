@@ -1,0 +1,385 @@
+/* ==========================================================================
+   TEMPLATE 2: GOLDEN FRAME — "MITHILA HERITAGE" (ISOLATED STYLESHEET)
+   Canvas: Fixed A4 Landscape 297mm x 210mm. Prefix: .dt-mithila-*
+   Palette: Cream #FBF3DF, Vermilion #B23A1E, Indigo #1F2A5C, Ochre #C98A1B
+   Fonts: Palatino Linotype (English), Nirmala UI (Hindi). Zero gradients.
+   ========================================================================== */
+
+.dt-mithila-host {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 297 / 210;
+  overflow: hidden;
+  background: #FBF3DF;
+  border-radius: 6px;
+}
+
+.dt-mithila-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 297mm;
+  height: 210mm;
+  transform-origin: top left;
+  background-color: #FBF3DF;
+  color: #1F2A5C;
+  font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  overflow: hidden;
+  box-sizing: border-box;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.dt-mithila-canvas *,
+.dt-mithila-canvas *::before,
+.dt-mithila-canvas *::after {
+  box-sizing: border-box;
+}
+
+/* Zone 1: Wide 14mm Madhubani border */
+.dt-mithila-border-svg {
+  position: absolute;
+  inset: 0;
+  width: 297mm;
+  height: 210mm;
+  display: block;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Zone 2: Top centre logo alone inside SVG lotus (no ISO badge at top) */
+.dt-mithila-lotus-zone {
+  position: absolute;
+  top: 17.5mm;
+  left: 0;
+  width: 297mm;
+  height: 27mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.dt-mithila-lotus-wrap {
+  position: relative;
+  width: 58mm;
+  height: 26mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dt-mithila-lotus-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.dt-mithila-logo-circle {
+  position: relative;
+  z-index: 2;
+  width: 16.5mm;
+  height: 16.5mm;
+  margin-top: -1mm;
+  border-radius: 50%;
+  background: #FBF3DF;
+  border: 0.7mm solid #1A1410;
+  padding: 0.7mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.dt-mithila-logo-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+  display: block;
+}
+
+/* Zone 3: Institute name in one line + Hindi heading प्रमाण पत्र */
+.dt-mithila-header-zone {
+  position: absolute;
+  top: 45mm;
+  left: 20mm;
+  width: 257mm;
+  text-align: center;
+  z-index: 2;
+}
+
+.dt-mithila-inst-line {
+  margin: 0;
+  font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  font-size: 15.5pt;
+  font-weight: 700;
+  letter-spacing: 0.9pt;
+  color: #1F2A5C;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.dt-mithila-inst-line span {
+  color: #B23A1E;
+  font-weight: 700;
+}
+
+.dt-mithila-inst-addr {
+  margin: 1mm 0 0;
+  font-size: 8.5pt;
+  color: #4A3B2C;
+  letter-spacing: 0.2pt;
+  line-height: 1.2;
+}
+
+.dt-mithila-heading {
+  margin: 3.2mm 0 0;
+  font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  font-size: 25pt;
+  font-weight: 700;
+  color: #B23A1E;
+  line-height: 1.15;
+  letter-spacing: 2.6pt;
+  text-transform: uppercase;
+}
+
+/* Zone 4: Student name centred on SVG scroll ribbon */
+.dt-mithila-scroll-zone {
+  position: absolute;
+  top: 80mm;
+  left: 24mm;
+  width: 249mm;
+  height: 24mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.dt-mithila-scroll-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.dt-mithila-student-name {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  padding: 0 24mm;
+  max-width: 226mm;
+  font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  font-size: 25pt;
+  font-weight: 700;
+  color: #1F2A5C;
+  text-align: center;
+  line-height: 1.1;
+  white-space: nowrap;
+  letter-spacing: 0.4pt;
+}
+
+.dt-mithila-student-name.is-long { font-size: 19pt; }
+.dt-mithila-student-name.is-xlong { font-size: 15.5pt; }
+
+/* Zone 5: Single flowing centred paragraph (no boxes, no table) */
+.dt-mithila-body-zone {
+  position: absolute;
+  top: 109mm;
+  left: 35mm;
+  width: 227mm;
+  height: 39mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  z-index: 2;
+}
+
+.dt-mithila-body-text {
+  margin: 0;
+  font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  font-size: 13pt;
+  line-height: 1.62;
+  color: #1F2A5C;
+  overflow-wrap: break-word;
+}
+
+.dt-mithila-body-text strong { color: #B23A1E; font-weight: 700; }
+.dt-mithila-body-text em { font-style: italic; color: #1F2A5C; font-weight: 700; }
+
+/* Zone 6: Bottom signatories + centre ISO badge */
+.dt-mithila-footer-zone {
+  position: absolute;
+  top: 150mm;
+  left: 24mm;
+  width: 249mm;
+  height: 36mm;
+  display: grid;
+  grid-template-columns: 1fr 48mm 1fr;
+  align-items: end;
+  gap: 8mm;
+  z-index: 2;
+}
+
+.dt-mithila-sign-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 1.5mm;
+}
+
+.dt-mithila-sign-slot {
+  height: 15mm;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-bottom: 1.2mm;
+}
+
+.dt-mithila-sign-slot img {
+  max-height: 14.5mm;
+  max-width: 54mm;
+  object-fit: contain;
+  display: block;
+}
+
+.dt-mithila-sign-rule {
+  width: 62mm;
+  height: 0.45mm;
+  background: #1A1410;
+  margin-bottom: 1.8mm;
+}
+
+.dt-mithila-sign-label {
+  font-size: 9.5pt;
+  font-weight: 700;
+  color: #1F2A5C;
+  letter-spacing: 0.2pt;
+  text-align: center;
+}
+
+.dt-mithila-iso-col {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 1mm;
+}
+
+.dt-mithila-iso-col img {
+  width: 28mm;
+  height: 28mm;
+  object-fit: contain;
+  display: block;
+}
+
+/* Tiny Certificate No and Date just inside bottom border */
+.dt-mithila-meta-strip {
+  position: absolute;
+  bottom: 15.2mm;
+  left: 20mm;
+  width: 257mm;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 7.5pt;
+  color: #4A3B2C;
+  letter-spacing: 0.35pt;
+  z-index: 2;
+}
+
+@media print {
+  .dt-mithila-host {
+    width: 297mm !important;
+    height: 210mm !important;
+    border-radius: 0 !important;
+  }
+  .dt-mithila-canvas {
+    transform: none !important;
+    width: 297mm !important;
+    height: 210mm !important;
+  }
+}
+
+
+/* Shared wrapper reset so ALL 6 new isolated templates render cleanly with zero old padding/borders */
+.certificate-sheet.is-new-cert-active {
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  display: block !important;
+}
+.certificate-sheet.is-new-cert-active .dt-new-cert-mount {
+  width: 100%;
+  display: block;
+}
+
+@media print {
+  #print-sandbox.print-mode-cert .cert-print-page {
+    width: 297mm !important;
+    height: 210mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+  #print-sandbox.print-mode-cert .cert-print-page:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+  #print-sandbox.print-mode-cert .certificate-sheet.is-new-cert-active {
+    display: block !important;
+    width: 297mm !important;
+    max-width: 297mm !important;
+    height: 210mm !important;
+    min-height: 210mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+    box-shadow: none !important;
+  }
+  #print-sandbox.print-mode-cert .dt-new-cert-mount {
+    width: 297mm !important;
+    height: 210mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .dt-mithila-host,
+  .dt-spine-host,
+  .dt-boarding-host,
+  .dt-diploma-host,
+  .dt-growth-host,
+  .dt-blacktie-host {
+    width: 297mm !important;
+    height: 210mm !important;
+    max-width: 297mm !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+  }
+  .dt-mithila-canvas,
+  .dt-spine-canvas,
+  .dt-boarding-canvas,
+  .dt-diploma-canvas,
+  .dt-growth-canvas,
+  .dt-blacktie-canvas {
+    position: relative !important;
+    transform: none !important;
+    width: 297mm !important;
+    height: 210mm !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}

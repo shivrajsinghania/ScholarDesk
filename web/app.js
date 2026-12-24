@@ -1,7 +1,7 @@
 import { getLang, t, applyLanguage, initLanguage } from "./js/i18n.js";
 import {
   state, $, setUnauthorizedHandler, escapeHtml, copyToClipboard, api, getCachedApi,
-  fetchSWR, prefetchApi, invalidateApiCache, withButtonLock, downloadWithAuth,
+  fetchSWR, prefetchApi, invalidateApiCache, clearAllApiCaches, withButtonLock, downloadWithAuth,
   showToast, confirmDialog, openModal, closeModal, debounce, compressImageFile,
   openLightbox, promptAdminCredentials, generateStudentPassword, renderAuditLogsHtml,
   beginTopLoading, endTopLoading, resetTopLoading, fetchWithTimeout,
@@ -9,7 +9,7 @@ import {
 import {
   DEFAULT_LOGO_URL, ISO_BADGE_SVG, formatInstituteSplit, getEffectiveLogoUrl,
   getBrandInitials, getCachedBranding, applyLogoBranding, applyGlobalBranding,
-  applyTheme, initTheme, startClock, refreshCourses, refreshSubjects,
+  INSTITUTE_ADDRESS, applyTheme, initTheme, startClock, refreshCourses, refreshSubjects,
 } from "./js/branding.js";
 import {
   HERO_WORKSTATION_SVG, LOGIN_PORTAL_SVG, emptyStateSvg,
@@ -21,12 +21,10 @@ import {
   prepareSignatureCanvas, processSignatureCanvas,
   getStudentCustomSig, setStudentCustomSig, renderStudentIdCardHtml,
 } from "./js/signature.js";
-import {
-  cacheAdminAuth, cacheStudentAuth, enqueueOfflineSync, flushOfflineSyncQueue,
-  listOfflineSyncQueue, offlineAdminLogin, offlineStudentLogin, offlineStudentRegister, warmOfflinePack,
-} from "./js/offline.js";
+import { openStudentExportStudio, openQuestionExportStudio } from "./js/export-studio.js";
 import { initModalSwipeGestures } from "./js/mobile-gestures.js";
 import { CERT_CANVAS_PALETTES, CERT_TEMPLATE_META, getCertArtworkSvg, normalizeCertTemplate } from "./js/cert-templates.js";
+import { isNewCertTemplate, isPortraitCertTemplate, renderNewCertFrontHtml, fitNewCertScale } from "./js/cert-new-templates.js";
 
 setUnauthorizedHandler(() => handleLogout());
 
@@ -251,10 +249,6 @@ function setBtnLoading(btn, isLoading, busyLabel = "Please wait...") {
     btn.classList.add("is-loading");
     btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(busyLabel)}</span>`;
     if (card) card.classList.add("is-busy");
-    if (btn.dataset.topBarHeld !== "1") {
-      btn.dataset.topBarHeld = "1";
-      beginTopLoading();
-    }
   } else {
     btn.disabled = false;
     btn.classList.remove("is-loading");
@@ -263,10 +257,6 @@ function setBtnLoading(btn, isLoading, busyLabel = "Please wait...") {
       delete btn.dataset.origHtml;
     }
     if (card) card.classList.remove("is-busy");
-    if (btn.dataset.topBarHeld === "1") {
-      delete btn.dataset.topBarHeld;
-      endTopLoading();
-    }
   }
 }
 
@@ -292,6 +282,7 @@ function enterSession() {
       prefetchApi("/api/student/profile", 30_000);
       prefetchApi("/api/exam/questions?subject=ALL", 30_000);
     }, 300);
+    setTimeout(() => { promptResumeSavedExamDraft().catch(() => {}); }, 700);
   } else {
     $("student-shell").classList.add("hidden");
     $("app-shell").classList.remove("hidden");
@@ -307,42 +298,52 @@ function enterSession() {
       prefetchApi("/api/results", 45_000);
     }, 600);
   }
-  setTimeout(() => warmOfflinePack(state.role, () => Boolean(state.exam.timerId || state.exam.isStarting)).catch(() => {}), 8000);
 }
 
+let _isLoggingOut = false;
 async function handleLogout() {
-  if (state.exam.timerId) {
-    clearInterval(state.exam.timerId);
-    state.exam.timerId = null;
+  if (_isLoggingOut) return;
+  _isLoggingOut = true;
+  try {
+    if (state.exam.timerId) {
+      clearInterval(state.exam.timerId);
+      state.exam.timerId = null;
+    }
+    const prevToken = state.token;
+    state.token = "";
+    state.role = "";
+    state.studentUser = null;
+    clearAllApiCaches();
+    sessionStorage.removeItem("dt_token");
+    sessionStorage.removeItem("dt_role");
+    sessionStorage.removeItem("dt_student");
+    document.body.classList.remove("exam-live-active");
+    document.body.classList.add("signing-out");
+    if (prevToken && navigator.onLine) {
+      fetch("/api/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${prevToken}` },
+        body: "{}",
+      }).catch(() => {});
+    }
+    $("app-shell").classList.add("hidden");
+    $("student-shell").classList.add("hidden");
+    $("admin-gate-view").classList.add("hidden");
+    $("login-view").classList.remove("hidden");
+    if ($("portal-chooser-panel")) $("portal-chooser-panel").classList.remove("hidden");
+    if ($("student-auth-panel")) $("student-auth-panel").classList.add("hidden");
+    const card = document.querySelector("#login-view .login-card");
+    if (card) card.classList.remove("wide-register");
+    if (window.location.pathname !== "/") {
+      history.replaceState({}, "", "/");
+    }
+    $("login-password").value = "";
+    $("stu-login-password").value = "";
+    $("stu-login-pin").value = "";
+    requestAnimationFrame(() => document.body.classList.remove("signing-out"));
+  } finally {
+    _isLoggingOut = false;
   }
-  document.body.classList.remove("exam-live-active");
-  document.body.classList.add("signing-out");
-  await Promise.all([
-    api("/api/logout", { method: "POST" }).catch(() => {}),
-    new Promise((r) => setTimeout(r, 230)),
-  ]);
-  state.token = "";
-  state.role = "";
-  state.studentUser = null;
-  sessionStorage.removeItem("dt_token");
-  sessionStorage.removeItem("dt_role");
-  sessionStorage.removeItem("dt_student");
-  sessionStorage.removeItem("dt_offline_reauth");
-  $("app-shell").classList.add("hidden");
-  $("student-shell").classList.add("hidden");
-  $("admin-gate-view").classList.add("hidden");
-  $("login-view").classList.remove("hidden");
-  if ($("portal-chooser-panel")) $("portal-chooser-panel").classList.remove("hidden");
-  if ($("student-auth-panel")) $("student-auth-panel").classList.add("hidden");
-  const card = document.querySelector("#login-view .login-card");
-  if (card) card.classList.remove("wide-register");
-  if (window.location.pathname !== "/") {
-    history.replaceState({}, "", "/");
-  }
-  $("login-password").value = "";
-  $("stu-login-password").value = "";
-  $("stu-login-pin").value = "";
-  requestAnimationFrame(() => document.body.classList.remove("signing-out"));
 }
 
 /* ---------------- DASHBOARD ---------------- */
@@ -1274,6 +1275,108 @@ function buildOptionMaps() {
   }
 }
 
+/* ---------------- SAFE EXAM DRAFT RECOVERY ---------------- */
+const EXAM_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
+
+function getExamDraftKey(rollNo) {
+  const clean = String(rollNo || state.studentUser?.roll_no || state.exam?.student?.roll_no || "").trim().toUpperCase();
+  return clean ? `dt_exam_draft_${clean}` : "";
+}
+
+function saveExamDraft() {
+  try {
+    if (!state.exam || !state.exam.attemptId || !state.exam.student?.roll_no || !state.exam.questions?.length) return;
+    const key = getExamDraftKey(state.exam.student.roll_no);
+    if (!key) return;
+    const payload = {
+      attemptId: state.exam.attemptId,
+      student: state.exam.student,
+      subject: state.exam.subject || "ALL",
+      questions: state.exam.questions,
+      optionMaps: state.exam.optionMaps || {},
+      currentIndex: Number(state.exam.currentIndex || 0),
+      answers: state.exam.answers || {},
+      secondsLeft: Math.max(0, Number(state.exam.secondsLeft || 0)),
+      tabSwitches: Number(state.exam.tabSwitches || 0),
+      runtimeSettings: state.exam.runtimeSettings || {},
+      savedAt: Date.now(),
+    };
+    localStorage.setItem(key, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+function loadExamDraft(rollNo) {
+  try {
+    const key = getExamDraftKey(rollNo);
+    if (!key) return null;
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const draft = JSON.parse(raw);
+    if (!draft || !draft.attemptId || !Array.isArray(draft.questions) || !draft.questions.length) {
+      localStorage.removeItem(key);
+      return null;
+    }
+    if (!draft.savedAt || (Date.now() - Number(draft.savedAt)) > EXAM_DRAFT_TTL_MS) {
+      localStorage.removeItem(key);
+      return null;
+    }
+    return draft;
+  } catch {
+    return null;
+  }
+}
+
+function clearExamDraft(rollNo) {
+  try {
+    const key = getExamDraftKey(rollNo);
+    if (key) localStorage.removeItem(key);
+  } catch {
+    // Ignore
+  }
+}
+
+async function promptResumeSavedExamDraft() {
+  if (state.role !== "student" || !state.studentUser?.roll_no) return;
+  if (state.exam.timerId || state.exam.attemptId) return;
+  const draft = loadExamDraft(state.studentUser.roll_no);
+  if (!draft) return;
+  const ansCount = Object.keys(draft.answers || {}).length;
+  const totalQ = draft.questions.length;
+  const minsLeft = Math.max(0, Math.ceil(Number(draft.secondsLeft || 0) / 60));
+  const ok = await confirmDialog(
+    "Resume Saved Exam Draft?",
+    `We saved your unfinished exam (${ansCount}/${totalQ} answered, ~${minsLeft} min left) at Question ${Number(draft.currentIndex || 0) + 1}. Resume now?`
+  );
+  if (!ok) {
+    clearExamDraft(state.studentUser.roll_no);
+    return;
+  }
+  state.exam.attemptId = draft.attemptId;
+  state.exam.student = draft.student || state.studentUser;
+  state.exam.subject = draft.subject || "ALL";
+  state.exam.questions = draft.questions;
+  state.exam.optionMaps = draft.optionMaps || {};
+  if (!Object.keys(state.exam.optionMaps).length) buildOptionMaps();
+  state.exam.currentIndex = Math.min(Math.max(0, Number(draft.currentIndex || 0)), draft.questions.length - 1);
+  state.exam.answers = draft.answers || {};
+  state.exam.tabSwitches = Number(draft.tabSwitches || 0);
+  state.exam.runtimeSettings = draft.runtimeSettings || {};
+  state.exam.secondsLeft = Math.max(10, Number(draft.secondsLeft || 60));
+  if ($("runner-student-info")) {
+    $("runner-student-info").textContent = `${state.exam.student.student_name} • Roll ${state.exam.student.roll_no} • ${state.exam.student.course}`;
+  }
+  if ($("tab-warning-badge")) {
+    $("tab-warning-badge").classList.toggle("hidden", state.exam.tabSwitches <= 0);
+    $("tab-warning-badge").textContent = `Tab Switches: ${state.exam.tabSwitches}`;
+  }
+  showExamPanel("exam-runner-panel");
+  renderCurrentQuestion();
+  startExamTimer();
+  showToast("Exam draft restored. Continue where you left off.", "success");
+}
+
 async function startExamRunner() {
   if (state.exam.isStarting || state.exam.timerId) return;
   state.exam.isStarting = true;
@@ -1286,7 +1389,11 @@ async function startExamRunner() {
         showToast("No questions available for this subject.", "error");
         return;
       }
-      state.exam.attemptId = (!navigator.onLine || !res.attempt_id) ? `offline-${Date.now()}` : res.attempt_id;
+      if (!res.attempt_id) {
+        showToast("Could not initialize exam session. Please try again.", "error");
+        return;
+      }
+      state.exam.attemptId = res.attempt_id;
       state.exam.questions = qs;
       state.exam.runtimeSettings = res.settings || {};
 
@@ -1303,6 +1410,7 @@ async function startExamRunner() {
       showExamPanel("exam-runner-panel");
       renderCurrentQuestion();
       startExamTimer();
+      saveExamDraft();
     });
   } catch (err) {
     showToast(err.message || "Could not start exam. Please try again.", "error");
@@ -1327,6 +1435,7 @@ function startExamTimer() {
   state.exam.timerId = setInterval(() => {
     state.exam.secondsLeft -= 1;
     renderClock();
+    if (state.exam.secondsLeft > 0 && state.exam.secondsLeft % 5 === 0) saveExamDraft();
     if (state.exam.secondsLeft <= 0) {
       clearInterval(state.exam.timerId);
       state.exam.timerId = null;
@@ -1368,6 +1477,7 @@ function renderCurrentQuestion() {
     const isAns = Boolean(state.exam.answers[String(item.id)]);
     return `<button type="button" class="palette-btn ${isCurr ? "current" : isAns ? "answered" : ""}" data-jump="${i}" ${lockPrev && !isCurr ? "disabled" : ""}>${i + 1}</button>`;
   }).join("");
+  if (state.exam.attemptId) saveExamDraft();
 }
 
 async function tryAdvanceQuestion() {
@@ -1446,46 +1556,23 @@ async function submitExam(skipConfirm = false) {
     tab_switches: state.exam.tabSwitches,
   };
 
+  if (!navigator.onLine) {
+    saveExamDraft();
+    showToast("Internet is unavailable. Your exam draft is safely saved - reconnect and click Submit Exam again.", "error");
+    return;
+  }
   let res;
   try {
-    if (!navigator.onLine) throw new TypeError("Offline");
     res = await api("/api/exam/submit", {
       method: "POST",
       body: JSON.stringify(submitPayload),
     });
   } catch (err) {
-    if (!navigator.onLine || err instanceof TypeError) {
-      const offlineId = String(submitPayload.attempt_id || "").startsWith("offline-")
-        ? submitPayload.attempt_id
-        : `offline-${Date.now()}`;
-      await enqueueOfflineSync({
-        url: "/api/exam/submit",
-        method: "POST",
-        body: JSON.stringify({ ...submitPayload, attempt_id: offlineId }),
-        label: `${submitPayload.subject} exam`,
-      });
-      const answeredCount = Object.keys(state.exam.answers).length;
-      const totalQ = state.exam.questions.length;
-      res = {
-        student_name: submitPayload.student_name,
-        roll_no: submitPayload.roll_no,
-        course: submitPayload.course,
-        subject: submitPayload.subject,
-        total_questions: totalQ,
-        correct_answers: 0,
-        wrong_answers: 0,
-        not_attempted: Math.max(0, totalQ - answeredCount),
-        total_marks: 0,
-        max_marks: totalQ,
-        percentage: 0,
-        result_status: "QUEUED (OFFLINE)",
-        review: [],
-      };
-      showToast("Offline submission saved! It will auto-sync as soon as internet connects.", "info");
-    } else {
-      throw err;
-    }
+    saveExamDraft();
+    showToast(err.message || "Could not submit exam. Your draft is safely saved - please reconnect and click Submit again.", "error");
+    return;
   }
+  clearExamDraft(submitPayload.roll_no);
   state.exam.attemptId = null;
 
   state.exam.lastResult = res;
@@ -1731,6 +1818,56 @@ function renderCertificate(res) {
   if ($("cert-back-issued")) $("cert-back-issued").textContent = `${res.student_name} • ${res.course} (${res.subject}) • ${dateStr}`;
   if ($("cert-back-logo-slot")) $("cert-back-logo-slot").innerHTML = `<img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(split.main)}" class="cert-inst-logo" decoding="async" />`;
   if ($("cert-back-iso-slot")) $("cert-back-iso-slot").innerHTML = `<img src="/assets/banner/iso-9001-certified-badge.png" alt="ISO 9001:2015 Certified" class="cert-iso-img" decoding="async" />`;
+
+  // Isolated New Certificate Front Templates (all 6 original templates stay untouched)
+  const activeTpl = normalizeCertTemplate($("cert-template-select")?.value || localStorage.getItem("dt_cert_template") || "scholarship-royal");
+  const frontSheet = document.querySelector("#certificate-flip-wrap .cert-front");
+  const flipWrap = $("certificate-flip-wrap");
+  if (frontSheet) {
+    let mount = frontSheet.querySelector(".dt-new-cert-mount");
+    const outerFrame = frontSheet.querySelector(".cert-outer-frame");
+    const bgArt = frontSheet.querySelector(".cert-bg-artwork");
+    if (isNewCertTemplate(activeTpl)) {
+      if (!mount) {
+        mount = document.createElement("div");
+        mount.className = "dt-new-cert-mount";
+        frontSheet.appendChild(mount);
+      }
+      frontSheet.classList.add("is-new-cert-active");
+      frontSheet.classList.toggle("is-portrait-cert", isPortraitCertTemplate(activeTpl));
+      if (flipWrap) flipWrap.classList.toggle("is-portrait-cert", isPortraitCertTemplate(activeTpl));
+      if (outerFrame) outerFrame.style.display = "none";
+      if (bgArt) bgArt.style.display = "none";
+      mount.style.display = "block";
+      mount.innerHTML = renderNewCertFrontHtml(activeTpl, {
+        studentName: res.student_name,
+        rollNo: res.roll_no,
+        regNo: res.reg_no || matchedStu?.reg_no || "",
+        course: res.course || "",
+        subject: res.subject || "",
+        marksPct: res.percentage,
+        grade: g.letter,
+        division: g.division,
+        certNo: certSerial,
+        dateStr,
+        instMain: split.main,
+        instSub: subLabel,
+        address: state.settings.institute_address || state.branding?.institute_address || INSTITUTE_ADDRESS,
+        logoSrc,
+        isoSrc: "/assets/banner/iso-9001-certified-badge.png",
+        authSig,
+        signLeft: state.settings.cert_sign_left || "Controller of Examinations",
+        signRight: state.settings.cert_sign_right || "Director / Principal",
+      });
+      requestAnimationFrame(() => fitNewCertScale(frontSheet));
+    } else {
+      frontSheet.classList.remove("is-new-cert-active", "is-portrait-cert");
+      if (flipWrap) flipWrap.classList.remove("is-portrait-cert");
+      if (mount) mount.style.display = "none";
+      if (outerFrame) outerFrame.style.display = "";
+      if (bgArt) bgArt.style.display = "";
+    }
+  }
 
   applyLogoBranding(state.settings.institute_logo || state.branding?.institute_logo || "", instName);
 }
@@ -2075,14 +2212,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         setup_password: $("stu-setup-password").value,
         exam_pin: $("stu-login-pin").value,
       };
+      if (!navigator.onLine) {
+        throw new Error("No internet connection. Please connect to sign in.");
+      }
       let data;
       try {
-        if (!navigator.onLine) throw new TypeError("Offline");
         const res = await fetchWithTimeout("/api/student-login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
-        }, 10_000);
+        }, 22_000);
         data = await res.json().catch(() => ({}));
         if (!res.ok) {
           if (data.needs_password_setup) {
@@ -2092,25 +2231,16 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
           throw new Error(data.error || "Login failed");
         }
-        cacheStudentAuth(data.student, payload.password || payload.setup_password).catch(() => {});
-        sessionStorage.removeItem("dt_offline_reauth");
       } catch (netErr) {
-        const isNetOrTimeout = !navigator.onLine || netErr instanceof TypeError || (netErr && netErr.name === "AbortError");
-        if (isNetOrTimeout) {
-          try {
-            data = await offlineStudentLogin(payload.roll_no, payload.password);
-            sessionStorage.setItem("dt_offline_reauth", JSON.stringify({ role: "student", payload }));
-            showToast("Signed in offline using cached student profile.", "info");
-          } catch {
-            throw new Error(netErr?.name === "AbortError" ? "Server took too long to respond. Please try again." : (netErr.message || "Login failed"));
-          }
-        } else {
-          throw netErr;
+        if (netErr && netErr.name === "AbortError") {
+          throw new Error("Server is waking up and took too long. Please click Sign In once more.");
         }
+        throw netErr;
       }
       $("stu-setup-pwd-group").classList.add("hidden");
       $("stu-login-pwd-group").classList.remove("hidden");
       $("stu-setup-password").value = "";
+      clearAllApiCaches();
       state.token = data.token;
       state.role = "student";
       state.studentUser = data.student;
@@ -2143,34 +2273,29 @@ document.addEventListener("DOMContentLoaded", async () => {
         photo: $("reg-stu-photo").value,
         exam_pin: $("reg-stu-pin").value,
       };
+      if (!navigator.onLine) {
+        throw new Error("No internet connection. Please connect to register.");
+      }
       let res;
       try {
-        if (!navigator.onLine) throw new TypeError("Offline");
         const r = await fetchWithTimeout("/api/student-register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(regPayload),
-        }, 12_000);
+        }, 22_000);
         res = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(res.error || "Registration failed");
-        cacheStudentAuth(res.student, regPayload.password).catch(() => {});
-        sessionStorage.removeItem("dt_offline_reauth");
       } catch (netErr) {
-        if (!navigator.onLine || netErr instanceof TypeError || (netErr && netErr.name === "AbortError")) {
-          res = await offlineStudentRegister(regPayload);
-          sessionStorage.setItem("dt_offline_reauth", JSON.stringify({
-            role: "student",
-            payload: { roll_no: regPayload.roll_no, password: regPayload.password, exam_pin: regPayload.exam_pin },
-          }));
-          showToast("Registered offline! Will auto-sync to cloud when internet connects.", "info");
-        } else {
-          throw netErr;
+        if (netErr && netErr.name === "AbortError") {
+          throw new Error("Server is waking up and took too long. Please click Register once more.");
         }
+        throw netErr;
       }
       $("student-register-form").reset();
       $("reg-photo-preview").innerHTML = "?";
       $("reg-photo-name").textContent = "No file selected";
       $("reg-stu-photo").value = "";
+      clearAllApiCaches();
       state.token = res.token;
       state.role = "student";
       state.studentUser = res.student;
@@ -2197,32 +2322,25 @@ document.addEventListener("DOMContentLoaded", async () => {
         username: $("login-username").value,
         password: $("login-password").value,
       };
+      if (!navigator.onLine) {
+        throw new Error("No internet connection. Please connect to sign in.");
+      }
       let res;
       try {
-        if (!navigator.onLine) throw new TypeError("Offline");
         const r = await fetchWithTimeout("/api/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(loginPayload),
-        }, 10_000);
+        }, 22_000);
         res = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(res.error || "Invalid admin username or password");
-        cacheAdminAuth(loginPayload.username, loginPayload.password).catch(() => {});
-        sessionStorage.removeItem("dt_offline_reauth");
       } catch (netErr) {
-        const isNetOrTimeout = !navigator.onLine || netErr instanceof TypeError || (netErr && netErr.name === "AbortError");
-        if (isNetOrTimeout) {
-          try {
-            res = await offlineAdminLogin(loginPayload.username, loginPayload.password);
-            sessionStorage.setItem("dt_offline_reauth", JSON.stringify({ role: "admin", payload: loginPayload }));
-            showToast("Signed in offline as Institute Admin.", "info");
-          } catch {
-            throw new Error(netErr?.name === "AbortError" ? "Server took too long to respond. Please try again." : (netErr.message || "Login failed"));
-          }
-        } else {
-          throw netErr;
+        if (netErr && netErr.name === "AbortError") {
+          throw new Error("Server is waking up and took too long. Please click Sign In once more.");
         }
+        throw netErr;
       }
+      clearAllApiCaches();
       state.token = res.token;
       state.role = "admin";
       state.studentUser = null;
@@ -2471,15 +2589,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   $("btn-add-student").addEventListener("click", () => openStudentModal());
   if ($("btn-export-students")) {
-    $("btn-export-students").addEventListener("click", async () => {
-      try {
-        if (!navigator.onLine) throw new Error("Connect to internet to export Excel (.xlsx) from server.");
-        await downloadWithAuth("/api/students/export", "Digital_Tech_Students.xlsx");
-        showToast("Student data exported to Excel (.xlsx)!", "success");
-      } catch (err) {
-        showToast(err.message || "Export failed.", "error");
-      }
-    });
+    $("btn-export-students").addEventListener("click", () => openStudentExportStudio());
+  }
+  if ($("btn-export-questions")) {
+    $("btn-export-questions").addEventListener("click", () => openQuestionExportStudio());
   }
   $("stu-photo-file").addEventListener("change", async (e) => {
     const file = e.target.files[0];
@@ -3274,8 +3387,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       const c = node.cloneNode(true);
       c.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
       c.classList.remove("cert-face", "cert-back", "cert-front");
-      c.style.display = "flex";
+      c.style.display = c.classList.contains("is-new-cert-active") ? "block" : "flex";
       c.style.transform = "none";
+      c.querySelectorAll("[data-cert-scale-canvas], .dt-mithila-canvas").forEach((cv) => {
+        cv.style.transform = "none";
+      });
       return c;
     };
 
@@ -3290,13 +3406,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       p2.appendChild(prepCert(back));
       container.appendChild(p1);
       container.appendChild(p2);
-      printIntoSandbox(container, "print-mode-cert", "size: A4 landscape; margin: 6mm;");
+      const bothRule = front.classList.contains("is-new-cert-active") ? "size: A4 landscape; margin: 0;" : "size: A4 landscape; margin: 6mm;";
+      printIntoSandbox(container, "print-mode-cert", bothRule);
       return;
     }
 
     const target = (mode === "back" && back) ? back : front;
     if (!target) return;
-    printIntoSandbox(prepCert(target), "print-mode-cert", "size: A4 landscape; margin: 6mm;");
+    const isNewFront = target === front && target.classList.contains("is-new-cert-active");
+    const pageRule = isNewFront ? "size: A4 landscape; margin: 0;" : "size: A4 landscape; margin: 6mm;";
+    printIntoSandbox(prepCert(target), "print-mode-cert", pageRule);
   }
 
   function triggerCertificatePrint() {
@@ -3436,10 +3555,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("cert-template-select").addEventListener("change", (e) => {
     const tpl = applyCertTemplateUI(e.target.value);
     localStorage.setItem("dt_cert_template", tpl);
+    if (state.activeCertResult) renderCertificate(state.activeCertResult);
     if (state.role === "admin") {
       api("/api/settings", { method: "PUT", body: JSON.stringify({ certificate_template: tpl }) }).catch(() => {});
     }
   });
+  window.addEventListener("resize", debounce(() => {
+    const activeFront = document.querySelector("#certificate-flip-wrap .cert-front");
+    if (activeFront && activeFront.classList.contains("is-new-cert-active")) fitNewCertScale(activeFront);
+    const modalWrap = $("fs-certificate-flip-wrap");
+    if (modalWrap) fitNewCertScale(modalWrap);
+  }, 120));
 
   $("cert-eligible-list").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-pick-cert]");
@@ -3474,6 +3600,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       b.classList.toggle("active", b.dataset.fsCertSide === "front");
     });
     openModal("cert-preview-modal");
+    requestAnimationFrame(() => fitNewCertScale(cloneWrap));
   }
 
   document.body.addEventListener("click", (e) => {
@@ -3635,19 +3762,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       const safeName = (res.student_name || "Certificate").replace(/[^a-z0-9]+/gi, "_");
       const filename = `${safeName}_Certificate.png`;
       const dataUrl = canvas.toDataURL("image/png");
-      try {
-        const saved = await api("/api/certificates/download", {
-          method: "POST",
-          body: JSON.stringify({ filename, data_url: dataUrl }),
-        });
-        showToast(`Saved to Downloads: ${saved.filename}`, "success");
-      } catch {
-        const a = document.createElement("a");
-        a.href = dataUrl;
-        a.download = filename;
-        a.click();
-        showToast("Certificate downloaded as PNG!", "success");
-      }
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = filename;
+      a.click();
+      showToast("Certificate downloaded as PNG!", "success");
     } catch (err) {
       showToast("Could not export PNG. Try Print / PDF instead.", "error");
     } finally {
@@ -4006,66 +4125,41 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  async function updateNetStatusPill(syncing = false) {
+  function updateNetStatusPill() {
     const pill = $("net-status-pill");
     if (!pill) return;
-    const pending = (await listOfflineSyncQueue().catch(() => [])).length;
-    if (syncing) {
-      pill.className = "net-status-pill is-syncing";
-      pill.innerHTML = `<span class="net-dot"></span>Syncing${pending ? ` (${pending})` : "..."}`;
-      return;
-    }
     if (!navigator.onLine) {
       pill.className = "net-status-pill is-offline";
-      pill.innerHTML = `<span class="net-dot"></span>Offline Mode${pending ? ` &bull; ${pending} pending` : ""}`;
-      return;
-    }
-    if (pending > 0) {
-      pill.className = "net-status-pill is-syncing";
-      pill.innerHTML = `<span class="net-dot"></span>${pending} pending sync`;
+      pill.innerHTML = `<span class="net-dot"></span>No Internet`;
       return;
     }
     pill.className = "net-status-pill hidden";
   }
 
-  async function runAutoOfflineSync(notifyOnline = false) {
-    if (!navigator.onLine) {
-      await updateNetStatusPill(false);
-      return;
-    }
-    const pendingBefore = (await listOfflineSyncQueue().catch(() => [])).length;
-    if (pendingBefore > 0) await updateNetStatusPill(true);
-    const syncRes = await flushOfflineSyncQueue().catch(() => ({ synced: 0 }));
-    if (syncRes.token) state.token = syncRes.token;
-    if (syncRes.synced > 0) {
-      invalidateApiCache();
-      showToast(`Auto-synced ${syncRes.synced} offline record(s) to cloud!`, "success");
-      if (state.role === "admin" && !state.exam.timerId) {
-        switchView(_activeViewName || "dashboard").catch(() => {});
-      } else if (state.role === "student" && !state.exam.timerId) {
-        loadStudentProfileAndHistory().catch(() => {});
-      }
-    } else if (notifyOnline) {
-      invalidateApiCache();
-      showToast("Back online — live sync active.", "info");
-    }
-    await updateNetStatusPill(false);
-  }
-
   window.addEventListener("offline", () => {
-    updateNetStatusPill(false);
-    showToast("You are offline. Changes will be saved locally and auto-synced when online.", "info");
+    updateNetStatusPill();
+    if (state.exam && state.exam.attemptId) {
+      saveExamDraft();
+      showToast("Internet lost. Your exam draft is safely saved - reconnect before submitting.", "error");
+    } else {
+      showToast("Internet connection lost. Reconnect before saving or submitting.", "error");
+    }
+  });
+  window.addEventListener("pagehide", () => {
+    if (state.exam && state.exam.attemptId) saveExamDraft();
+  });
+  window.addEventListener("beforeunload", () => {
+    if (state.exam && state.exam.attemptId) saveExamDraft();
   });
 
   window.addEventListener("online", () => {
-    runAutoOfflineSync(true);
+    updateNetStatusPill();
+    invalidateApiCache();
+    showToast("Internet connection restored.", "success");
   });
 
   if (state.token && state.role) {
     enterSession();
   }
-  updateNetStatusPill(false).catch(() => {});
-  if (navigator.onLine) {
-    runAutoOfflineSync(false).catch(() => {});
-  }
+  updateNetStatusPill();
 });
