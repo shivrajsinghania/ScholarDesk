@@ -1,4 +1,4 @@
-import { $, api, escapeHtml, state } from "./utils.js";
+import { $, api, escapeHtml, getCachedApi, state } from "./utils.js";
 import { CERT_TEMPLATE_META, getCertArtworkSvg, normalizeCertTemplate } from "./cert-templates.js";
 
 export const DEFAULT_LOGO_URL = "/assets/digital-tech-logo.jpg";
@@ -214,34 +214,51 @@ export async function refreshCourses(force = false) {
   } catch {}
 }
 
-export async function refreshSubjects(force = false) {
-  try {
-    const data = await api("/api/subjects", { freshMs: force ? 0 : 45_000, silent: !force });
-    const list = data.subjects || [];
-    state.subjects = list;
-    state.subjectCounts = data.counts || {};
-    state.subjectMarks = data.marks || {};
-    state.subjectCategories = data.categories || {};
+function _applySubjectsData(data) {
+  if (!data) return;
+  const list = data.subjects || [];
+  state.subjects = list;
+  state.subjectCounts = data.counts || {};
+  state.subjectMarks = data.marks || {};
+  state.subjectCategories = data.categories || {};
 
-    const filterSel = $("question-filter-subject");
+  const filterSel = $("question-filter-subject");
+  if (filterSel) {
     const currFilter = filterSel.value || "ALL";
     filterSel.innerHTML = `<option value="ALL">All Subjects</option>` + list.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)} (${state.subjectCounts[s] || 0})</option>`).join("");
     filterSel.value = list.includes(currFilter) || currFilter === "ALL" ? currFilter : "ALL";
+  }
 
-    const qModalSel = $("q-subject");
+  const qModalSel = $("q-subject");
+  if (qModalSel) {
     const currQSubj = qModalSel.value;
     qModalSel.innerHTML = `<option value="">Select Subject</option>` + list.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
     if (list.includes(currQSubj)) qModalSel.value = currQSubj;
+  }
 
-    const aiSel = $("ai-subject");
+  const aiSel = $("ai-subject");
+  if (aiSel) {
     const currAiSubj = aiSel.value;
     aiSel.innerHTML = list.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
     if (list.includes(currAiSubj)) aiSel.value = currAiSubj;
+  }
 
-    const examSel = $("exam-subject-select");
+  const examSel = $("exam-subject-select");
+  if (examSel) {
     const currExam = examSel.value || "ALL";
     const activeSubjects = list.filter((s) => (state.subjectCounts[s] || 0) > 0);
     examSel.innerHTML = `<option value="ALL">All Subjects</option>` + activeSubjects.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)} (${state.subjectCounts[s]})</option>`).join("");
     examSel.value = activeSubjects.includes(currExam) || currExam === "ALL" ? currExam : "ALL";
+  }
+}
+
+export async function refreshSubjects(force = false) {
+  try {
+    if (!force && !state.subjects.length) {
+      const cached = getCachedApi("/api/subjects", 1_800_000);
+      if (cached) _applySubjectsData(cached);
+    }
+    const data = await api("/api/subjects", { freshMs: force ? 0 : 45_000, silent: !force });
+    _applySubjectsData(data);
   } catch {}
 }

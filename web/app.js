@@ -233,10 +233,38 @@ function renderStudentProfileAndHistory(data) {
   `;
 }
 
+function renderStudentProfileSkeleton() {
+  if ($("stu-profile-card") && !$("stu-profile-card").children.length) {
+    $("stu-profile-card").innerHTML = `
+      <div class="stack-md" style="padding:0.5rem 0;">
+        <div style="display:flex;align-items:center;gap:1rem;">
+          <span class="skeleton-line skeleton-circle-lg"></span>
+          <div style="flex:1;display:flex;flex-direction:column;gap:0.5rem;">
+            <span class="skeleton-line" style="width:45%;height:20px;"></span>
+            <span class="skeleton-line" style="width:65%;height:14px;"></span>
+          </div>
+        </div>
+        <div class="result-stats-grid">
+          ${Array.from({ length: 6 }).map(() => `<div class="result-stat-box"><span class="skeleton-line" style="width:58%;height:12px;"></span><span class="skeleton-line" style="width:72%;height:18px;margin-top:6px;"></span></div>`).join("")}
+        </div>
+      </div>
+    `;
+  }
+  if ($("stu-history-wrap") && !$("stu-history-wrap").children.length) {
+    $("stu-history-wrap").innerHTML = `
+      <div class="stack-sm" style="padding:0.5rem 0;">
+        ${Array.from({ length: 3 }).map(() => `<span class="skeleton-line" style="width:100%;height:42px;border-radius:10px;"></span>`).join("")}
+      </div>
+    `;
+  }
+}
+
 async function loadStudentProfileAndHistory(navSeq = null) {
   await fetchSWR("/api/student/profile", renderStudentProfileAndHistory, {
     freshMs: 25_000,
+    staleMs: 1_800_000,
     isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
+    onLoading: renderStudentProfileSkeleton,
   });
 }
 
@@ -276,13 +304,16 @@ function enterSession() {
     $("exam-student-picker-group").classList.add("hidden");
     $("btn-view-all-results").classList.add("hidden");
     const startTab = STUDENT_TABS.has(initialHash) ? initialHash : "exam";
-    // Non-blocking instant shell paint + parallel background hydration
-    Promise.all([refreshSubjects(), switchStudentTab(startTab, { pushHash: false })]).catch(() => {});
+    // Non-blocking instant shell paint + parallel background hydration (avoid duplicate /api/subjects call)
+    if (startTab === "exam") {
+      switchStudentTab(startTab, { pushHash: false }).catch(() => {});
+    } else {
+      Promise.all([refreshSubjects(), switchStudentTab(startTab, { pushHash: false })]).catch(() => {});
+    }
     setTimeout(() => {
-      prefetchApi("/api/student/profile", 30_000);
-      prefetchApi("/api/exam/questions?subject=ALL", 30_000);
-    }, 300);
-    setTimeout(() => { promptResumeSavedExamDraft().catch(() => {}); }, 700);
+      if (startTab !== "results" && startTab !== "profile") prefetchApi("/api/student/profile", 30_000);
+    }, 450);
+    setTimeout(() => { promptResumeSavedExamDraft().catch(() => {}); }, 800);
   } else {
     $("student-shell").classList.add("hidden");
     $("app-shell").classList.remove("hidden");
@@ -351,7 +382,8 @@ function countUp(id, target) {
   const el = $(id);
   if (!el) return;
   const end = Number(target) || 0;
-  if (el.dataset.lastVal === String(end)) {
+  const hasSkeleton = Boolean(el.querySelector(".skeleton-line"));
+  if (!hasSkeleton && el.dataset.lastVal === String(end)) {
     el.textContent = end;
     return;
   }
@@ -367,6 +399,56 @@ function countUp(id, target) {
     if (p < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
+}
+
+function renderDashboardSkeleton() {
+  ["stat-students", "stat-questions", "stat-subjects", "stat-results"].forEach((id) => {
+    const el = $(id);
+    if (el && (!el.dataset.lastVal || el.dataset.lastVal === "")) {
+      el.innerHTML = `<span class="skeleton-line skeleton-kpi"></span>`;
+    }
+  });
+  if ($("dash-donut-wrap") && !$("dash-donut-wrap").children.length) {
+    $("dash-donut-wrap").innerHTML = `<span class="skeleton-line skeleton-donut"></span>`;
+  }
+  if ($("dash-tiers-wrap") && !$("dash-tiers-wrap").children.length) {
+    $("dash-tiers-wrap").innerHTML = Array.from({ length: 4 }).map(() => `
+      <div class="tier-row">
+        <div class="tier-row-head"><span class="skeleton-line" style="width:52%;height:12px;"></span><span class="skeleton-line" style="width:20%;height:12px;"></span></div>
+        <span class="skeleton-line" style="width:100%;height:8px;border-radius:999px;"></span>
+      </div>
+    `).join("");
+  }
+  if ($("dash-subject-bars") && !$("dash-subject-bars").children.length) {
+    $("dash-subject-bars").innerHTML = Array.from({ length: 4 }).map(() => `
+      <div class="subj-bar-row">
+        <div class="subj-bar-head"><span class="skeleton-line" style="width:42%;height:13px;"></span><span class="skeleton-line" style="width:28%;height:11px;"></span></div>
+        <span class="skeleton-line" style="width:100%;height:8px;border-radius:999px;"></span>
+      </div>
+    `).join("");
+  }
+  if ($("dash-subject-catalog") && !$("dash-subject-catalog").children.length) {
+    $("dash-subject-catalog").innerHTML = Array.from({ length: 4 }).map(() => `
+      <div class="catalog-subj-card skeleton-card">
+        <span class="skeleton-line" style="width:100%;height:88px;border-radius:12px 12px 0 0;"></span>
+        <div class="catalog-subj-body">
+          <span class="skeleton-line" style="width:68%;height:16px;"></span>
+          <span class="skeleton-line" style="width:86%;height:12px;margin-top:8px;"></span>
+          <div style="display:flex;gap:0.5rem;margin-top:12px;">
+            <span class="skeleton-line" style="flex:1;height:30px;border-radius:8px;"></span>
+            <span class="skeleton-line" style="flex:1;height:30px;border-radius:8px;"></span>
+          </div>
+        </div>
+      </div>
+    `).join("");
+  }
+  if ($("dashboard-recent-results") && !$("dashboard-recent-results").children.length) {
+    $("dashboard-recent-results").innerHTML = `
+      <div class="stack-sm" style="padding:0.25rem 0;">
+        ${Array.from({ length: 4 }).map(() => `<span class="skeleton-line" style="width:100%;height:40px;border-radius:10px;"></span>`).join("")}
+      </div>
+    `;
+  }
 }
 
 function renderDashboardData(data) {
@@ -525,7 +607,9 @@ function renderDashboardData(data) {
 async function loadDashboard(navSeq = null) {
   await fetchSWR("/api/dashboard", renderDashboardData, {
     freshMs: 25_000,
+    staleMs: 1_800_000,
     isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
+    onLoading: renderDashboardSkeleton,
   });
 }
 
@@ -1122,9 +1206,22 @@ async function initExamSetup(navSeq = null, forceResetToSetup = false) {
       $("exam-student-select").innerHTML = `<option value="">Loading registered students...</option>`;
     }
   }
-  if (state.subjects.length) renderExamSubjectCards();
+  if (state.subjects.length) {
+    renderExamSubjectCards();
+  } else if ($("exam-subject-cards-picker") && !$("exam-subject-cards-picker").children.length) {
+    $("exam-subject-cards-picker").innerHTML = Array.from({ length: 4 }).map(() => `
+      <div class="exam-subj-pick-card skeleton-card" aria-hidden="true">
+        <span class="skeleton-line" style="width:100%;height:56px;border-radius:10px;"></span>
+        <span class="skeleton-line" style="width:72%;height:14px;margin-top:8px;"></span>
+        <span class="skeleton-line" style="width:48%;height:11px;margin-top:4px;"></span>
+      </div>
+    `).join("");
+  }
 
-  const tasks = [refreshSubjects()];
+  // Start question availability check in parallel (no waterfall after refreshSubjects)
+  const availTask = updateExamAvailability().catch(() => {});
+
+  const tasks = [refreshSubjects(), availTask];
   if (state.role === "admin") {
     tasks.push(
       api("/api/students?compact=1", { freshMs: 30_000, silent: Boolean(state.examStudents?.length) }).then((list) => {
@@ -1140,21 +1237,34 @@ async function initExamSetup(navSeq = null, forceResetToSetup = false) {
     if ($("stu-welcome-title")) {
       $("stu-welcome-title").textContent = `Welcome, ${state.studentUser.student_name}!`;
     }
+    const cachedProf = getCachedApi("/api/student/profile", 1_800_000);
+    const paintStudentHero = (prof) => {
+      const resList = prof?.results || [];
+      const passed = resList.filter((r) => r.result_status === "PASS").length;
+      const best = resList.length ? Math.max(...resList.map((r) => r.percentage)) : 0;
+      if ($("stu-welcome-stats")) {
+        $("stu-welcome-stats").innerHTML = `
+          <div class="stu-hero-kpi"><span>Course</span><strong>${escapeHtml(state.studentUser.course)}</strong></div>
+          <div class="stu-hero-kpi"><span>Exams Taken</span><strong>${resList.length}</strong></div>
+          <div class="stu-hero-kpi"><span>Passed</span><strong>${passed}</strong></div>
+          <div class="stu-hero-kpi"><span>Best Score</span><strong>${best}%</strong></div>
+        `;
+      }
+    };
+    if (cachedProf) {
+      paintStudentHero(cachedProf);
+    } else if ($("stu-welcome-stats") && !$("stu-welcome-stats").children.length) {
+      $("stu-welcome-stats").innerHTML = Array.from({ length: 4 }).map(() => `
+        <div class="stu-hero-kpi"><span class="skeleton-line" style="width:48px;height:10px;"></span><span class="skeleton-line" style="width:38px;height:18px;margin-top:4px;"></span></div>
+      `).join("");
+    }
     tasks.push(
       api("/api/student/profile", { freshMs: 25_000, silent: true }).then((prof) => {
         if (mySeq !== _examSetupSeq) return;
-        const resList = prof.results || [];
-        const passed = resList.filter((r) => r.result_status === "PASS").length;
-        const best = resList.length ? Math.max(...resList.map((r) => r.percentage)) : 0;
-        if ($("stu-welcome-stats")) {
-          $("stu-welcome-stats").innerHTML = `
-            <div class="stu-hero-kpi"><span>Course</span><strong>${escapeHtml(state.studentUser.course)}</strong></div>
-            <div class="stu-hero-kpi"><span>Exams Taken</span><strong>${resList.length}</strong></div>
-            <div class="stu-hero-kpi"><span>Passed</span><strong>${passed}</strong></div>
-            <div class="stu-hero-kpi"><span>Best Score</span><strong>${best}%</strong></div>
-          `;
-        }
-      }).catch(() => {})
+        paintStudentHero(prof);
+      }).catch(() => {
+        if (mySeq === _examSetupSeq && !cachedProf) paintStudentHero({ results: [] });
+      })
     );
   }
 
@@ -1164,7 +1274,6 @@ async function initExamSetup(navSeq = null, forceResetToSetup = false) {
   if (isExamBeyondSetup()) return;
 
   renderExamSubjectCards();
-  await updateExamAvailability();
 }
 
 async function updateExamAvailability() {

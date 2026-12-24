@@ -354,7 +354,7 @@ def init_db():
         try:
             if IS_POSTGRES:
                 try:
-                    if conn.execute("SELECT 1 FROM settings WHERE key = 'schema_v' AND value = '5' LIMIT 1").fetchone():
+                    if conn.execute("SELECT 1 FROM settings WHERE key = 'schema_v' AND value = '6' LIMIT 1").fetchone():
                         _PG_INIT_DONE = True
                         return
                 except Exception:
@@ -503,10 +503,7 @@ def init_db():
                 submitted INTEGER DEFAULT 0
             )
             """)
-            try:
-                cur.execute("ALTER TABLE exam_attempts ADD COLUMN roll_no TEXT DEFAULT ''")
-            except Exception:
-                pass
+            _ensure_column(cur, "exam_attempts", "roll_no", "TEXT DEFAULT ''")
 
             cur.execute(f"""
             CREATE TABLE IF NOT EXISTS dev_activity_logs (
@@ -603,7 +600,7 @@ def init_db():
                 (cfg.DEFAULT_INSTITUTE_NAME,),
             )
             cur.execute("DELETE FROM settings WHERE key = 'dev_master_password_hash'")
-            cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("schema_v", "5"))
+            cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("schema_v", "6"))
 
             conn.commit()
             if IS_POSTGRES:

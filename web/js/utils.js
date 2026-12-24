@@ -71,6 +71,47 @@ export async function copyToClipboard(text) {
 
 const _memApiCache = new Map(); // url -> { data, ts }
 const _inflightGets = new Map(); // url -> Promise
+const _SWR_STORE_PREFIX = "dt_swr:";
+const _PERSIST_PREFIXES = ["/api/dashboard", "/api/subjects", "/api/courses", "/api/student/profile", "/api/exam/questions?"];
+
+function _canPersistUrl(url) {
+  if (!url || url.includes("issue=1")) return false;
+  return _PERSIST_PREFIXES.some((p) => url.startsWith(p));
+}
+
+function _readPersistCache(url) {
+  if (!_canPersistUrl(url)) return null;
+  try {
+    const raw = sessionStorage.getItem(_SWR_STORE_PREFIX + url);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.ts !== "number" || !("data" in parsed)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function _writePersistCache(url, data, ts) {
+  if (!_canPersistUrl(url)) return;
+  try {
+    sessionStorage.setItem(_SWR_STORE_PREFIX + url, JSON.stringify({ data, ts }));
+  } catch {}
+}
+
+function _clearPersistCache(prefix = "") {
+  try {
+    const keys = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith(_SWR_STORE_PREFIX)) {
+        if (!prefix || k.slice(_SWR_STORE_PREFIX.length).startsWith(prefix)) keys.push(k);
+      }
+    }
+    keys.forEach((k) => sessionStorage.removeItem(k));
+  } catch {}
+}
+
 let _activeNetRequests = 0;
 let _barDelayTimer = null;
 let _barWatchdogTimer = null;
@@ -92,7 +133,7 @@ function _syncTopBar() {
         _barWatchdogTimer = null;
         _activeNetRequests = 0;
         bar.classList.remove("active");
-      }, 14_000);
+      }, 8_000);
     }
   } else {
     if (_barDelayTimer) {
@@ -133,7 +174,14 @@ export async function fetchWithTimeout(url, options = {}, timeoutMs = 10_000) {
 }
 
 export function getCachedApi(url, maxAgeMs = 120_000) {
-  const entry = _memApiCache.get(url);
+  let entry = _memApiCache.get(url);
+  if (!entry) {
+    const persisted = _readPersistCache(url);
+    if (persisted) {
+      entry = persisted;
+      _memApiCache.set(url, entry);
+    }
+  }
   if (!entry) return null;
   if (maxAgeMs > 0 && Date.now() - entry.ts > maxAgeMs) return null;
   return entry.data;
@@ -192,16 +240,19 @@ export async function fetchSWR(url, onData, options = {}) {
 export function invalidateApiCache(prefix = "") {
   if (!prefix) {
     _memApiCache.clear();
+    _clearPersistCache("");
     return;
   }
   for (const key of _memApiCache.keys()) {
     if (key.startsWith(prefix)) _memApiCache.delete(key);
   }
+  _clearPersistCache(prefix);
 }
 
 export function clearAllApiCaches() {
   _memApiCache.clear();
   _inflightGets.clear();
+  _clearPersistCache("");
 }
 
 export function withButtonLock(btn, busyLabel, asyncFn) {
@@ -255,7 +306,7 @@ export async function api(url, options = {}) {
 
   const runFetch = async () => {
     if (!isSilent) beginTopLoading();
-    const timeoutMs = options.timeoutMs || (url.startsWith("/api/ai/") ? 90_000 : 20_000);
+    const timeoutMs = options.timeoutMs || (url.startsWith("/api/ai/") ? 90_000 : 12_000);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
@@ -271,7 +322,9 @@ export async function api(url, options = {}) {
       }
       if (method === "GET") {
         if (!url.includes("issue=1")) {
-          _memApiCache.set(url, { data, ts: Date.now() });
+          const ts = Date.now();
+          _memApiCache.set(url, { data, ts });
+          _writePersistCache(url, data, ts);
         }
       } else {
         // Any write invalidates stale GET caches so subsequent views stay 100% fresh
