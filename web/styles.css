@@ -1296,15 +1296,11 @@ body.signing-out {
 /* Header and Rich Printed Gradient Main Screen (matching & stronger than landing page) */
 .topbar {
   padding-block: 0.9rem;
-  background: linear-gradient(90deg, rgba(198, 224, 255, 0.78) 0%, rgba(219, 234, 254, 0.74) 44%, rgba(254, 240, 199, 0.72) 74%, rgba(167, 243, 208, 0.78) 100%);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: linear-gradient(90deg, rgba(198, 224, 255, 0.95) 0%, rgba(219, 234, 254, 0.94) 44%, rgba(254, 240, 199, 0.92) 74%, rgba(167, 243, 208, 0.95) 100%);
   border-bottom: 1.5px solid rgba(147, 197, 253, 0.85);
 }
 [data-theme="dark"] .topbar {
-  background: rgba(11, 20, 48, 0.82);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(11, 20, 48, 0.96);
   border-bottom-color: var(--border);
 }
 .topbar h2 { font-size: 1.4rem; font-weight: 800; color: #0b1b4d; }
@@ -1320,7 +1316,6 @@ body.signing-out {
     linear-gradient(138deg, #9ec5ff 0%, #c6e0ff 30%, #dbeafe 54%, #fef0c7 76%, #a7f3d0 100%);
   background-size: 118px 118px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
   background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-  background-attachment: fixed;
 }
 [data-theme="dark"] .main-wrapper, [data-theme="dark"] .student-shell {
   background-color: #060b1d;
@@ -1332,7 +1327,6 @@ body.signing-out {
     linear-gradient(145deg, #060b1d 0%, #0b1636 52%, #07192c 100%);
   background-size: 118px 118px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
   background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-  background-attachment: fixed;
 }
 
 /* Shaded Colorful Cards */
@@ -1443,8 +1437,7 @@ body.signing-out {
 .dt-pamphlet-backdrop {
   z-index: 220;
   padding: 0.75rem;
-  background: rgba(6, 14, 38, 0.72);
-  backdrop-filter: blur(5px);
+  background: rgba(6, 14, 38, 0.78);
 }
 .dt-pamphlet-card {
   position: relative;
@@ -2106,10 +2099,9 @@ body.signing-out {
   font-weight: 700;
   padding: 0.28rem 0.68rem;
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.56);
+  background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(191, 219, 254, 0.34);
   color: #f8fafc;
-  backdrop-filter: blur(4px);
 }
 .das-course-chip strong {
   color: #fde047;
@@ -2127,8 +2119,7 @@ body.signing-out {
   width: 280px;
   height: 185px;
   border-radius: 999px;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.42), rgba(250, 204, 21, 0.16) 55%, transparent 72%);
-  filter: blur(12px);
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.38), rgba(250, 204, 21, 0.14) 55%, transparent 72%);
 }
 .das-visual-hardware img {
   position: relative;
@@ -3553,8 +3544,7 @@ body.signing-out {
   position: fixed;
   inset: 0;
   z-index: 99999;
-  background: rgba(2, 6, 23, 0.82);
-  backdrop-filter: blur(8px);
+  background: rgba(2, 6, 23, 0.88);
   display: flex;
   align-items: center;
   justify-content: center;

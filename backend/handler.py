@@ -33,6 +33,28 @@ def _parse_int_id(raw):
     return int(s) if s.isdigit() else None
 
 
+def _normalize_option_letter(val, q_row=None):
+    """Extract canonical option letter 'A'|'B'|'C'|'D' from any stored format."""
+    s = str(val or "").strip()
+    if not s:
+        return ""
+    m = re.match(r"^(?:option\s*)?\(?([A-Da-d])\)?[.\s:]*$", s, re.IGNORECASE)
+    if m:
+        return m.group(1).upper()
+    if q_row is not None:
+        s_low = re.sub(r"\s+", " ", s.lower())
+        for letter, col in (("A", "option_a"), ("B", "option_b"), ("C", "option_c"), ("D", "option_d")):
+            opt_txt = re.sub(r"\s+", " ", str(q_row[col] or "").strip().lower())
+            if opt_txt and opt_txt == s_low:
+                return letter
+    return s.upper()
+
+
+def _canonical_correct_answer(val, q_row=None):
+    letter = _normalize_option_letter(val, q_row)
+    return f"Option {letter}" if letter in ("A", "B", "C", "D") else str(val or "").strip()
+
+
 def _csv_safe(val):
     s = str(val if val is not None else "")
     if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
@@ -256,7 +278,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         token = secrets.token_urlsafe(24)
         expires = (datetime.now() + timedelta(hours=12)).strftime("%Y-%m-%d %H:%M:%S")
         cur = conn.cursor()
-        cur.execute("DELETE FROM sessions WHERE expires_at < ?", (datetime.now().strftime("%Y-%m-%d %H:%M:%S"),))
+        # Only prune expired sessions occasionally (~5% of logins) to avoid an extra DB round-trip per login
+        if secrets.randbelow(20) == 0:
+            cur.execute("DELETE FROM sessions WHERE expires_at < ?", (datetime.now().strftime("%Y-%m-%d %H:%M:%S"),))
         cur.execute(
             "INSERT INTO sessions (token, role, user_json, expires_at) VALUES (?, ?, ?, ?)",
             (token, role, json.dumps(user_dict), expires),
@@ -1003,12 +1027,16 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     return
                 username = str(data.get("username", "")).strip()
                 password = str(data.get("password", "")).strip()
-                user = cur.execute("SELECT id, username, password FROM admin WHERE username = ?", (username,)).fetchone()
+                user = cur.execute(
+                    "SELECT id, username, password, COALESCE(password_plain, '') AS password_plain FROM admin WHERE username = ?",
+                    (username,),
+                ).fetchone()
                 if user and db.verify_password(user["password"], password):
                     db.clear_rate_limit(client_ip)
-                    if not user["password"].startswith("sha256$"):
+                    stored_pwd = user["password"] or ""
+                    if not stored_pwd.startswith(("pbkdf2_sha256$", "sha256$")):
                         cur.execute("UPDATE admin SET password = ?, password_plain = ? WHERE id = ?", (db.hash_password(password), password, user["id"]))
-                    else:
+                    elif (user["password_plain"] or "") != password:
                         cur.execute("UPDATE admin SET password_plain = ? WHERE id = ?", (password, user["id"]))
                     token = self._create_session(conn, "admin", {"username": user["username"]})
                     db.log_activity(cur, "admin", user["username"], "ADMIN_LOGIN", "Portal", "Admin signed in", client_ip)
@@ -1254,7 +1282,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 option_b = str(data.get("option_b", "")).strip()
                 option_c = str(data.get("option_c", "")).strip()
                 option_d = str(data.get("option_d", "")).strip()
-                correct_answer = str(data.get("correct_answer", "")).strip()
+                correct_answer = _canonical_correct_answer(data.get("correct_answer", ""), {
+                    "option_a": option_a, "option_b": option_b, "option_c": option_c, "option_d": option_d
+                })
                 marks = max(1, int(data.get("marks") or 1))
                 if not all([subject, question, option_a, option_b, option_c, option_d, correct_answer]):
                     self._send_json(400, {"error": "All question fields are required."})
@@ -1454,13 +1484,14 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     qid = str(q["id"])
                     q_marks = q["marks"] or 1
                     max_marks += q_marks
-                    picked = str(answers.get(qid, "")).strip()
+                    picked = _normalize_option_letter(answers.get(qid, answers.get(q["id"], "")))
                     correct_opt = q["correct_answer"]
+                    correct_letter = _normalize_option_letter(correct_opt, q)
                     is_correct = False
 
                     if not picked:
                         not_attempted += 1
-                    elif f"Option {picked}" == correct_opt:
+                    elif picked == correct_letter:
                         correct_count += 1
                         total_marks += q_marks
                         is_correct = True
@@ -1474,7 +1505,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                         "question": q["question"],
                         "options": {"A": q["option_a"], "B": q["option_b"], "C": q["option_c"], "D": q["option_d"]},
                         "selected": picked,
-                        "correct_answer": correct_opt.replace("Option ", ""),
+                        "correct_answer": correct_letter,
                         "is_correct": is_correct,
                         "marks": q_marks,
                     })
@@ -1631,7 +1662,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 option_b = str(data.get("option_b", "")).strip()
                 option_c = str(data.get("option_c", "")).strip()
                 option_d = str(data.get("option_d", "")).strip()
-                correct_answer = str(data.get("correct_answer", "")).strip()
+                correct_answer = _canonical_correct_answer(data.get("correct_answer", ""), {
+                    "option_a": option_a, "option_b": option_b, "option_c": option_c, "option_d": option_d
+                })
                 try:
                     marks = max(1, int(data.get("marks") or 1))
                 except (TypeError, ValueError):
