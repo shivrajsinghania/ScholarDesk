@@ -95,6 +95,14 @@ html, body {
   background: var(--text-muted);
 }
 
+.top-loading-bar,
+.skeleton-line,
+.btn-spinner,
+.spinner {
+  display: none !important;
+  animation: none !important;
+}
+
 .card, .sidebar, .topbar, .login-card, .modal-card, input, select, textarea, .btn, .option-card, .stat-card {
   transition: background-color 0.22s cubic-bezier(0.4, 0, 0.2, 1),
               border-color 0.22s cubic-bezier(0.4, 0, 0.2, 1),

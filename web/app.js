@@ -43,13 +43,7 @@ const VIEW_META = {
 let _viewNavSeq = 0;
 let _activeViewName = "dashboard";
 
-function renderTableSkeleton(tbodyEl, cols = 6, rows = 4) {
-  if (!tbodyEl) return;
-  const widths = ["68%", "48%", "58%", "52%", "44%", "62%", "40%", "55%"];
-  tbodyEl.innerHTML = Array.from({ length: rows }).map(() => `
-    <tr>${Array.from({ length: cols }).map((_, i) => `<td><span class="skeleton-line" style="width:${widths[i % widths.length]}"></span></td>`).join("")}</tr>
-  `).join("");
-}
+function renderTableSkeleton(_tbodyEl, _cols = 6, _rows = 4) {}
 
 const ADMIN_VIEWS = new Set(Object.keys(VIEW_META));
 const STUDENT_TABS = new Set(["exam", "results", "profile"]);
@@ -233,7 +227,9 @@ function renderStudentProfileAndHistory(data) {
   `;
 }
 
-function renderStudentProfileSkeleton() {
+function renderStudentProfileSkeleton() {}
+
+function _unusedStudentProfileSkeleton() {
   if ($("stu-profile-card") && !$("stu-profile-card").children.length) {
     $("stu-profile-card").innerHTML = `
       <div class="stack-md" style="padding:0.5rem 0;">
@@ -268,24 +264,9 @@ async function loadStudentProfileAndHistory(navSeq = null) {
   });
 }
 
-function setBtnLoading(btn, isLoading, busyLabel = "Please wait...") {
+function setBtnLoading(btn, isLoading) {
   if (!btn) return;
-  const card = btn.closest(".login-card, .modal-card");
-  if (isLoading) {
-    if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
-    btn.disabled = true;
-    btn.classList.add("is-loading");
-    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(busyLabel)}</span>`;
-    if (card) card.classList.add("is-busy");
-  } else {
-    btn.disabled = false;
-    btn.classList.remove("is-loading");
-    if (btn.dataset.origHtml) {
-      btn.innerHTML = btn.dataset.origHtml;
-      delete btn.dataset.origHtml;
-    }
-    if (card) card.classList.remove("is-busy");
-  }
+  btn.disabled = Boolean(isLoading);
 }
 
 function enterSession() {
@@ -401,7 +382,9 @@ function countUp(id, target) {
   requestAnimationFrame(step);
 }
 
-function renderDashboardSkeleton() {
+function renderDashboardSkeleton() {}
+
+function _unusedDashboardSkeleton() {
   ["stat-students", "stat-questions", "stat-subjects", "stat-results"].forEach((id) => {
     const el = $(id);
     if (el && (!el.dataset.lastVal || el.dataset.lastVal === "")) {
@@ -740,7 +723,7 @@ async function openAdminStudentProfile(studentId) {
           <p class="muted small">Father's Name: ${escapeHtml(cachedStu.father_name)} ${cachedStu.batch ? `&bull; Batch: ${escapeHtml(cachedStu.batch)}` : ""} &bull; Password: <code>${escapeHtml(cachedStu.admin_password || (cachedStu.has_password ? "Set (edit to view)" : "Not set"))}</code></p>
         </div>
       </div>
-      <div class="empty-state-rich compact"><span class="spinner"></span><p>Loading exam history...</p></div>
+      <div id="admin-profile-history-placeholder"></div>
     `;
     renderAdminIdCard();
     switchAdminProfileTab("profile");
@@ -1251,19 +1234,11 @@ async function initExamSetup(navSeq = null, forceResetToSetup = false) {
       state.examStudents = cachedCompact;
       populateExamStudentDropdown(cachedCompact);
     } else if ($("exam-student-select")) {
-      $("exam-student-select").innerHTML = `<option value="">Loading registered students...</option>`;
+      $("exam-student-select").innerHTML = `<option value="">Select Student</option>`;
     }
   }
   if (state.subjects.length) {
     renderExamSubjectCards();
-  } else if ($("exam-subject-cards-picker") && !$("exam-subject-cards-picker").children.length) {
-    $("exam-subject-cards-picker").innerHTML = Array.from({ length: 4 }).map(() => `
-      <div class="exam-subj-pick-card skeleton-card" aria-hidden="true">
-        <span class="skeleton-line" style="width:100%;height:56px;border-radius:10px;"></span>
-        <span class="skeleton-line" style="width:72%;height:14px;margin-top:8px;"></span>
-        <span class="skeleton-line" style="width:48%;height:11px;margin-top:4px;"></span>
-      </div>
-    `).join("");
   }
 
   // Start question availability check in parallel (no waterfall after refreshSubjects)
@@ -2177,7 +2152,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       switchView(altMap[key]);
     }
   });
-  if ($("login-illustration-slot")) $("login-illustration-slot").innerHTML = LOGIN_PORTAL_SVG;
+  if ($("login-illustration-slot") && !$("login-illustration-slot").querySelector(".lp-ad-stage")) {
+    $("login-illustration-slot").innerHTML = LOGIN_PORTAL_SVG;
+  }
   if ($("admin-illustration-slot")) $("admin-illustration-slot").innerHTML = LOGIN_PORTAL_SVG;
   if ($("dash-hero-art")) $("dash-hero-art").innerHTML = HERO_WORKSTATION_SVG;
 

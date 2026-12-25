@@ -88,10 +88,18 @@ function _canPersistUrl(url) {
   return _PERSIST_PREFIXES.some((p) => url === p || url.startsWith(p));
 }
 
+function _getPersistStore() {
+  try {
+    return window.localStorage || window.sessionStorage;
+  } catch {
+    return sessionStorage;
+  }
+}
+
 function _readPersistCache(url) {
   if (!_canPersistUrl(url)) return null;
   try {
-    const raw = sessionStorage.getItem(_SWR_STORE_PREFIX + url);
+    const raw = _getPersistStore().getItem(_SWR_STORE_PREFIX + url);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed.ts !== "number" || !("data" in parsed)) return null;
@@ -105,8 +113,8 @@ function _writePersistCache(url, data, ts) {
   if (!_canPersistUrl(url)) return;
   try {
     const serialized = JSON.stringify({ data, ts });
-    if (serialized.length > 450_000) return; // Keep sessionStorage fast & safe from quota errors
-    sessionStorage.setItem(_SWR_STORE_PREFIX + url, serialized);
+    if (serialized.length > 450_000) return; // Keep storage fast & safe from quota errors
+    _getPersistStore().setItem(_SWR_STORE_PREFIX + url, serialized);
   } catch {}
 }
 
@@ -119,66 +127,23 @@ export function setCachedApi(url, data) {
 
 function _clearPersistCache(prefix = "") {
   try {
+    const store = _getPersistStore();
     const keys = [];
-    for (let i = 0; i < sessionStorage.length; i++) {
-      const k = sessionStorage.key(i);
+    for (let i = 0; i < store.length; i++) {
+      const k = store.key(i);
       if (k && k.startsWith(_SWR_STORE_PREFIX)) {
         if (!prefix || k.slice(_SWR_STORE_PREFIX.length).startsWith(prefix)) keys.push(k);
       }
     }
-    keys.forEach((k) => sessionStorage.removeItem(k));
+    keys.forEach((k) => store.removeItem(k));
   } catch {}
 }
 
-let _activeNetRequests = 0;
-let _barDelayTimer = null;
-let _barWatchdogTimer = null;
-
-function _syncTopBar() {
-  const bar = $("top-loading-bar");
-  if (!bar) return;
-  if (_activeNetRequests > 0) {
-    if (!_barDelayTimer && !bar.classList.contains("active")) {
-      // 260ms grace delay: fast SPA & cached actions never flash a loading bar
-      _barDelayTimer = setTimeout(() => {
-        _barDelayTimer = null;
-        if (_activeNetRequests > 0) bar.classList.add("active");
-      }, 260);
-    }
-    if (!_barWatchdogTimer) {
-      // Hard watchdog: never allow the loading bar to get stuck indefinitely
-      _barWatchdogTimer = setTimeout(() => {
-        _barWatchdogTimer = null;
-        _activeNetRequests = 0;
-        bar.classList.remove("active");
-      }, 10_000);
-    }
-  } else {
-    if (_barDelayTimer) {
-      clearTimeout(_barDelayTimer);
-      _barDelayTimer = null;
-    }
-    if (_barWatchdogTimer) {
-      clearTimeout(_barWatchdogTimer);
-      _barWatchdogTimer = null;
-    }
-    bar.classList.remove("active");
-  }
-}
-
-export function beginTopLoading() {
-  _activeNetRequests += 1;
-  _syncTopBar();
-}
-
-export function endTopLoading() {
-  _activeNetRequests = Math.max(0, _activeNetRequests - 1);
-  _syncTopBar();
-}
-
+export function beginTopLoading() {}
+export function endTopLoading() {}
 export function resetTopLoading() {
-  _activeNetRequests = 0;
-  _syncTopBar();
+  const bar = $("top-loading-bar");
+  if (bar) bar.classList.remove("active");
 }
 
 export async function fetchWithTimeout(url, options = {}, timeoutMs = 10_000) {
@@ -249,8 +214,8 @@ export async function fetchSWR(url, onData, options = {}) {
     }
   }
 
-  if (onLoading && !isStale()) onLoading();
-  const netData = await api(url, { silent: false });
+  // Never flash skeleton/loading overlays; fetch silently and emit fresh data when ready.
+  const netData = await api(url, { silent: true });
   emit(netData);
   return netData;
 }
@@ -273,24 +238,14 @@ export function clearAllApiCaches() {
   _clearPersistCache("");
 }
 
-export function withButtonLock(btn, busyLabel, asyncFn) {
+export function withButtonLock(btn, _busyLabel, asyncFn) {
   if (!btn) return asyncFn();
   if (btn.dataset.busyLock === "1") return Promise.resolve();
   btn.dataset.busyLock = "1";
-  const origHtml = btn.innerHTML;
-  const wasDisabled = btn.disabled;
-  btn.disabled = true;
-  btn.classList.add("is-loading");
-  if (busyLabel) {
-    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(busyLabel)}</span>`;
-  }
   return Promise.resolve()
     .then(() => asyncFn())
     .finally(() => {
       delete btn.dataset.busyLock;
-      btn.classList.remove("is-loading");
-      btn.innerHTML = origHtml;
-      btn.disabled = wasDisabled;
     });
 }
 
@@ -346,7 +301,16 @@ export async function api(url, options = {}) {
         }
       } else if (!options.skipCacheInvalidate) {
         // Any write invalidates stale GET caches so subsequent views stay 100% fresh
-        invalidateApiCache();
+        if (options.invalidatePrefix) {
+          const prefixes = Array.isArray(options.invalidatePrefix)
+            ? options.invalidatePrefix
+            : [options.invalidatePrefix];
+          prefixes.forEach((p) => {
+            if (p) invalidateApiCache(String(p));
+          });
+        } else {
+          invalidateApiCache();
+        }
       }
       return data;
     } catch (err) {

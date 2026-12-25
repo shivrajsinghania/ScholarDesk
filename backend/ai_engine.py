@@ -263,11 +263,14 @@ def _parse_and_clean_mcqs(text_out, subject):
         oa, ob, oc, od = [_strip_opt_prefix(o) for o in opts_raw]
         if not all([oa, ob, oc, od]):
             continue
-        if len({oa.lower(), ob.lower(), oc.lower(), od.lower()}) < 3:
+        if len({oa.lower(), ob.lower(), oc.lower(), od.lower()}) < 4:
             continue
 
-        raw_ans = str(item.get("correct_answer", "Option A")).strip()
+        raw_ans = str(item.get("correct_answer") or "").strip()
+        if not raw_ans:
+            continue
         ans_upper = raw_ans.upper()
+        ans = None
         if ans_upper in ("A", "B", "C", "D"):
             ans = f"Option {ans_upper}"
         elif ans_upper in ("OPTION A", "OPTION B", "OPTION C", "OPTION D"):
@@ -279,7 +282,9 @@ def _parse_and_clean_mcqs(text_out, subject):
             else:
                 ans_norm = _strip_opt_prefix(raw_ans).lower()
                 opt_map = {oa.lower(): "Option A", ob.lower(): "Option B", oc.lower(): "Option C", od.lower(): "Option D"}
-                ans = opt_map.get(ans_norm, "Option A")
+                ans = opt_map.get(ans_norm)
+        if not ans:
+            continue
 
         try:
             mks = max(1, int(item.get("marks") or 1))
@@ -349,6 +354,8 @@ def _call_gemini_once(api_key, subject, count, difficulty, prompt_text, file_b64
         "generationConfig": gen_cfg,
     }
 
+    http_timeout = 25 if cfg.IS_CLOUD_ENV else 90
+
     def _do_post(model_id, pl):
         endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent?key={urllib.parse.quote(api_key)}"
         req = urllib.request.Request(
@@ -357,22 +364,26 @@ def _call_gemini_once(api_key, subject, count, difficulty, prompt_text, file_b64
             headers={"Content-Type": "application/json", "User-Agent": cfg.USER_AGENT},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=90, context=cfg.get_ssl_context()) as resp:
+        with urllib.request.urlopen(req, timeout=http_timeout, context=cfg.get_ssl_context()) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
     body = None
     last_err = None
-    for gem_model in ("gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"):
+    for gem_model in ("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-3.5-flash-lite"):
         try:
             body = _do_post(gem_model, payload)
             break
         except urllib.error.HTTPError as he:
             last_err = he
             if he.code == 400:
-                clean_pl = dict(payload)
-                clean_pl["generationConfig"] = {k: v for k, v in gen_cfg.items() if k != "thinkingConfig"}
-                body = _do_post(gem_model, clean_pl)
-                break
+                err_bytes = he.read()
+                err_txt = err_bytes.decode("utf-8", errors="ignore")
+                if "thinking" in err_txt.lower():
+                    clean_pl = dict(payload)
+                    clean_pl["generationConfig"] = {k: v for k, v in gen_cfg.items() if k != "thinkingConfig"}
+                    body = _do_post(gem_model, clean_pl)
+                    break
+                raise urllib.error.HTTPError(he.url, he.code, he.msg, he.headers, io.BytesIO(err_bytes))
             if he.code in (404, 429, 503):
                 continue
             raise
@@ -431,7 +442,8 @@ def _call_groq_once(api_key, subject, count, difficulty, prompt_text, file_b64=N
             },
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=75, context=cfg.get_ssl_context()) as resp:
+        http_timeout = 25 if cfg.IS_CLOUD_ENV else 75
+        with urllib.request.urlopen(req, timeout=http_timeout, context=cfg.get_ssl_context()) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
     try:
@@ -514,7 +526,7 @@ def generate_mcqs_reliable(
             _add_unique(batch)
             return collected, "Gemini Flash-Lite"
 
-        rounds = 1 if is_binary_file else 3
+        rounds = 1 if is_binary_file else (2 if cfg.IS_CLOUD_ENV else 3)
         for _ in range(rounds):
             remaining = count - len(collected)
             if remaining <= 0:
@@ -547,7 +559,7 @@ def generate_mcqs_reliable(
         candidate_models = [m["id"] for m in cfg.VERIFIED_GROQ_MODELS]
 
     last_err = None
-    max_rounds = 6 if not is_text_file else 2
+    max_rounds = 2 if (is_text_file or cfg.IS_CLOUD_ENV) else 6
     model_idx = 0
 
     for _round in range(max_rounds):
@@ -597,7 +609,7 @@ def generate_mcqs_reliable(
             break
 
     if len(collected) < count and provider == "auto" and gem_key and not is_text_file:
-        for _ in range(2):
+        for _ in range(1 if cfg.IS_CLOUD_ENV else 2):
             remaining = count - len(collected)
             if remaining <= 0:
                 break

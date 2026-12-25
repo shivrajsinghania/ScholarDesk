@@ -12,9 +12,13 @@
   <link rel="icon" type="image/png" href="/assets/icon-192.png" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="preload" as="image" href="/assets/digital-tech-logo.jpg" />
+  <link rel="preload" as="image" href="/assets/banner/iso-9001-certified-badge.png" />
+  <link rel="preload" as="image" href="/assets/ads/ad-landing-lab.jpg" />
+  <link rel="preload" as="image" href="/assets/banner/hardware-cluster.png" />
   <link rel="modulepreload" href="app.js?v=20261224i" />
   <link rel="modulepreload" href="js/utils.js" />
   <link rel="modulepreload" href="js/branding.js" />
+  <link rel="modulepreload" href="js/illustrations.js" />
   <link rel="modulepreload" href="js/export-studio.js" />
   <link rel="modulepreload" href="js/cert-template-mithila.js" />
   <link rel="modulepreload" href="js/i18n.js" />
@@ -28,7 +32,7 @@
   <link rel="stylesheet" href="css/cert-template-blacktie.css?v=20261224e" />
 </head>
 <body>
-  <div id="top-loading-bar" class="top-loading-bar" aria-hidden="true"></div>
+  <div id="top-loading-bar" class="top-loading-bar" aria-hidden="true" style="display:none!important"></div>
   <div id="print-sandbox" class="print-sandbox" aria-hidden="true"></div>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
@@ -558,7 +562,67 @@
 
         <p id="login-showcase-tagline" class="printed-portal-strip">Examination, Results &amp; Certification Portal &bull; Computerized MCQ Platform</p>
 
-        <div id="login-illustration-slot" class="showcase-illustration printed-ad-slot"></div>
+        <div id="login-illustration-slot" class="showcase-illustration printed-ad-slot">
+          <div class="lp-ad-stage" role="region" aria-label="Digital Tech Printed Advertisement">
+            <div class="lp-ad-badge-bar">
+              <span class="lp-ad-tag">OFFICIAL AD</span>
+              <span class="lp-ad-director">Director: Suraj Kumar Jaiswal</span>
+            </div>
+            <div class="lp-ad-slides">
+              <div class="lp-ad-slide lp-s1 lp-photo-slide">
+                <img class="lp-bg-photo" src="/assets/ads/ad-landing-lab.jpg" alt="Digital Tech Computer Lab" fetchpriority="high" />
+                <div class="lp-photo-scrim" aria-hidden="true"></div>
+                <div class="lp-s1-photo-copy">
+                  <span class="lp-ribbon-gold">ADMISSIONS OPEN &bull; 2027 BATCH</span>
+                  <strong class="lp-s1-title">Job-Ready Computer Courses &amp; Practical Lab</strong>
+                  <div class="lp-mini-tags">
+                    <span>ADCA</span><span>DCA</span><span>Tally Prime</span><span>Python</span><span>Typing</span>
+                  </div>
+                  <small class="lp-s1-sub">100% Practical Classes &bull; Instant MCQ Results &bull; ISO Verified Certificate</small>
+                </div>
+              </div>
+              <div class="lp-ad-slide lp-s2">
+                <div class="lp-s2-hero">
+                  <div class="lp-s2-copy">
+                    <span class="lp-ribbon-gold">DEALS IN: DESKTOP, LAPTOP &amp; PRINTER</span>
+                    <strong class="lp-s2-title">Sales, Spare, Repair &amp; Custom Gaming Systems</strong>
+                    <small class="lp-s2-foot">Genuine IT Hardware &bull; Fast Lab Servicing &bull; Best Patna City Rates</small>
+                  </div>
+                  <div class="lp-s2-art">
+                    <img src="/assets/banner/hardware-cluster.png" alt="Desktop, Laptop, Monitor, Printer and Gaming PC" decoding="async" />
+                  </div>
+                </div>
+              </div>
+              <div class="lp-ad-slide lp-s3">
+                <div class="lp-s3-wrap">
+                  <div class="lp-s3-head">
+                    <div>
+                      <span class="lp-ribbon-navy">AUTHORIZED HARDWARE &amp; TRAINING HUB</span>
+                      <strong class="lp-s3-title">100% Genuine Brands &amp; Custom PC Assembly</strong>
+                    </div>
+                    <img class="lp-s3-iso" src="/assets/banner/iso-9001-certified-badge.png" alt="ISO 9001:2015" decoding="async" />
+                  </div>
+                  <div class="lp-brand-grid">
+                    <img src="/assets/banner/brands/dell.png" alt="Dell" decoding="async" />
+                    <img src="/assets/banner/brands/hp.png" alt="HP" decoding="async" />
+                    <img src="/assets/banner/brands/ryzen.png" alt="AMD Ryzen" decoding="async" />
+                    <img src="/assets/banner/brands/nvidia.png" alt="NVIDIA" decoding="async" />
+                    <img src="/assets/banner/brands/logitech.png" alt="Logitech" decoding="async" />
+                    <img src="/assets/banner/brands/zebronics.png" alt="Zebronics" decoding="async" />
+                    <img src="/assets/banner/brands/frontech.png" alt="Frontech" decoding="async" />
+                    <img src="/assets/banner/brands/prodot.png" alt="ProDot" decoding="async" />
+                    <img src="/assets/banner/brands/consistent.png" alt="Consistent" decoding="async" />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="lp-ad-progress" aria-hidden="true">
+              <span class="lp-prog p1"><i></i></span>
+              <span class="lp-prog p2"><i></i></span>
+              <span class="lp-prog p3"><i></i></span>
+            </div>
+          </div>
+        </div>
 
         <div class="printed-brands-bar" aria-label="Partner Hardware Brands">
           <img src="/assets/banner/brands/consistent.png" alt="Consistent" decoding="async" />
@@ -594,7 +658,7 @@
             <p class="muted small">Choose your portal below to sign in and continue.</p>
           </div>
 
-          <button type="button" id="btn-choose-institute" class="portal-choice-btn institute">
+          <button type="button" id="btn-choose-institute" class="portal-choice-btn institute" onclick="window.__dtShowPortal&&window.__dtShowPortal('admin')">
             <span class="portal-choice-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7l9 5 9-5-9-5z"/><path d="M5 10.5V16a7 7 0 0 0 14 0v-5.5"/><path d="M21 8v6"/></svg>
             </span>
@@ -605,7 +669,7 @@
             <span class="portal-choice-arrow" aria-hidden="true">&rarr;</span>
           </button>
 
-          <button type="button" id="btn-choose-student" class="portal-choice-btn student">
+          <button type="button" id="btn-choose-student" class="portal-choice-btn student" onclick="window.__dtShowPortal&&window.__dtShowPortal('student')">
             <span class="portal-choice-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
             </span>
@@ -615,6 +679,36 @@
             </span>
             <span class="portal-choice-arrow" aria-hidden="true">&rarr;</span>
           </button>
+
+          <script>
+            window.__dtShowPortal = function (mode) {
+              var lv = document.getElementById("login-view");
+              var av = document.getElementById("admin-gate-view");
+              var pc = document.getElementById("portal-chooser-panel");
+              var sp = document.getElementById("student-auth-panel");
+              if (mode === "admin") {
+                if (lv) lv.classList.add("hidden");
+                if (av) av.classList.remove("hidden");
+                try { if (location.pathname !== "/admin") history.pushState({}, "", "/admin"); } catch (e) {}
+                var u = document.getElementById("login-username");
+                if (u) setTimeout(function () { u.focus(); }, 30);
+              } else if (mode === "student") {
+                if (av) av.classList.add("hidden");
+                if (lv) lv.classList.remove("hidden");
+                if (pc) pc.classList.add("hidden");
+                if (sp) sp.classList.remove("hidden");
+                try { if (location.pathname !== "/student") history.pushState({}, "", "/student"); } catch (e) {}
+                var r = document.getElementById("stu-login-roll");
+                if (r) setTimeout(function () { r.focus(); }, 30);
+              } else {
+                if (av) av.classList.add("hidden");
+                if (lv) lv.classList.remove("hidden");
+                if (pc) pc.classList.remove("hidden");
+                if (sp) sp.classList.add("hidden");
+                try { if (location.pathname !== "/") history.pushState({}, "", "/"); } catch (e) {}
+              }
+            };
+          </script>
 
           <div class="portal-chooser-foot">
             <span>ISO 9001:2015 Certified</span>

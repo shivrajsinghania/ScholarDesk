@@ -1,4 +1,4 @@
-const CACHE_NAME = "digital-tech-pwa-v29";
+const CACHE_NAME = "digital-tech-pwa-v30";
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -13,6 +13,15 @@ const CORE_ASSETS = [
   "/assets/digital-tech-logo.jpg",
   "/assets/banner/iso-9001-certified-badge.png",
   "/assets/banner/hardware-cluster.png",
+  "/assets/banner/brands/consistent.png",
+  "/assets/banner/brands/dell.png",
+  "/assets/banner/brands/frontech.png",
+  "/assets/banner/brands/hp.png",
+  "/assets/banner/brands/logitech.png",
+  "/assets/banner/brands/nvidia.png",
+  "/assets/banner/brands/prodot.png",
+  "/assets/banner/brands/ryzen.png",
+  "/assets/banner/brands/zebronics.png",
   "/assets/ads/ad-landing-lab.jpg",
   "/assets/ads/ad-dash-tech.jpg",
   "/assets/ads/ad-dash-cert.jpg",
@@ -47,7 +56,7 @@ const CORE_ASSETS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).catch((err) => console.warn("SW precache error:", err))
   );
   self.skipWaiting();
 });
@@ -97,7 +106,7 @@ self.addEventListener("fetch", (event) => {
             return res;
           })
           .catch(() => null);
-        return cached || net.then((res) => res || caches.match("/index.html"));
+        return cached || net.then((res) => res || new Response("Offline", { status: 503, statusText: "Service Unavailable" }));
       })
     )
   );

@@ -111,9 +111,10 @@ def save_ai_keys(keys):
         os.makedirs(os.path.dirname(AI_KEYS_PATH), exist_ok=True)
         with open(AI_KEYS_PATH, "w", encoding="utf-8") as f:
             json.dump(keys, f, indent=2)
+        return True
     except OSError:
         # Serverless hosts (e.g. Vercel) have a read-only filesystem; keys come from env vars there.
-        pass
+        return False
 
 
 import time as _time

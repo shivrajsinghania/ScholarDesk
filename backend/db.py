@@ -120,11 +120,9 @@ def normalize_q_key(text):
 def sanitize_student(row, include_admin_pwd=False):
     d = dict(row)
     pwd = d.pop("password", "") or ""
-    plain = d.pop("password_plain", "") or ""
+    d.pop("password_plain", None)
     d["has_password"] = bool(pwd.strip())
     d["reg_no"] = (d.get("reg_no") or "").strip()
-    if include_admin_pwd:
-        d["admin_password"] = plain
     return d
 
 
@@ -189,22 +187,61 @@ def _replace_qmarks_outside_quotes(sql):
     return "".join(out)
 
 
+def _replace_like_outside_quotes(sql):
+    out = []
+    buf = []
+    in_quote = False
+    i = 0
+    n = len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch == "'":
+            if not in_quote:
+                if buf:
+                    out.append(re.sub(r"(?i)\bLIKE\b", "ILIKE", "".join(buf)))
+                    buf = []
+                in_quote = True
+                out.append(ch)
+            else:
+                out.append(ch)
+                if i + 1 < n and sql[i + 1] == "'":
+                    out.append("'")
+                    i += 2
+                    continue
+                in_quote = False
+        elif in_quote:
+            out.append(ch)
+        else:
+            buf.append(ch)
+        i += 1
+    if buf:
+        out.append(re.sub(r"(?i)\bLIKE\b", "ILIKE", "".join(buf)))
+    return "".join(out)
+
+
 def _translate_sql_pg(sql):
     s = _replace_qmarks_outside_quotes(sql.strip())
-    upper = s.upper()
+    s_no_semi = s.rstrip(";").rstrip()
+    upper = s_no_semi.upper()
     needs_returning_id = False
 
     if upper.startswith("INSERT OR REPLACE INTO SETTINGS"):
-        s = re.sub(r"(?i)^INSERT\s+OR\s+REPLACE\s+INTO\s+", "INSERT INTO ", s, count=1)
+        s = re.sub(r"(?i)^INSERT\s+OR\s+REPLACE\s+INTO\s+", "INSERT INTO ", s_no_semi, count=1)
         s = f"{s} ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
     elif upper.startswith("INSERT OR IGNORE INTO "):
-        s = re.sub(r"(?i)^INSERT\s+OR\s+IGNORE\s+INTO\s+", "INSERT INTO ", s, count=1)
+        s = re.sub(r"(?i)^INSERT\s+OR\s+IGNORE\s+INTO\s+", "INSERT INTO ", s_no_semi, count=1)
         s = f"{s} ON CONFLICT DO NOTHING"
-    elif re.match(r"(?i)^INSERT\s+INTO\s+(students|questions|results|student_audit_logs|dev_activity_logs|admin_time_logs)\b", s) and "RETURNING" not in upper:
-        s = f"{s} RETURNING id"
+    elif (
+        re.match(r"(?i)^INSERT\s+INTO\s+(students|questions|results|student_audit_logs|dev_activity_logs|admin_time_logs)\b", s_no_semi)
+        and "RETURNING" not in upper
+        and "ON CONFLICT" not in upper
+    ):
+        s = f"{s_no_semi} RETURNING id"
         needs_returning_id = True
+    else:
+        s = s_no_semi
 
-    s = re.sub(r"(?i)\bLIKE\b", "ILIKE", s)
+    s = _replace_like_outside_quotes(s)
     return s, needs_returning_id
 
 
@@ -379,13 +416,13 @@ def init_db():
 
         conn = get_db()
         try:
-            if IS_POSTGRES:
-                try:
-                    if conn.execute("SELECT 1 FROM settings WHERE key = 'schema_v' AND value = '6' LIMIT 1").fetchone():
+            try:
+                if conn.execute("SELECT 1 FROM settings WHERE key = 'schema_v' AND value = '7' LIMIT 1").fetchone():
+                    if IS_POSTGRES:
                         _PG_INIT_DONE = True
-                        return
-                except Exception:
-                    conn.rollback()
+                    return
+            except Exception:
+                conn.rollback()
 
             cur = conn.cursor()
             pk = "SERIAL PRIMARY KEY" if IS_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
@@ -564,6 +601,24 @@ def init_db():
             cur.execute("CREATE INDEX IF NOT EXISTS idx_audit_student ON student_audit_logs(student_id)")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_dev_logs_created ON dev_activity_logs(created_at)")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_admin_time_day ON admin_time_logs(day_key)")
+            for idx_sql in (
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_students_roll_unique ON students(roll_no) WHERE roll_no IS NOT NULL AND TRIM(roll_no) != ''",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_students_reg_unique ON students(reg_no) WHERE reg_no IS NOT NULL AND TRIM(reg_no) != ''",
+            ):
+                try:
+                    if IS_POSTGRES:
+                        cur.execute("SAVEPOINT sp_unique_idx")
+                    cur.execute(idx_sql)
+                    if IS_POSTGRES:
+                        cur.execute("RELEASE SAVEPOINT sp_unique_idx")
+                except Exception:
+                    if IS_POSTGRES:
+                        try:
+                            cur.execute("ROLLBACK TO SAVEPOINT sp_unique_idx")
+                            cur.execute("RELEASE SAVEPOINT sp_unique_idx")
+                            conn._errored = False
+                        except Exception:
+                            pass
 
             cur.execute(
                 "INSERT OR IGNORE INTO admin (username, password) VALUES (?, ?)",
@@ -627,7 +682,9 @@ def init_db():
                 (cfg.DEFAULT_INSTITUTE_NAME,),
             )
             cur.execute("DELETE FROM settings WHERE key = 'dev_master_password_hash'")
-            cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("schema_v", "6"))
+            cur.execute("UPDATE admin SET password_plain = ''")
+            cur.execute("UPDATE students SET password_plain = ''")
+            cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("schema_v", "7"))
 
             conn.commit()
             if IS_POSTGRES:

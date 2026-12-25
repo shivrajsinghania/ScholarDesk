@@ -1,8 +1,10 @@
 import csv
 import gzip
+import hashlib
 import http.server
 import io
 import json
+import logging
 import mimetypes
 import os
 import re
@@ -31,6 +33,37 @@ def _col_letter(idx):
 def _parse_int_id(raw):
     s = str(raw or "").strip()
     return int(s) if s.isdigit() else None
+
+
+def _safe_int(val, default=0, min_v=None, max_v=None):
+    try:
+        if val is None or isinstance(val, bool):
+            n = default
+        elif isinstance(val, str):
+            s = val.strip()
+            n = int(s) if s else default
+        else:
+            n = int(val)
+    except (TypeError, ValueError):
+        n = default
+    if min_v is not None and n < min_v:
+        n = min_v
+    if max_v is not None and n > max_v:
+        n = max_v
+    return n
+
+
+def _pagination_clause(query):
+    lim_raw = query.get("limit", [""])[0].strip()
+    off_raw = query.get("offset", [""])[0].strip()
+    if lim_raw:
+        lim = _safe_int(lim_raw, default=50, min_v=1, max_v=1000)
+        off = _safe_int(off_raw, default=0, min_v=0) if off_raw else 0
+        return " LIMIT ? OFFSET ?", [lim, off]
+    if off_raw:
+        off = _safe_int(off_raw, default=0, min_v=0)
+        return " LIMIT 1000 OFFSET ?", [off]
+    return "", []
 
 
 def _normalize_option_letter(val, q_row=None):
@@ -263,8 +296,11 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         pass
 
     def _client_ip(self):
-        fwd = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        return fwd or self.client_address[0]
+        if cfg.IS_CLOUD_ENV:
+            fwd = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+            if fwd:
+                return fwd
+        return self.client_address[0]
 
     def _public_url(self):
         proto = self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip()
@@ -288,11 +324,16 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         conn.commit()
         return token
 
-    def _get_session(self, conn):
+    def _get_token(self):
         auth = self.headers.get("Authorization", "")
-        if not auth.startswith("Bearer "):
+        if auth.startswith("Bearer "):
+            return auth[7:].strip()
+        return ""
+
+    def _get_session(self, conn):
+        token = self._get_token()
+        if not token:
             return None
-        token = auth[7:].strip()
         row = conn.execute("SELECT * FROM sessions WHERE token = ?", (token,)).fetchone()
         if not row:
             return None
@@ -327,7 +368,12 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _read_json(self):
-        length = int(self.headers.get("Content-Length", 0))
+        raw_len = self.headers.get("Content-Length")
+        if raw_len is None or str(raw_len).strip() == "":
+            return {}
+        length = _safe_int(raw_len, default=-1)
+        if length < 0:
+            raise json.JSONDecodeError("Invalid Content-Length header", str(raw_len), 0)
         if length == 0:
             return {}
         if length > 15_000_000:
@@ -341,27 +387,31 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 self._handle_api_get(parsed.path, urllib.parse.parse_qs(parsed.query))
             else:
                 self._serve_static(parsed.path)
-        except Exception as e:
-            self._send_json(500, {"error": f"Server error: {str(e)}"})
+        except Exception:
+            logging.exception("Unhandled error in GET %s", self.path)
+            self._send_json(500, {"error": "Internal server error"})
 
     def do_POST(self):
         try:
             self._handle_api_post(urllib.parse.urlparse(self.path).path)
-        except Exception as e:
-            self._send_json(500, {"error": f"Server error: {str(e)}"})
+        except Exception:
+            logging.exception("Unhandled error in POST %s", self.path)
+            self._send_json(500, {"error": "Internal server error"})
 
     def do_PUT(self):
         try:
             self._handle_api_put(urllib.parse.urlparse(self.path).path)
-        except Exception as e:
-            self._send_json(500, {"error": f"Server error: {str(e)}"})
+        except Exception:
+            logging.exception("Unhandled error in PUT %s", self.path)
+            self._send_json(500, {"error": "Internal server error"})
 
     def do_DELETE(self):
         try:
             parsed = urllib.parse.urlparse(self.path)
             self._handle_api_delete(parsed.path, urllib.parse.parse_qs(parsed.query))
-        except Exception as e:
-            self._send_json(500, {"error": f"Server error: {str(e)}"})
+        except Exception:
+            logging.exception("Unhandled error in DELETE %s", self.path)
+            self._send_json(500, {"error": "Internal server error"})
 
     def _serve_static(self, path):
         clean = path.rstrip("/") or "/"
@@ -374,9 +424,29 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         mime_type = mime_type or "application/octet-stream"
         with open(safe_path, "rb") as f:
             data = f.read()
+        etag = f'"{hashlib.md5(data).hexdigest()[:16]}"'
+        inm = (self.headers.get("If-None-Match") or "").strip()
+        if inm == etag or inm == f"W/{etag}":
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "SAMEORIGIN")
+            self.end_headers()
+            return
+        compressible = (
+            mime_type.startswith("text/")
+            or mime_type in ("application/javascript", "text/javascript", "application/json", "image/svg+xml")
+        )
+        use_gzip = compressible and len(data) > 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+        if use_gzip:
+            data = gzip.compress(data, compresslevel=5)
         self.send_response(200)
         ct = f"{mime_type}; charset=utf-8" if mime_type.startswith("text/") or mime_type == "application/javascript" else mime_type
         self.send_header("Content-Type", ct)
+        self.send_header("ETag", etag)
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "SAMEORIGIN")
         if rel_path.endswith((".html", ".css", ".js")):
@@ -401,8 +471,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     return
                 keys = cfg.load_ai_keys()
                 admins = [
-                    {"id": r["id"], "username": r["username"], "password_plain": (r["password_plain"] or "").strip()}
-                    for r in cur.execute("SELECT id, username, COALESCE(password_plain, '') AS password_plain FROM admin ORDER BY id ASC").fetchall()
+                    {"id": r["id"], "username": r["username"]}
+                    for r in cur.execute("SELECT id, username FROM admin ORDER BY id ASC").fetchall()
                 ]
                 sessions_rows = cur.execute("SELECT role, user_json, expires_at FROM sessions ORDER BY expires_at DESC LIMIT 50").fetchall()
                 active_sessions = []
@@ -625,7 +695,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if not stu:
                     self._send_json(404, {"error": "Student not found"})
                     return
-                stu_dict = db.sanitize_student(stu, include_admin_pwd=True)
+                stu_dict = db.sanitize_student(stu)
                 results = [dict(r) for r in cur.execute("SELECT * FROM results WHERE roll_no = ? ORDER BY id DESC", (stu_dict["roll_no"],)).fetchall()]
                 audit_rows = cur.execute(
                     "SELECT id, changed_by, changes_json, changed_at FROM student_audit_logs WHERE student_id = ? ORDER BY id DESC",
@@ -678,15 +748,23 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if not self._require_role(conn, "admin"):
                     return
                 compact = query.get("compact", ["0"])[0] == "1"
+                pag_sql, pag_params = _pagination_clause(query)
                 if compact:
                     rows = cur.execute(
-                        "SELECT id, student_name, roll_no, course, batch FROM students ORDER BY id DESC"
+                        f"SELECT id, student_name, roll_no, course, batch FROM students ORDER BY id DESC{pag_sql}",
+                        pag_params,
                     ).fetchall()
                     self._send_json(200, [dict(r) for r in rows])
                     return
                 search = query.get("q", [""])[0].strip()
+                include_photos = query.get("include_photos", ["1"])[0] != "0"
+                select_cols = (
+                    "s.*"
+                    if include_photos
+                    else "s.id, s.student_name, s.father_name, s.mobile, s.course, s.batch, s.roll_no, s.reg_no, s.password, '' AS photo"
+                )
                 base_sql = (
-                    "SELECT s.*, COALESCE(a.cnt, 0) AS edit_count "
+                    f"SELECT {select_cols}, COALESCE(a.cnt, 0) AS edit_count "
                     "FROM students s "
                     "LEFT JOIN (SELECT student_id, COUNT(*) AS cnt FROM student_audit_logs GROUP BY student_id) a "
                     "ON a.student_id = s.id "
@@ -694,15 +772,15 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if search:
                     like = f"%{search}%"
                     rows = cur.execute(
-                        f"{base_sql} WHERE s.student_name LIKE ? OR s.roll_no LIKE ? OR s.course LIKE ? OR s.mobile LIKE ? ORDER BY s.id DESC",
-                        (like, like, like, like),
+                        f"{base_sql} WHERE s.student_name LIKE ? OR s.roll_no LIKE ? OR s.course LIKE ? OR s.mobile LIKE ? ORDER BY s.id DESC{pag_sql}",
+                        [like, like, like, like] + pag_params,
                     ).fetchall()
                 else:
-                    rows = cur.execute(f"{base_sql} ORDER BY s.id DESC").fetchall()
+                    rows = cur.execute(f"{base_sql} ORDER BY s.id DESC{pag_sql}", pag_params).fetchall()
                 out = []
                 for r in rows:
                     ec = int(r["edit_count"] or 0)
-                    sd = db.sanitize_student(r, include_admin_pwd=True)
+                    sd = db.sanitize_student(r)
                     sd["edit_count"] = ec
                     out.append(sd)
                 self._send_json(200, out)
@@ -738,6 +816,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     return
                 subject = query.get("subject", [""])[0].strip()
                 search = query.get("q", [""])[0].strip()
+                pag_sql, pag_params = _pagination_clause(query)
                 sql = "SELECT * FROM questions WHERE 1=1"
                 params = []
                 if subject and subject != "ALL":
@@ -747,7 +826,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     sql += " AND (question LIKE ? OR option_a LIKE ? OR option_b LIKE ? OR option_c LIKE ? OR option_d LIKE ?)"
                     like = f"%{search}%"
                     params.extend([like, like, like, like, like])
-                sql += " ORDER BY id DESC"
+                sql += f" ORDER BY id DESC{pag_sql}"
+                params.extend(pag_params)
                 rows = cur.execute(sql, params).fetchall()
                 self._send_json(200, [dict(r) for r in rows])
 
@@ -801,11 +881,15 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 sess = self._require_role(conn, "admin", "student")
                 if not sess:
                     return
+                pag_sql, pag_params = _pagination_clause(query)
                 cols = "id, student_name, roll_no, course, subject, total_questions, correct_answers, wrong_answers, not_attempted, total_marks, percentage, result_status, tab_switches, created_at"
                 if sess["role"] == "student":
-                    rows = cur.execute(f"SELECT {cols} FROM results WHERE roll_no = ? ORDER BY id DESC", (sess["user"]["roll_no"],)).fetchall()
+                    rows = cur.execute(
+                        f"SELECT {cols} FROM results WHERE roll_no = ? ORDER BY id DESC{pag_sql}",
+                        [sess["user"]["roll_no"]] + pag_params,
+                    ).fetchall()
                 else:
-                    rows = cur.execute(f"SELECT {cols} FROM results ORDER BY id DESC").fetchall()
+                    rows = cur.execute(f"SELECT {cols} FROM results ORDER BY id DESC{pag_sql}", pag_params).fetchall()
                 self._send_json(200, [dict(r) for r in rows])
 
             elif path == "/api/results/export":
@@ -889,7 +973,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                         "exported_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                         "courses": [r["name"] for r in cur.execute("SELECT name FROM courses ORDER BY name").fetchall()],
                         "subjects": [r["name"] for r in cur.execute("SELECT name FROM subjects ORDER BY name").fetchall()],
-                        "students": [db.sanitize_student(r) for r in cur.execute("SELECT * FROM students ORDER BY id DESC").fetchall()],
+                        "students": [{k: v for k, v in dict(r).items() if k != "password_plain"} for r in cur.execute("SELECT * FROM students ORDER BY id DESC").fetchall()],
                         "questions": [dict(r) for r in cur.execute("SELECT * FROM questions ORDER BY id DESC").fetchall()],
                         "results": [dict(r) for r in cur.execute("SELECT * FROM results ORDER BY id DESC").fetchall()],
                         "settings": {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()},
@@ -921,16 +1005,15 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
     def _handle_api_post(self, path):
         try:
             data = self._read_json()
-        except ValueError as ve:
-            self._send_json(413, {"error": str(ve)})
-            return
         except json.JSONDecodeError:
             self._send_json(400, {"error": "Invalid JSON body"})
+            return
+        except ValueError as ve:
+            self._send_json(413, {"error": str(ve)})
             return
 
         client_ip = self._client_ip()
         raw_ip = self.client_address[0]
-        is_proxied = bool(self.headers.get("X-Forwarded-Proto") or self.headers.get("X-Forwarded-For"))
         conn = db.get_db()
         try:
             cur = conn.cursor()
@@ -980,8 +1063,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if target_id:
                     if new_pwd:
                         cur.execute(
-                            "UPDATE admin SET username = ?, password = ?, password_plain = ? WHERE id = ?",
-                            (new_user, db.hash_password(new_pwd), new_pwd, target_id),
+                            "UPDATE admin SET username = ?, password = ?, password_plain = '' WHERE id = ?",
+                            (new_user, db.hash_password(new_pwd), target_id),
                         )
                     else:
                         cur.execute("UPDATE admin SET username = ? WHERE id = ?", (new_user, target_id))
@@ -995,7 +1078,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if not sess:
                     return
                 tool_name = str(data.get("tool", "Dashboard")).strip()[:60] or "Dashboard"
-                elapsed = max(0, min(120, int(data.get("elapsed_sec") or 0)))
+                elapsed = _safe_int(data.get("elapsed_sec"), default=0, min_v=0, max_v=120)
                 uname = sess["user"].get("username", "admin")
                 sid = (sess.get("token") or "")[:16]
                 now_dt = datetime.now()
@@ -1025,22 +1108,20 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     self._send_json(429, {"error": "Too many login attempts. Please wait 60 seconds."})
                     return
                 host_only_row = cur.execute("SELECT value FROM settings WHERE key = 'admin_host_only'").fetchone()
-                if not is_proxied and host_only_row and host_only_row["value"] == "1" and raw_ip not in ("127.0.0.1", "::1"):
+                if not cfg.IS_CLOUD_ENV and host_only_row and host_only_row["value"] == "1" and raw_ip not in ("127.0.0.1", "::1"):
                     self._send_json(403, {"error": "Admin access is restricted to the Host PC only."})
                     return
                 username = str(data.get("username", "")).strip()
                 password = str(data.get("password", "")).strip()
                 user = cur.execute(
-                    "SELECT id, username, password, COALESCE(password_plain, '') AS password_plain FROM admin WHERE username = ?",
+                    "SELECT id, username, password FROM admin WHERE username = ?",
                     (username,),
                 ).fetchone()
                 if user and db.verify_password(user["password"], password):
                     db.clear_rate_limit(client_ip)
                     stored_pwd = user["password"] or ""
                     if not stored_pwd.startswith(("pbkdf2_sha256$", "sha256$")):
-                        cur.execute("UPDATE admin SET password = ?, password_plain = ? WHERE id = ?", (db.hash_password(password), password, user["id"]))
-                    elif (user["password_plain"] or "") != password:
-                        cur.execute("UPDATE admin SET password_plain = ? WHERE id = ?", (password, user["id"]))
+                        cur.execute("UPDATE admin SET password = ?, password_plain = '' WHERE id = ?", (db.hash_password(password), user["id"]))
                     token = self._create_session(conn, "admin", {"username": user["username"]})
                     db.log_activity(cur, "admin", user["username"], "ADMIN_LOGIN", "Portal", "Admin signed in", client_ip)
                     conn.commit()
@@ -1079,8 +1160,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                         })
                         return
                     cur.execute(
-                        "UPDATE students SET password = ?, password_plain = ? WHERE id = ?",
-                        (db.hash_password(setup_password), setup_password, stu["id"]),
+                        "UPDATE students SET password = ?, password_plain = '' WHERE id = ?",
+                        (db.hash_password(setup_password), stu["id"]),
                     )
                     conn.commit()
                     stu = cur.execute("SELECT * FROM students WHERE id = ?", (stu["id"],)).fetchone()
@@ -1129,8 +1210,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 reg_no = db.generate_next_reg_no(cur)
                 cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
                 cur.execute(
-                    "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(password), password),
+                    "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '')",
+                    (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(password)),
                 )
                 conn.commit()
                 stu = cur.execute("SELECT * FROM students WHERE id = ?", (cur.lastrowid,)).fetchone()
@@ -1151,9 +1232,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json(201, {"ok": True, "name": name})
 
             elif path == "/api/logout":
-                auth = self.headers.get("Authorization", "")
-                if auth.startswith("Bearer "):
-                    tok = auth[7:].strip()
+                tok = self._get_token()
+                if tok:
                     srow = cur.execute("SELECT role, user_json FROM sessions WHERE token = ?", (tok,)).fetchone()
                     if srow and srow["role"] == "admin":
                         try:
@@ -1217,8 +1297,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 pwd_hash = db.hash_password(password) if password else ""
                 cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
                 cur.execute(
-                    "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (name, father, mobile, course, batch, roll_no, reg_no, photo, pwd_hash, password),
+                    "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '')",
+                    (name, father, mobile, course, batch, roll_no, reg_no, photo, pwd_hash),
                 )
                 new_id = cur.lastrowid
                 conn.commit()
@@ -1233,7 +1313,6 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "reg_no": reg_no,
                     "photo": photo,
                     "has_password": bool(password),
-                    "admin_password": password,
                     "edit_count": 0,
                 }
                 self._send_json(201, {"ok": True, "id": new_id, "reg_no": reg_no, "student": student_obj})
@@ -1257,15 +1336,12 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     ob = str(item.get("option_b", "")).strip()
                     oc = str(item.get("option_c", "")).strip()
                     od = str(item.get("option_d", "")).strip()
-                    ans = str(item.get("correct_answer", "")).strip()
-                    if ans in ("A", "B", "C", "D"):
-                        ans = f"Option {ans}"
-                    try:
-                        mks = max(1, int(item.get("marks") or 1))
-                    except (TypeError, ValueError):
-                        mks = 1
+                    ans = _canonical_correct_answer(item.get("correct_answer", ""), {
+                        "option_a": oa, "option_b": ob, "option_c": oc, "option_d": od
+                    })
+                    mks = _safe_int(item.get("marks"), default=1, min_v=1)
                     q_key = (subj, db.normalize_q_key(q_txt))
-                    if all([subj, q_txt, oa, ob, oc, od, ans]) and q_key not in existing_keys:
+                    if all([subj, q_txt, oa, ob, oc, od]) and ans in ("Option A", "Option B", "Option C", "Option D") and q_key not in existing_keys:
                         existing_keys.add(q_key)
                         cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (subj,))
                         cur.execute(
@@ -1285,9 +1361,12 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if not ids:
                     self._send_json(400, {"error": "No question IDs selected."})
                     return
-                placeholders = ",".join("?" for _ in ids)
-                cur.execute(f"DELETE FROM questions WHERE id IN ({placeholders})", ids)
-                deleted = cur.rowcount
+                deleted = 0
+                for i in range(0, len(ids), 500):
+                    chunk = ids[i : i + 500]
+                    placeholders = ",".join("?" for _ in chunk)
+                    cur.execute(f"DELETE FROM questions WHERE id IN ({placeholders})", chunk)
+                    deleted += cur.rowcount
                 conn.commit()
                 self._send_json(200, {"ok": True, "deleted": deleted})
 
@@ -1303,7 +1382,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 correct_answer = _canonical_correct_answer(data.get("correct_answer", ""), {
                     "option_a": option_a, "option_b": option_b, "option_c": option_c, "option_d": option_d
                 })
-                marks = max(1, int(data.get("marks") or 1))
+                marks = _safe_int(data.get("marks"), default=1, min_v=1)
                 if not all([subject, question, option_a, option_b, option_c, option_d, correct_answer]):
                     self._send_json(400, {"error": "All question fields are required."})
                     return
@@ -1333,18 +1412,21 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     return
                 reader = csv.DictReader(io.StringIO(csv_text))
                 inserted, skipped = 0, 0
+                existing_keys = {
+                    (r["subject"], db.normalize_q_key(r["question"]))
+                    for r in cur.execute("SELECT subject, question FROM questions").fetchall()
+                }
                 for row in reader:
                     norm = {k.strip().lower(): (v or "").strip() for k, v in row.items() if k}
                     subj, q_txt = norm.get("subject", ""), norm.get("question", "")
                     a, b, c, d = norm.get("option_a", ""), norm.get("option_b", ""), norm.get("option_c", ""), norm.get("option_d", "")
-                    ans = norm.get("correct_answer", "")
-                    if ans in ("A", "B", "C", "D"):
-                        ans = f"Option {ans}"
-                    try:
-                        mks = max(1, int(norm.get("marks") or 1))
-                    except ValueError:
-                        mks = 1
-                    if all([subj, q_txt, a, b, c, d, ans]):
+                    ans = _canonical_correct_answer(norm.get("correct_answer", ""), {
+                        "option_a": a, "option_b": b, "option_c": c, "option_d": d
+                    })
+                    mks = _safe_int(norm.get("marks"), default=1, min_v=1)
+                    q_key = (subj, db.normalize_q_key(q_txt))
+                    if all([subj, q_txt, a, b, c, d]) and ans in ("Option A", "Option B", "Option C", "Option D") and q_key not in existing_keys:
+                        existing_keys.add(q_key)
                         cur.execute("INSERT OR IGNORE INTO subjects (name) VALUES (?)", (subj,))
                         cur.execute(
                             "INSERT INTO questions (subject, question, option_a, option_b, option_c, option_d, correct_answer, marks) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -1385,7 +1467,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 groq_model = str(data.get("groq_model", "qwen/qwen3.8-27b")).strip()
                 subject = str(data.get("subject", "Computer Fundamentals")).strip()
                 auto_count = bool(data.get("auto_count"))
-                count = 35 if auto_count else min(30, max(1, int(data.get("count") or 5)))
+                count = 35 if auto_count else _safe_int(data.get("count"), default=5, min_v=1, max_v=30)
                 difficulty = str(data.get("difficulty", "Medium")).strip()
                 language = str(data.get("language", "en")).strip().lower()
                 prompt_text = str(data.get("prompt", "")).strip()
@@ -1462,7 +1544,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 subject = str(data.get("subject", "")).strip()
                 answers = data.get("answers", {})
                 attempt_id = str(data.get("attempt_id", "")).strip()
-                tab_switches = int(data.get("tab_switches") or 0)
+                tab_switches = _safe_int(data.get("tab_switches"), default=0, min_v=0)
 
                 if attempt_id:
                     att = cur.execute("SELECT * FROM exam_attempts WHERE attempt_id = ?", (attempt_id,)).fetchone()
@@ -1476,17 +1558,31 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     if not att or (not same_session and not same_student_roll):
                         self._send_json(400, {"error": "Invalid exam attempt."})
                         return
-                    if att["submitted"]:
+                    if sess["role"] == "student":
+                        dur_row = cur.execute("SELECT value FROM settings WHERE key = 'exam_duration_minutes'").fetchone()
+                        dur_min = _safe_int(dur_row["value"] if dur_row else 60, default=60, min_v=1, max_v=300)
+                        try:
+                            started_dt = datetime.strptime(str(att["started_at"]), "%Y-%m-%d %H:%M:%S")
+                            if datetime.now() > started_dt + timedelta(minutes=dur_min, seconds=120):
+                                self._send_json(400, {"error": "Exam time limit exceeded (submission window expired)."})
+                                return
+                        except (TypeError, ValueError):
+                            pass
+                    cur.execute("UPDATE exam_attempts SET submitted = 1 WHERE attempt_id = ? AND submitted = 0", (attempt_id,))
+                    if cur.rowcount != 1:
                         self._send_json(409, {"error": "This exam attempt has already been submitted."})
                         return
-                    question_ids = json.loads(att["question_ids_json"])
-                    cur.execute("UPDATE exam_attempts SET submitted = 1 WHERE attempt_id = ?", (attempt_id,))
+                    subject = (att["subject"] or subject or "ALL").strip()
+                    raw_question_ids = json.loads(att["question_ids_json"])
                 elif sess["role"] == "student":
                     self._send_json(400, {"error": "Missing exam attempt token."})
                     return
                 else:
-                    question_ids = data.get("question_ids", [])
+                    raw_question_ids = data.get("question_ids", [])
+                    if not isinstance(raw_question_ids, list):
+                        raw_question_ids = []
 
+                question_ids = [qid for qid in (_safe_int(x, default=0) for x in raw_question_ids) if qid > 0]
                 if not question_ids:
                     self._send_json(400, {"error": "No questions in exam submission."})
                     return
@@ -1501,12 +1597,14 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 neg_marking = float(neg_row["value"]) if neg_row else 0.0
 
                 correct_count, wrong_count, not_attempted = 0, 0, 0
+                skipped_deleted_questions = 0
                 total_marks, max_marks = 0.0, 0
                 review = []
 
-                for qid_raw in question_ids:
-                    q = row_map.get(int(qid_raw))
+                for qid_int in question_ids:
+                    q = row_map.get(qid_int)
                     if not q:
+                        skipped_deleted_questions += 1
                         continue
                     qid = str(q["id"])
                     q_marks = q["marks"] or 1
@@ -1573,6 +1671,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "percentage": percentage,
                     "result_status": result_status,
                     "tab_switches": tab_switches,
+                    "skipped_deleted_questions": skipped_deleted_questions,
                     "created_at": created_at,
                     "review": review,
                 })
@@ -1600,6 +1699,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 return
             try:
                 data = self._read_json()
+            except json.JSONDecodeError:
+                self._send_json(400, {"error": "Invalid JSON body"})
+                return
             except ValueError as ve:
                 self._send_json(413, {"error": str(ve)})
                 return
@@ -1642,8 +1744,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
                 if password:
                     cur.execute(
-                        "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, reg_no=?, photo=?, password=?, password_plain=? WHERE id=?",
-                        (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(password), password, student_id),
+                        "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, reg_no=?, photo=?, password=?, password_plain='' WHERE id=?",
+                        (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(password), student_id),
                     )
                 else:
                     cur.execute(
@@ -1657,10 +1759,10 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "WHERE s.id = ?",
                     (student_id,),
                 ).fetchone()
-                sd = db.sanitize_student(updated_row, include_admin_pwd=True) if updated_row else {
+                sd = db.sanitize_student(updated_row) if updated_row else {
                     "id": student_id, "student_name": name, "father_name": father, "mobile": mobile,
                     "course": course, "batch": batch, "roll_no": roll_no, "reg_no": reg_no, "photo": photo,
-                    "has_password": bool(password), "admin_password": password, "edit_count": 0,
+                    "has_password": bool(password), "edit_count": 0,
                 }
                 if updated_row:
                     sd["edit_count"] = int(updated_row["edit_count"] or 0)
@@ -1728,18 +1830,19 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 })
 
             elif path == "/api/settings":
+                new_password = str(data.get("new_password", "")).strip()
                 changing_ai_keys = any([
                     data.get("remove_gemini_key"),
                     data.get("remove_groq_key"),
                     str(data.get("gemini_api_key", "")).strip(),
                     str(data.get("groq_api_key", "")).strip(),
                 ])
-                if changing_ai_keys:
+                if changing_ai_keys or new_password:
                     adm_user = str(data.get("admin_username", "")).strip()
                     adm_pass = str(data.get("admin_password", "")).strip()
                     user_row = cur.execute("SELECT password FROM admin WHERE username = ?", (adm_user,)).fetchone()
                     if not user_row or not db.verify_password(user_row["password"], adm_pass):
-                        self._send_json(401, {"error": "Admin username and password required to change or remove API keys."})
+                        self._send_json(401, {"error": "Admin username and current password are required to change API keys or admin password."})
                         return
 
                 try:
@@ -1773,21 +1876,24 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     if key in data:
                         cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (key, str(data[key]).strip()))
 
-                keys = cfg.load_ai_keys()
-                if data.get("remove_gemini_key"):
-                    keys["gemini_api_key"] = ""
-                elif str(data.get("gemini_api_key", "")).strip():
-                    keys["gemini_api_key"] = str(data["gemini_api_key"]).strip()
+                if changing_ai_keys:
+                    keys = cfg.load_ai_keys()
+                    if data.get("remove_gemini_key"):
+                        keys["gemini_api_key"] = ""
+                    elif str(data.get("gemini_api_key", "")).strip():
+                        keys["gemini_api_key"] = str(data["gemini_api_key"]).strip()
 
-                if data.get("remove_groq_key"):
-                    keys["groq_api_key"] = ""
-                elif str(data.get("groq_api_key", "")).strip():
-                    keys["groq_api_key"] = str(data["groq_api_key"]).strip()
-                cfg.save_ai_keys(keys)
+                    if data.get("remove_groq_key"):
+                        keys["groq_api_key"] = ""
+                    elif str(data.get("groq_api_key", "")).strip():
+                        keys["groq_api_key"] = str(data["groq_api_key"]).strip()
+                    if not cfg.save_ai_keys(keys):
+                        conn.rollback()
+                        self._send_json(503, {"error": "Cannot save AI keys on a read-only filesystem. Please set GEMINI_API_KEY / GROQ_API_KEY in your hosting environment variables."})
+                        return
 
-                new_password = str(data.get("new_password", "")).strip()
                 if new_password:
-                    cur.execute("UPDATE admin SET password = ?, password_plain = ? WHERE username = ?", (db.hash_password(new_password), new_password, sess["user"]["username"]))
+                    cur.execute("UPDATE admin SET password = ?, password_plain = '' WHERE username = ?", (db.hash_password(new_password), sess["user"]["username"]))
                 db.log_activity(cur, "admin", sess["user"].get("username", "admin"), "SETTINGS_UPDATE", "Settings", "Updated institute/exam settings" + (" + admin password" if new_password else ""), client_ip)
                 conn.commit()
                 self._send_json(200, {"ok": True})
@@ -1813,7 +1919,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     if log_id:
                         cur.execute("DELETE FROM dev_activity_logs WHERE id = ?", (log_id,))
                     elif older_days:
-                        cutoff = (datetime.now() - timedelta(days=max(1, int(older_days)))).strftime("%Y-%m-%d %H:%M:%S")
+                        cutoff = (datetime.now() - timedelta(days=_safe_int(older_days, default=1, min_v=1))).strftime("%Y-%m-%d %H:%M:%S")
                         cur.execute("DELETE FROM dev_activity_logs WHERE created_at < ?", (cutoff,))
                     else:
                         cur.execute("DELETE FROM dev_activity_logs")
@@ -1826,7 +1932,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     if tid:
                         cur.execute("DELETE FROM admin_time_logs WHERE id = ?", (tid,))
                     elif older_days:
-                        cutoff_day = (datetime.now() - timedelta(days=max(1, int(older_days)))).strftime("%Y-%m-%d")
+                        cutoff_day = (datetime.now() - timedelta(days=_safe_int(older_days, default=1, min_v=1))).strftime("%Y-%m-%d")
                         cur.execute("DELETE FROM admin_time_logs WHERE day_key < ?", (cutoff_day,))
                     else:
                         cur.execute("DELETE FROM admin_time_logs")
