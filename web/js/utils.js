@@ -71,7 +71,7 @@ export async function copyToClipboard(text) {
 
 const _memApiCache = new Map(); // url -> { data, ts }
 const _inflightGets = new Map(); // url -> Promise
-const _SWR_STORE_PREFIX = "dt_swr:";
+const _SWR_STORE_PREFIX = "dt_swr2:";
 const _PERSIST_PREFIXES = [
   "/api/dashboard",
   "/api/subjects",
@@ -286,7 +286,17 @@ export async function api(url, options = {}) {
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await fetch(url, { ...options, headers, signal: ctrl.signal });
-      const data = await res.json().catch(() => ({}));
+      const rawText = await res.text();
+      let data = {};
+      let parseOk = true;
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          data = {};
+          parseOk = false;
+        }
+      }
       if (!res.ok) {
         // Only log out on genuine session 401s matching the active online token (never on password-confirm modals or stale requests)
         const isPasswordConfirmEndpoint = url.includes("/api/ai-keys/reveal") || (url === "/api/settings" && method === "PUT") || url.includes("/api/logout");
@@ -296,7 +306,7 @@ export async function api(url, options = {}) {
         throw new Error(data.error || `Request failed (${res.status})`);
       }
       if (method === "GET") {
-        if (!url.includes("issue=1")) {
+        if (!url.includes("issue=1") && parseOk && rawText) {
           setCachedApi(url, data);
         }
       } else if (!options.skipCacheInvalidate) {

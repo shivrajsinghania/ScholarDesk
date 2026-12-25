@@ -327,11 +327,9 @@ function enterSession() {
     Promise.all([refreshSubjects(), switchView(startView, { pushHash: false })]).catch(() => {});
     setTimeout(() => {
       if (state.exam.timerId) return;
-      prefetchApi("/api/students", 60_000);
       prefetchApi("/api/students?compact=1", 45_000);
-      prefetchApi("/api/settings", 60_000);
       prefetchApi("/api/results", 45_000);
-    }, 300);
+    }, 600);
   }
 }
 
@@ -1838,7 +1836,7 @@ function renderResultsView(filter = "") {
 
 async function loadResults(filter = "", navSeq = null) {
   await fetchSWR("/api/results", (list) => {
-    state.results = list;
+    state.results = Array.isArray(list) ? list : [];
     renderResultsView(filter);
   }, {
     freshMs: 25_000,
@@ -1904,7 +1902,7 @@ function renderCertEligibleList(preselectId = null) {
 
 async function loadCertificates(preselectId = null, navSeq = null) {
   await fetchSWR("/api/results", (results) => {
-    state.results = results;
+    state.results = Array.isArray(results) ? results : [];
     renderCertEligibleList(preselectId || state.activeCertResult?.id || null);
   }, {
     freshMs: 25_000,
