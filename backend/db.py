@@ -360,8 +360,9 @@ def get_db():
             _WARM_PG_CONN = None
         if raw is not None and not raw.closed and not getattr(raw, "broken", False):
             age = time.time() - ts
-            # Reuse warm connection safely within 50s to avoid repeated SSL/Postgres handshakes on Neon.
-            if age < 50.0:
+            # Reuse warm connection safely within 12s; Neon pooler drops idle conns fast,
+            # so discard older sockets immediately instead of risking a hanging query.
+            if age < 12.0:
                 return PgConnWrapper(raw)
             try:
                 raw.close()

@@ -44,6 +44,8 @@ const VIEW_META = {
 /* ---------------- NAVIGATION & SHELLS ---------------- */
 let _viewNavSeq = 0;
 let _activeViewName = "dashboard";
+let _reviewModalSeq = 0;
+let _profileModalSeq = 0;
 
 function renderTableSkeleton(tbodyEl, cols = 6, rows = 4) {
   if (!tbodyEl) return;
@@ -72,6 +74,8 @@ async function switchView(viewName, { pushHash = true } = {}) {
     return;
   }
   const seq = ++_viewNavSeq;
+  _reviewModalSeq++;
+  _profileModalSeq++;
   _activeViewName = viewName;
   let activeNavBtn = null;
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
@@ -816,6 +820,7 @@ function renderAdminIdCard() {
 }
 
 async function openAdminStudentProfile(studentId) {
+  const mySeq = ++_profileModalSeq;
   const cachedStu = state.students.find((x) => Number(x.id) === Number(studentId));
   if (cachedStu) {
     state.activeProfileStudent = cachedStu;
@@ -843,7 +848,9 @@ async function openAdminStudentProfile(studentId) {
     openModal("student-profile-modal");
   }
 
-  const data = await api(`/api/students/${studentId}/profile`);
+  const data = await api(`/api/students/${studentId}/profile`, { freshMs: 30_000, silent: Boolean(cachedStu) });
+  if (mySeq !== _profileModalSeq) return;
+  if (cachedStu && $("student-profile-modal")?.classList.contains("hidden")) return;
   const s = data.student;
   state.activeProfileStudent = s;
   const hasCustom = Boolean(getStudentCustomSig(s.roll_no));
@@ -1908,11 +1915,33 @@ async function submitExam(skipConfirm = false) {
 
 /* ---------------- RESULTS & REVIEW MODAL ---------------- */
 async function openReviewModal(resultId) {
-  const data = await api(`/api/results/${resultId}`);
-  $("review-modal-title").textContent = `${data.student_name} — ${data.percentage}% (${data.result_status})`;
-  $("review-modal-sub").textContent = `Roll: ${data.roll_no} • ${data.course} • ${data.subject} • Tab Switches: ${data.tab_switches || 0}`;
-  $("review-modal-body").innerHTML = renderReviewHtml(data.review);
+  const mySeq = ++_reviewModalSeq;
+  const cachedSummary = (state.results || []).find((r) => Number(r.id) === Number(resultId));
+  if (cachedSummary) {
+    $("review-modal-title").textContent = `${cachedSummary.student_name} — ${cachedSummary.percentage}% (${cachedSummary.result_status})`;
+    $("review-modal-sub").textContent = `Roll: ${cachedSummary.roll_no} • ${cachedSummary.course} • ${cachedSummary.subject} • Tab Switches: ${cachedSummary.tab_switches || 0}`;
+  } else {
+    $("review-modal-title").textContent = "Answer Sheet Review";
+    $("review-modal-sub").textContent = "Loading answer sheet...";
+  }
+  $("review-modal-body").innerHTML = `
+    <div class="stack-sm" style="padding:0.5rem 0;">
+      <span class="skeleton-line" style="width:100%;height:54px;border-radius:10px;"></span>
+      <span class="skeleton-line" style="width:100%;height:54px;border-radius:10px;"></span>
+      <span class="skeleton-line" style="width:100%;height:54px;border-radius:10px;"></span>
+    </div>
+  `;
   openModal("review-modal");
+  try {
+    const data = await api(`/api/results/${resultId}`, { freshMs: 300_000, silent: true });
+    if (mySeq !== _reviewModalSeq || $("review-modal")?.classList.contains("hidden")) return;
+    $("review-modal-title").textContent = `${data.student_name} — ${data.percentage}% (${data.result_status})`;
+    $("review-modal-sub").textContent = `Roll: ${data.roll_no} • ${data.course} • ${data.subject} • Tab Switches: ${data.tab_switches || 0}`;
+    $("review-modal-body").innerHTML = renderReviewHtml(data.review);
+  } catch (err) {
+    if (mySeq !== _reviewModalSeq || $("review-modal")?.classList.contains("hidden")) return;
+    $("review-modal-body").innerHTML = `<div class="empty-state">${escapeHtml(err?.message || "Could not load answer sheet. Please try again.")}</div>`;
+  }
 }
 
 function renderResultsView(filter = "") {
