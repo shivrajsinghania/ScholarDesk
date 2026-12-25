@@ -214,7 +214,7 @@ export async function fetchSWR(url, onData, options = {}) {
     }
   }
 
-  // Never flash skeleton/loading overlays; fetch silently and emit fresh data when ready.
+  if (onLoading && !isStale()) onLoading();
   const netData = await api(url, { silent: true });
   emit(netData);
   return netData;

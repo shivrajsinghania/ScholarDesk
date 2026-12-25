@@ -43,7 +43,13 @@ const VIEW_META = {
 let _viewNavSeq = 0;
 let _activeViewName = "dashboard";
 
-function renderTableSkeleton(_tbodyEl, _cols = 6, _rows = 4) {}
+function renderTableSkeleton(tbodyEl, cols = 6, rows = 4) {
+  if (!tbodyEl) return;
+  const widths = ["68%", "48%", "58%", "52%", "44%", "62%", "40%", "55%"];
+  tbodyEl.innerHTML = Array.from({ length: rows }).map(() => `
+    <tr>${Array.from({ length: cols }).map((_, i) => `<td><span class="skeleton-line" style="width:${widths[i % widths.length]}"></span></td>`).join("")}</tr>
+  `).join("");
+}
 
 const ADMIN_VIEWS = new Set(Object.keys(VIEW_META));
 const STUDENT_TABS = new Set(["exam", "results", "profile"]);
@@ -321,9 +327,11 @@ function enterSession() {
     Promise.all([refreshSubjects(), switchView(startView, { pushHash: false })]).catch(() => {});
     setTimeout(() => {
       if (state.exam.timerId) return;
+      prefetchApi("/api/students", 60_000);
       prefetchApi("/api/students?compact=1", 45_000);
+      prefetchApi("/api/settings", 60_000);
       prefetchApi("/api/results", 45_000);
-    }, 600);
+    }, 300);
   }
 }
 
@@ -738,7 +746,10 @@ async function openAdminStudentProfile(studentId) {
           <p class="muted small">Father's Name: ${escapeHtml(cachedStu.father_name)} ${cachedStu.batch ? `&bull; Batch: ${escapeHtml(cachedStu.batch)}` : ""} &bull; Password: <code>${escapeHtml(cachedStu.admin_password || (cachedStu.has_password ? "Set (edit to view)" : "Not set"))}</code></p>
         </div>
       </div>
-      <div id="admin-profile-history-placeholder"></div>
+      <div class="stack-sm" style="padding:0.75rem 0;">
+        <span class="skeleton-line" style="width:100%;height:38px;border-radius:8px;"></span>
+        <span class="skeleton-line" style="width:100%;height:38px;border-radius:8px;"></span>
+      </div>
     `;
     renderAdminIdCard();
     switchAdminProfileTab("profile");
@@ -3601,15 +3612,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (mode === "both" && front && back) {
       const container = document.createElement("div");
       container.style.width = "100%";
+      const isNewFront = front.classList.contains("is-new-cert-active");
+      const isNewBack = back.classList.contains("is-new-cert-active");
       const p1 = document.createElement("div");
-      p1.className = "cert-print-page";
+      p1.className = isNewFront ? "cert-print-page is-new-cert-page" : "cert-print-page";
       p1.appendChild(prepCert(front));
       const p2 = document.createElement("div");
-      p2.className = "cert-print-page";
+      p2.className = isNewBack ? "cert-print-page is-new-cert-page" : "cert-print-page";
       p2.appendChild(prepCert(back));
       container.appendChild(p1);
       container.appendChild(p2);
-      const bothRule = front.classList.contains("is-new-cert-active") ? "size: A4 landscape; margin: 0;" : "size: A4 landscape; margin: 6mm;";
+      const bothRule = isNewFront ? "size: A4 landscape; margin: 0;" : "size: A4 landscape; margin: 5mm;";
       printIntoSandbox(container, "print-mode-cert", bothRule);
       return;
     }
@@ -3935,32 +3948,40 @@ document.addEventListener("DOMContentLoaded", async () => {
         .hidden { display: none !important; }
       `;
 
+      const safeCss = cssText.replace(/<\/style>/gi, "").replace(/\]\]>/g, "]]]]><![CDATA[>");
       const xhtml = new XMLSerializer().serializeToString(clone);
       const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="${exportW}" height="${exportH}" viewBox="0 0 ${exportW} ${exportH}">
         <foreignObject x="0" y="0" width="100%" height="100%">
-          <div xmlns="http://www.w3.org/1999/xhtml" style="width:${exportW}px;height:${exportH}px;margin:0;padding:0;overflow:hidden;font-family:${computedRootFont};">
-            <style>${cssText.replace(/<\/style>/gi, "")}</style>
+          <div xmlns="http://www.w3.org/1999/xhtml" style="width:${exportW}px;height:${exportH}px;margin:0;padding:0;overflow:hidden;font-family:${computedRootFont.replace(/"/g, "'")};">
+            <style><![CDATA[${safeCss}]]></style>
             ${xhtml}
           </div>
         </foreignObject>
       </svg>`;
 
-      const svgDataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgString);
+      const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+      const svgObjectUrl = URL.createObjectURL(svgBlob);
       const canvas = document.createElement("canvas");
       canvas.width = exportW * scale;
       canvas.height = exportH * scale;
       const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.scale(scale, scale);
 
-      await new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => {
-          ctx.drawImage(img, 0, 0, exportW, exportH);
-          resolve();
-        };
-        img.onerror = (err) => reject(err);
-        img.src = svgDataUrl;
-      });
+      try {
+        await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => {
+            ctx.drawImage(img, 0, 0, exportW, exportH);
+            resolve();
+          };
+          img.onerror = (err) => reject(err);
+          img.src = svgObjectUrl;
+        });
+      } finally {
+        URL.revokeObjectURL(svgObjectUrl);
+      }
 
       const safeName = (res.student_name || "Certificate").replace(/[^a-z0-9]+/gi, "_");
       const filename = `${safeName}_Certificate.png`;
@@ -3968,9 +3989,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       const a = document.createElement("a");
       a.href = dataUrl;
       a.download = filename;
+      document.body.appendChild(a);
       a.click();
+      a.remove();
       showToast("Certificate downloaded as PNG!", "success");
     } catch (err) {
+      console.error("Certificate PNG export failed:", err);
       showToast("Could not export PNG. Try Print / PDF instead.", "error");
     } finally {
       if (btn) btn.disabled = false;

@@ -95,8 +95,7 @@ html, body {
   background: var(--text-muted);
 }
 
-.top-loading-bar,
-.skeleton-line {
+.top-loading-bar {
   display: none !important;
   animation: none !important;
 }

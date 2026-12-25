@@ -325,13 +325,21 @@
 
 @media print {
   #print-sandbox.print-mode-cert .cert-print-page {
-    width: 297mm !important;
-    height: 210mm !important;
-    margin: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: 194mm !important;
+    margin: 0 auto !important;
     padding: 0 !important;
     overflow: hidden !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
     page-break-after: always !important;
     break-after: page !important;
+  }
+  #print-sandbox.print-mode-cert .cert-print-page.is-new-cert-page {
+    width: 297mm !important;
+    height: 208.5mm !important;
+    max-height: 208.5mm !important;
   }
   #print-sandbox.print-mode-cert .cert-print-page:last-child {
     page-break-after: auto !important;
@@ -341,8 +349,8 @@
     display: block !important;
     width: 297mm !important;
     max-width: 297mm !important;
-    height: 210mm !important;
-    min-height: 210mm !important;
+    height: 208.5mm !important;
+    min-height: 208.5mm !important;
     margin: 0 !important;
     padding: 0 !important;
     border: none !important;
@@ -352,7 +360,7 @@
   }
   #print-sandbox.print-mode-cert .dt-new-cert-mount {
     width: 297mm !important;
-    height: 210mm !important;
+    height: 208.5mm !important;
     margin: 0 !important;
     padding: 0 !important;
   }
