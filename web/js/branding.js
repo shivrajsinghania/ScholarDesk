@@ -93,7 +93,7 @@ export function applyGlobalBranding(b = {}) {
   if ($("sidebar-subtitle")) $("sidebar-subtitle").textContent = subLabel;
   if ($("stu-shell-title")) $("stu-shell-title").textContent = instName;
   if ($("admin-gate-title")) $("admin-gate-title").textContent = instName;
-  document.title = instName;
+  document.title = (!instName || instName.toUpperCase() === "DIGITAL TECH") ? "Digital Tech MCQ" : instName;
 
   if ($("cert-institute")) $("cert-institute").textContent = split.main;
   if ($("cert-institute-sub")) $("cert-institute-sub").textContent = subLabel;

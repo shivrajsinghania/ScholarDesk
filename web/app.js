@@ -23,6 +23,8 @@ import {
 } from "./js/signature.js";
 import { openStudentExportStudio, openQuestionExportStudio } from "./js/export-studio.js";
 import { initModalSwipeGestures } from "./js/mobile-gestures.js";
+import { initCustomSelects } from "./js/custom-select.js";
+import { initAppUpdater } from "./js/app-updater.js";
 import { CERT_CANVAS_PALETTES, CERT_TEMPLATE_META, getCertArtworkSvg, normalizeCertTemplate } from "./js/cert-templates.js";
 import { isNewCertTemplate, isPortraitCertTemplate, renderNewCertFrontHtml, fitNewCertScale } from "./js/cert-new-templates.js";
 
@@ -2280,6 +2282,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
   }
   initTheme();
+  initCustomSelects();
+  initAppUpdater();
   initModalSwipeGestures();
   initHiddenDevVault();
 

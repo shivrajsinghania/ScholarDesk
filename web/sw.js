@@ -1,4 +1,4 @@
-const CACHE_NAME = "digital-tech-pwa-v34";
+const CACHE_NAME = "digital-tech-pwa-v35";
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -50,6 +50,8 @@ const CORE_ASSETS = [
   "/js/export-studio.js",
   "/js/math-format.js",
   "/js/mobile-gestures.js",
+  "/js/custom-select.js",
+  "/js/app-updater.js",
   "/js/signature.js",
   "/js/utils.js"
 ];

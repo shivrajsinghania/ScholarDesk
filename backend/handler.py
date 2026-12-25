@@ -487,7 +487,23 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
     # ---------------- API GET ----------------
     def _handle_api_get(self, path, query):
         if path == "/api/health":
-            self._send_json(200, {"ok": True, "service": "digital-tech"})
+            build_id = (
+                os.environ.get("VERCEL_GIT_COMMIT_SHA", "")[:8]
+                or os.environ.get("VERCEL_DEPLOYMENT_ID", "")[:12]
+                or ""
+            ).strip()
+            if not build_id:
+                try:
+                    mtimes = [
+                        int(os.path.getmtime(os.path.join(cfg.WEB_DIR, fn)))
+                        for fn in ("index.html", "app.js", "styles.css")
+                        if os.path.isfile(os.path.join(cfg.WEB_DIR, fn))
+                    ]
+                    build_id = f"local-{max(mtimes) if mtimes else 0}"
+                except Exception:
+                    build_id = "local"
+            commit_msg = os.environ.get("VERCEL_GIT_COMMIT_MESSAGE", "").strip().splitlines()[0][:80] if os.environ.get("VERCEL_GIT_COMMIT_MESSAGE", "").strip() else ""
+            self._send_json(200, {"ok": True, "service": "digital-tech", "build_id": build_id, "commit_msg": commit_msg})
             return
         conn = db.get_db()
         try:
