@@ -181,6 +181,8 @@ def _replace_qmarks_outside_quotes(sql):
             in_quote = not in_quote
         elif ch == "?" and not in_quote:
             out.append("%s")
+        elif ch == "%":
+            out.append("%%")
         else:
             out.append(ch)
         i += 1
@@ -254,7 +256,7 @@ class PgCursorWrapper:
     def execute(self, sql, params=None):
         pg_sql, needs_id = _translate_sql_pg(sql)
         try:
-            if params is not None:
+            if params:
                 self._cur.execute(pg_sql, tuple(params))
             else:
                 self._cur.execute(pg_sql)

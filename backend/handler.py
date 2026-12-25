@@ -821,9 +821,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 search = query.get("q", [""])[0].strip()
                 include_photos = query.get("include_photos", ["1"])[0] != "0"
                 select_cols = (
-                    "s.*, CASE WHEN s.photo IS NOT NULL AND s.photo LIKE 'data:image/%' THEN 1 ELSE 0 END AS has_photo"
+                    "s.*, CASE WHEN s.photo IS NOT NULL AND SUBSTR(s.photo, 1, 11) = 'data:image/' THEN 1 ELSE 0 END AS has_photo"
                     if include_photos
-                    else "s.id, s.student_name, s.father_name, s.mobile, s.course, s.batch, s.roll_no, s.reg_no, s.password, '' AS photo, CASE WHEN s.photo IS NOT NULL AND s.photo LIKE 'data:image/%' THEN 1 ELSE 0 END AS has_photo"
+                    else "s.id, s.student_name, s.father_name, s.mobile, s.course, s.batch, s.roll_no, s.reg_no, s.password, '' AS photo, CASE WHEN s.photo IS NOT NULL AND SUBSTR(s.photo, 1, 11) = 'data:image/' THEN 1 ELSE 0 END AS has_photo"
                 )
                 base_sql = (
                     f"SELECT {select_cols}, COALESCE(a.cnt, 0) AS edit_count "
