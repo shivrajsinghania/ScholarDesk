@@ -17,9 +17,15 @@ import zipfile
 from datetime import datetime, timedelta
 from xml.sax.saxutils import escape as xml_escape
 
+import time
 import backend.ai_engine as ai_engine
 import backend.config as cfg
 import backend.db as db
+
+_SESSION_CACHE = {}  # token -> (session_dict, expires_at_str, cached_monotonic)
+_SESSION_CACHE_LOCK = threading.Lock()
+_SESSION_CACHE_TTL = 60.0
+_DEFAULT_ADMIN_HASH_CACHE = {"hash": None, "is_default": False}
 
 
 def _col_letter(idx):
@@ -330,18 +336,39 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             return auth[7:].strip()
         return ""
 
+    def _evict_session_cache(self, token):
+        if not token:
+            return
+        with _SESSION_CACHE_LOCK:
+            _SESSION_CACHE.pop(token, None)
+
     def _get_session(self, conn):
         token = self._get_token()
         if not token:
             return None
+        now_mono = time.monotonic()
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        with _SESSION_CACHE_LOCK:
+            cached = _SESSION_CACHE.get(token)
+            if cached is not None:
+                sess_obj, exp_str, ts = cached
+                if (now_mono - ts) < _SESSION_CACHE_TTL and exp_str >= now_str:
+                    return sess_obj
+                _SESSION_CACHE.pop(token, None)
         row = conn.execute("SELECT * FROM sessions WHERE token = ?", (token,)).fetchone()
         if not row:
             return None
-        if row["expires_at"] < datetime.now().strftime("%Y-%m-%d %H:%M:%S"):
+        if row["expires_at"] < now_str:
             conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
             conn.commit()
+            self._evict_session_cache(token)
             return None
-        return {"token": token, "role": row["role"], "user": json.loads(row["user_json"])}
+        sess_obj = {"token": token, "role": row["role"], "user": json.loads(row["user_json"])}
+        with _SESSION_CACHE_LOCK:
+            if len(_SESSION_CACHE) > 200:
+                _SESSION_CACHE.clear()
+            _SESSION_CACHE[token] = (sess_obj, row["expires_at"], now_mono)
+        return sess_obj
 
     def _require_role(self, conn, *allowed_roles):
         sess = self._get_session(conn)
@@ -532,7 +559,13 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
             if path == "/api/branding":
                 settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()}
                 adm_row = cur.execute("SELECT password FROM admin WHERE username = 'admin'").fetchone()
-                is_default_admin = bool(adm_row and db.verify_password(adm_row["password"], "1234"))
+                adm_hash = adm_row["password"] if adm_row else ""
+                if adm_hash and _DEFAULT_ADMIN_HASH_CACHE["hash"] == adm_hash:
+                    is_default_admin = _DEFAULT_ADMIN_HASH_CACHE["is_default"]
+                else:
+                    is_default_admin = bool(adm_hash and db.verify_password(adm_hash, "1234"))
+                    _DEFAULT_ADMIN_HASH_CACHE["hash"] = adm_hash
+                    _DEFAULT_ADMIN_HASH_CACHE["is_default"] = is_default_admin
                 self._send_json(200, {
                     "institute_name": settings.get("institute_name", cfg.DEFAULT_INSTITUTE_NAME),
                     "software_title": settings.get("software_title", cfg.DEFAULT_SOFTWARE_TITLE),
@@ -643,6 +676,13 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     FROM results ORDER BY id DESC LIMIT 6
                 """).fetchall()]
                 settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()}
+                settings.pop("dev_master_password_hash", None)
+                keys = cfg.load_ai_keys()
+                pub_url = self._public_url()
+                settings["lan_url"] = pub_url
+                settings["has_gemini_key"] = bool(keys["gemini_api_key"])
+                settings["has_groq_key"] = bool(keys["groq_api_key"])
+                courses_list = [r["name"] for r in cur.execute("SELECT name FROM courses ORDER BY name").fetchall()]
                 self._send_json(200, {
                     "students_count": students_count,
                     "questions_count": questions_count,
@@ -657,7 +697,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "subject_stats": subject_stats,
                     "recent_results": recent_results,
                     "settings": settings,
-                    "lan_url": self._public_url(),
+                    "courses": courses_list,
+                    "lan_url": pub_url,
                 })
 
             elif path == "/api/student/profile":
@@ -703,6 +744,27 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 ).fetchall()
                 audit_logs = [{**dict(r), "changes": json.loads(r["changes_json"])} for r in audit_rows]
                 self._send_json(200, {"student": stu_dict, "results": results, "audit_logs": audit_logs})
+
+            elif path == "/api/students/photos":
+                if not self._require_role(conn, "admin"):
+                    return
+                raw_ids = query.get("ids", [""])[0].strip()
+                id_list = []
+                for part in raw_ids.split(","):
+                    pid = _parse_int_id(part)
+                    if pid is not None:
+                        id_list.append(pid)
+                id_list = id_list[:40]
+                if not id_list:
+                    self._send_json(200, {"photos": {}})
+                    return
+                placeholders = ",".join(["?"] * len(id_list))
+                rows = cur.execute(
+                    f"SELECT id, photo FROM students WHERE id IN ({placeholders})",
+                    id_list,
+                ).fetchall()
+                photos = {str(r["id"]): (r["photo"] or "") for r in rows if r["photo"]}
+                self._send_json(200, {"photos": photos})
 
             elif path == "/api/students/next-reg-no":
                 if not self._require_role(conn, "admin"):
@@ -759,9 +821,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 search = query.get("q", [""])[0].strip()
                 include_photos = query.get("include_photos", ["1"])[0] != "0"
                 select_cols = (
-                    "s.*"
+                    "s.*, CASE WHEN s.photo IS NOT NULL AND s.photo LIKE 'data:image/%' THEN 1 ELSE 0 END AS has_photo"
                     if include_photos
-                    else "s.id, s.student_name, s.father_name, s.mobile, s.course, s.batch, s.roll_no, s.reg_no, s.password, '' AS photo"
+                    else "s.id, s.student_name, s.father_name, s.mobile, s.course, s.batch, s.roll_no, s.reg_no, s.password, '' AS photo, CASE WHEN s.photo IS NOT NULL AND s.photo LIKE 'data:image/%' THEN 1 ELSE 0 END AS has_photo"
                 )
                 base_sql = (
                     f"SELECT {select_cols}, COALESCE(a.cnt, 0) AS edit_count "
@@ -780,8 +842,10 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 out = []
                 for r in rows:
                     ec = int(r["edit_count"] or 0)
+                    hp = bool(r["has_photo"])
                     sd = db.sanitize_student(r)
                     sd["edit_count"] = ec
+                    sd["has_photo"] = hp
                     out.append(sd)
                 self._send_json(200, out)
 
@@ -1249,6 +1313,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                         db.log_activity(cur, "admin", uname, "ADMIN_LOGOUT", "Portal", f"Admin signed out (session active: {dur_label})", client_ip)
                     cur.execute("DELETE FROM sessions WHERE token = ?", (tok,))
                     conn.commit()
+                    self._evict_session_cache(tok)
                 self._send_json(200, {"ok": True})
 
             elif path == "/api/subjects":
@@ -1733,7 +1798,9 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if cur.execute("SELECT id FROM students WHERE roll_no = ? AND id != ?", (roll_no, student_id)).fetchone():
                     self._send_json(409, {"error": f"Roll Number '{roll_no}' already belongs to another student."})
                     return
-                existing_row = cur.execute("SELECT reg_no FROM students WHERE id = ?", (student_id,)).fetchone()
+                existing_row = cur.execute("SELECT reg_no, photo FROM students WHERE id = ?", (student_id,)).fetchone()
+                if photo == "__KEEP__":
+                    photo = (existing_row["photo"] or "") if existing_row else ""
                 if not reg_no:
                     reg_no = (existing_row["reg_no"] or "").strip() if existing_row else ""
                 if not reg_no:

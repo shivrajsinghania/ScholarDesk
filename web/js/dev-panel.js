@@ -60,6 +60,7 @@ function formatHumanDay(dayKey) {
 let _trackedTool = "";
 let _lastPingAt = 0;
 let _heartbeatId = null;
+let _deferredPingTimer = null;
 
 function sendAdminTimePing(toolName, elapsedSec = 0, useKeepalive = false) {
   if (state.role !== "admin" || !state.token || !toolName) return;
@@ -80,13 +81,21 @@ function sendAdminTimePing(toolName, elapsedSec = 0, useKeepalive = false) {
 export function trackAdminToolVisit(toolTitle) {
   if (state.role !== "admin" || !state.token) return;
   const now = Date.now();
-  if (_trackedTool && _lastPingAt) {
-    const elapsed = Math.floor((now - _lastPingAt) / 1000);
-    if (elapsed > 0) sendAdminTimePing(_trackedTool, Math.min(elapsed, 120));
-  }
+  const prevTool = _trackedTool;
+  const elapsed = prevTool && _lastPingAt ? Math.floor((now - _lastPingAt) / 1000) : 0;
   _trackedTool = String(toolTitle || "Dashboard").trim() || "Dashboard";
   _lastPingAt = now;
-  sendAdminTimePing(_trackedTool, 0);
+
+  // Defer telemetry flush so it never competes with the clicked tab's primary data fetch
+  if (prevTool && elapsed >= 2) {
+    const flushedTool = prevTool;
+    const flushedSec = Math.min(elapsed, 120);
+    if (_deferredPingTimer) clearTimeout(_deferredPingTimer);
+    _deferredPingTimer = setTimeout(() => {
+      _deferredPingTimer = null;
+      sendAdminTimePing(flushedTool, flushedSec);
+    }, 1200);
+  }
 
   if (!_heartbeatId) {
     _heartbeatId = setInterval(() => {

@@ -72,19 +72,18 @@ export async function copyToClipboard(text) {
 const _memApiCache = new Map(); // url -> { data, ts }
 const _inflightGets = new Map(); // url -> Promise
 const _SWR_STORE_PREFIX = "dt_swr2:";
+// Only persist safe, low-churn config/catalog data across reloads.
+// Live operational tables (students, results, dashboard, questions) stay strictly in-memory
+// during the active session and always revalidate fresh data in the background.
 const _PERSIST_PREFIXES = [
-  "/api/dashboard",
+  "/api/branding",
+  "/api/settings",
   "/api/subjects",
   "/api/courses",
-  "/api/students",
-  "/api/results",
-  "/api/settings",
-  "/api/student/profile",
-  "/api/exam/questions?",
 ];
 
 function _canPersistUrl(url) {
-  if (!url || url.includes("issue=1") || url.includes("?q=")) return false;
+  if (!url || url.includes("issue=1") || url.includes("?q=") || url.includes("next-reg-no")) return false;
   return _PERSIST_PREFIXES.some((p) => url === p || url.startsWith(p));
 }
 
@@ -119,7 +118,7 @@ function _writePersistCache(url, data, ts) {
 }
 
 export function setCachedApi(url, data) {
-  if (!url || url.includes("issue=1")) return;
+  if (!url || url.includes("issue=1") || url.includes("next-reg-no")) return;
   const ts = Date.now();
   _memApiCache.set(url, { data, ts });
   _writePersistCache(url, data, ts);

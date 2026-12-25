@@ -295,7 +295,9 @@ function enterSession() {
   $("login-view").classList.add("hidden");
   $("admin-gate-view").classList.add("hidden");
   document.body.classList.remove("exam-live-active");
-  api("/api/branding", { freshMs: 60_000, silent: true, timeoutMs: 8_000 }).then(applyGlobalBranding).catch(() => {});
+  if (!state.branding?.institute_name) {
+    api("/api/branding", { freshMs: 120_000, silent: true, timeoutMs: 8_000 }).then(applyGlobalBranding).catch(() => {});
+  }
   const initialHash = window.location.hash.replace(/^#/, "");
 
   if (state.role === "student" && state.studentUser) {
@@ -306,7 +308,6 @@ function enterSession() {
     $("exam-student-picker-group").classList.add("hidden");
     $("btn-view-all-results").classList.add("hidden");
     const startTab = STUDENT_TABS.has(initialHash) ? initialHash : "exam";
-    // Non-blocking instant shell paint + parallel background hydration (avoid duplicate /api/subjects call)
     if (startTab === "exam") {
       switchStudentTab(startTab, { pushHash: false }).catch(() => {});
     } else {
@@ -323,13 +324,13 @@ function enterSession() {
     $("exam-student-picker-group").classList.remove("hidden");
     $("btn-view-all-results").classList.remove("hidden");
     const startView = ADMIN_VIEWS.has(initialHash) ? initialHash : "dashboard";
-    // Non-blocking instant shell paint + parallel background hydration
     Promise.all([refreshSubjects(), switchView(startView, { pushHash: false })]).catch(() => {});
     setTimeout(() => {
       if (state.exam.timerId) return;
-      prefetchApi("/api/students?compact=1", 45_000);
-      prefetchApi("/api/results", 45_000);
-    }, 600);
+      if (startView !== "settings") prefetchApi("/api/settings", 120_000);
+      if (startView !== "students") prefetchApi("/api/students?include_photos=0", 45_000);
+      if (startView !== "results" && startView !== "certificates") prefetchApi("/api/results", 45_000);
+    }, 650);
   }
 }
 
@@ -346,6 +347,7 @@ async function handleLogout() {
     state.token = "";
     state.role = "";
     state.studentUser = null;
+    _studentPhotoCache.clear();
     clearAllApiCaches();
     sessionStorage.removeItem("dt_token");
     sessionStorage.removeItem("dt_role");
@@ -457,6 +459,13 @@ function _unusedDashboardSkeleton() {
 
 function renderDashboardData(data) {
   state.settings = data.settings || {};
+  if (data.settings && Object.keys(data.settings).length) {
+    setCachedApi("/api/settings", { ...data.settings, lan_url: data.lan_url || data.settings.lan_url || "" });
+  }
+  if (Array.isArray(data.courses)) {
+    state.courses = data.courses;
+    setCachedApi("/api/courses", { courses: data.courses });
+  }
 
   countUp("stat-students", data.students_count);
   countUp("stat-questions", data.questions_count);
@@ -618,7 +627,84 @@ async function loadDashboard(navSeq = null) {
 }
 
 /* ---------------- STUDENTS ---------------- */
+const _studentPhotoCache = new Map(); // id -> data:image/... URI
+const _STUDENTS_BATCH_SIZE = 30;
+let _studentsLazyObserver = null;
+
+function _mergeCachedStudentPhotos(list) {
+  if (!Array.isArray(list)) return [];
+  for (const s of list) {
+    if (s.photo && s.photo.startsWith("data:image/")) {
+      _studentPhotoCache.set(Number(s.id), s.photo);
+      s.has_photo = true;
+    } else if (_studentPhotoCache.has(Number(s.id))) {
+      s.photo = _studentPhotoCache.get(Number(s.id));
+      s.has_photo = true;
+    }
+  }
+  return list;
+}
+
+async function _lazyFetchStudentPhotos(studentsBatch) {
+  const neededIds = studentsBatch
+    .filter((s) => s.has_photo && !(s.photo && s.photo.startsWith("data:image/")) && !_studentPhotoCache.has(Number(s.id)))
+    .map((s) => Number(s.id));
+  if (!neededIds.length || !navigator.onLine) return;
+  for (let i = 0; i < neededIds.length; i += 15) {
+    const chunk = neededIds.slice(i, i + 15);
+    try {
+      const res = await api(`/api/students/photos?ids=${chunk.join(",")}`, { silent: true, freshMs: 300_000 });
+      const photos = res?.photos || {};
+      Object.entries(photos).forEach(([idStr, uri]) => {
+        const sid = Number(idStr);
+        if (!uri || !uri.startsWith("data:image/")) return;
+        _studentPhotoCache.set(sid, uri);
+        const stu = state.students.find((x) => Number(x.id) === sid);
+        if (stu) stu.photo = uri;
+        const avatarEl = document.querySelector(`[data-stu-avatar="${sid}"]`);
+        if (avatarEl) {
+          avatarEl.classList.add("clickable-photo");
+          avatarEl.dataset.lightboxSrc = uri;
+          avatarEl.dataset.lightboxCap = stu?.student_name || "";
+          avatarEl.innerHTML = `<img src="${escapeHtml(uri)}" alt="" loading="lazy" decoding="async" />`;
+        }
+      });
+    } catch {}
+  }
+}
+
+function _studentRowHtml(s) {
+  const initials = escapeHtml((s.student_name || "?").slice(0, 2).toUpperCase());
+  const photoUri = (s.photo && s.photo.startsWith("data:image/")) ? s.photo : (_studentPhotoCache.get(Number(s.id)) || "");
+  const hasDataImg = Boolean(photoUri);
+  const avatar = hasDataImg ? `<img src="${escapeHtml(photoUri)}" alt="" loading="lazy" decoding="async" />` : initials;
+  const editBadge = s.edit_count > 0 ? `<span class="badge badge-info" title="Student edited their profile ${s.edit_count} time(s)">${s.edit_count} edit${s.edit_count === 1 ? "" : "s"}</span>` : "";
+  return `
+    <tr>
+      <td>
+        <div class="avatar-cell">
+          <div class="avatar-circle ${hasDataImg ? "clickable-photo" : ""}" data-stu-avatar="${s.id}" ${hasDataImg ? `data-lightbox-src="${escapeHtml(photoUri)}" data-lightbox-cap="${escapeHtml(s.student_name)}"` : ""}>${avatar}</div>
+          <div>
+            <strong class="clickable-photo" data-view-student="${s.id}" style="cursor:pointer;">${escapeHtml(s.student_name)}</strong> ${editBadge}
+            ${s.batch ? `<div class="muted small">${escapeHtml(s.batch)}</div>` : ""}
+          </div>
+        </div>
+      </td>
+      <td><code>${escapeHtml(s.roll_no)}</code></td>
+      <td>${escapeHtml(s.father_name)}</td>
+      <td><span class="badge badge-info">${escapeHtml(s.course)}</span></td>
+      <td>${escapeHtml(s.mobile)}</td>
+      <td class="text-right">
+        <button class="btn btn-sm btn-secondary" data-view-student="${s.id}">Profile</button>
+        <button class="btn btn-sm btn-secondary" data-edit-student="${s.id}">Edit</button>
+        <button class="btn btn-sm btn-danger" data-del-student="${s.id}">Delete</button>
+      </td>
+    </tr>
+  `;
+}
+
 function renderStudentsTable(list) {
+  if (_studentsLazyObserver) { _studentsLazyObserver.disconnect(); _studentsLazyObserver = null; }
   const courseFilterEl = $("student-course-filter");
   const allCourses = [...new Set(list.map((s) => s.course).filter(Boolean))].sort();
   if (courseFilterEl) {
@@ -627,7 +713,7 @@ function renderStudentsTable(list) {
     courseFilterEl.value = allCourses.includes(prevCourse) || prevCourse === "ALL" ? prevCourse : "ALL";
   }
   if ($("students-summary-strip")) {
-    const withPhoto = list.filter((s) => s.photo && s.photo.startsWith("data:image/")).length;
+    const withPhoto = list.filter((s) => s.has_photo || (s.photo && s.photo.startsWith("data:image/"))).length;
     const edited = list.filter((s) => (s.edit_count || 0) > 0).length;
     $("students-summary-strip").innerHTML = `
       <div class="mini-kpi"><span class="mini-kpi-label">Registered Students</span><strong>${list.length}</strong></div>
@@ -651,34 +737,34 @@ function renderStudentsTable(list) {
     tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No students found. Click <strong>+ Register Student</strong> to add one.</td></tr>`;
     return;
   }
-  tbody.innerHTML = visibleStudents.map((s) => {
-    const initials = escapeHtml((s.student_name || "?").slice(0, 2).toUpperCase());
-    const hasDataImg = s.photo && s.photo.startsWith("data:image/");
-    const avatar = hasDataImg ? `<img src="${escapeHtml(s.photo)}" alt="" />` : initials;
-    const editBadge = s.edit_count > 0 ? `<span class="badge badge-info" title="Student edited their profile ${s.edit_count} time(s)">${s.edit_count} edit${s.edit_count === 1 ? "" : "s"}</span>` : "";
-    return `
-      <tr>
-        <td>
-          <div class="avatar-cell">
-            <div class="avatar-circle ${hasDataImg ? "clickable-photo" : ""}" ${hasDataImg ? `data-lightbox-src="${escapeHtml(s.photo)}" data-lightbox-cap="${escapeHtml(s.student_name)}"` : ""}>${avatar}</div>
-            <div>
-              <strong class="clickable-photo" data-view-student="${s.id}" style="cursor:pointer;">${escapeHtml(s.student_name)}</strong> ${editBadge}
-              ${s.batch ? `<div class="muted small">${escapeHtml(s.batch)}</div>` : ""}
-            </div>
-          </div>
-        </td>
-        <td><code>${escapeHtml(s.roll_no)}</code></td>
-        <td>${escapeHtml(s.father_name)}</td>
-        <td><span class="badge badge-info">${escapeHtml(s.course)}</span></td>
-        <td>${escapeHtml(s.mobile)}</td>
-        <td class="text-right">
-          <button class="btn btn-sm btn-secondary" data-view-student="${s.id}">Profile</button>
-          <button class="btn btn-sm btn-secondary" data-edit-student="${s.id}">Edit</button>
-          <button class="btn btn-sm btn-danger" data-del-student="${s.id}">Delete</button>
-        </td>
-      </tr>
-    `;
-  }).join("");
+  let renderedCount = 0;
+  tbody.innerHTML = "";
+  const appendBatch = () => {
+    const oldSentinel = tbody.querySelector("tr[data-lazy-sentinel='students']");
+    if (oldSentinel) oldSentinel.remove();
+    const batch = visibleStudents.slice(renderedCount, renderedCount + _STUDENTS_BATCH_SIZE);
+    if (!batch.length) return;
+    tbody.insertAdjacentHTML("beforeend", batch.map(_studentRowHtml).join(""));
+    renderedCount += batch.length;
+    _lazyFetchStudentPhotos(batch);
+    if (renderedCount < visibleStudents.length) {
+      const remaining = visibleStudents.length - renderedCount;
+      tbody.insertAdjacentHTML("beforeend", `<tr data-lazy-sentinel="students"><td colspan="6" style="text-align:center;padding:0.75rem;"><button type="button" class="btn btn-sm btn-secondary" data-load-more-students>Load More (${remaining} remaining)</button></td></tr>`);
+      const sentinel = tbody.querySelector("tr[data-lazy-sentinel='students']");
+      const btn = sentinel?.querySelector("[data-load-more-students]");
+      if (btn) btn.addEventListener("click", appendBatch, { once: true });
+      if (sentinel && "IntersectionObserver" in window) {
+        _studentsLazyObserver = new IntersectionObserver((entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            _studentsLazyObserver?.disconnect();
+            appendBatch();
+          }
+        }, { rootMargin: "240px" });
+        _studentsLazyObserver.observe(sentinel);
+      }
+    }
+  };
+  appendBatch();
 }
 
 async function loadStudents(query = "", navSeq = null) {
@@ -688,13 +774,14 @@ async function loadStudents(query = "", navSeq = null) {
     renderStudentsTable(state.students);
     return;
   }
-  const url = cleanQ ? `/api/students?q=${encodeURIComponent(cleanQ)}` : "/api/students";
+  const url = cleanQ ? `/api/students?include_photos=0&q=${encodeURIComponent(cleanQ)}` : "/api/students?include_photos=0";
   await fetchSWR(url, (list) => {
-    if (!cleanQ) state.students = list;
-    renderStudentsTable(cleanQ ? list : state.students);
+    const merged = _mergeCachedStudentPhotos(list);
+    if (!cleanQ) state.students = merged;
+    renderStudentsTable(cleanQ ? merged : state.students);
   }, {
-    freshMs: cleanQ ? 10_000 : 25_000,
-    staleMs: 1_800_000,
+    freshMs: cleanQ ? 15_000 : 45_000,
+    staleMs: 600_000,
     isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
     onLoading: () => {
       if (!state.students.length) renderTableSkeleton($("students-tbody"), 6, 4);
@@ -853,11 +940,30 @@ async function openStudentModal(student = null) {
   $("stu-batch").value = student ? student.batch || "" : "";
   $("stu-password").value = student ? (student.admin_password || "") : "";
   $("stu-password").dataset.userEdited = student ? "true" : "false";
-  const photo = student ? student.photo || "" : "";
-  $("stu-photo").value = photo;
-  const hasImg = photo.startsWith("data:image/");
-  $("stu-photo-preview").innerHTML = hasImg ? `<img src="${escapeHtml(photo)}" alt="" />` : "?";
-  $("stu-photo-preview").dataset.lightboxSrc = hasImg ? photo : "";
+  const cachedPhoto = student ? ((student.photo && student.photo.startsWith("data:image/")) ? student.photo : (_studentPhotoCache.get(Number(student.id)) || "")) : "";
+  const hasImg = cachedPhoto.startsWith("data:image/");
+  if (student && student.has_photo && !hasImg) {
+    $("stu-photo").value = "__KEEP__";
+    $("stu-photo-preview").innerHTML = `<span class="muted small">...</span>`;
+    $("stu-photo-preview").dataset.lightboxSrc = "";
+    const targetId = Number(student.id);
+    api(`/api/students/photos?ids=${targetId}`, { silent: true, freshMs: 300_000 }).then((res) => {
+      const uri = res?.photos?.[String(targetId)] || "";
+      if (uri && uri.startsWith("data:image/")) {
+        _studentPhotoCache.set(targetId, uri);
+        student.photo = uri;
+        if (Number($("stu-id").value) === targetId && $("stu-photo").value === "__KEEP__") {
+          $("stu-photo").value = uri;
+          $("stu-photo-preview").innerHTML = `<img src="${escapeHtml(uri)}" alt="" />`;
+          $("stu-photo-preview").dataset.lightboxSrc = uri;
+        }
+      }
+    }).catch(() => {});
+  } else {
+    $("stu-photo").value = cachedPhoto;
+    $("stu-photo-preview").innerHTML = hasImg ? `<img src="${escapeHtml(cachedPhoto)}" alt="" />` : "?";
+    $("stu-photo-preview").dataset.lightboxSrc = hasImg ? cachedPhoto : "";
+  }
   $("stu-photo-name").textContent = hasImg ? "Photo attached" : "No file selected";
   $("stu-photo-clear").classList.toggle("hidden", !hasImg);
   $("student-modal-title").textContent = student ? "Edit Student" : "Register Student";
@@ -962,21 +1068,11 @@ function renderSubjectCards() {
   }).join("");
 }
 
-function renderQuestionsTable(list, subject, q) {
-  state.questions = list || [];
-  const totalMarks = state.questions.reduce((sum, item) => sum + (item.marks || 1), 0);
-  $("questions-drill-title").textContent = subject === "ALL" ? (q ? `Search Results for "${q}"` : "All Questions") : subject;
-  $("questions-drill-meta").textContent = `${state.questions.length} question(s) • ${totalMarks} total marks`;
-  $("btn-drill-add-q").classList.toggle("hidden", subject === "ALL");
-  if ($("chk-all-questions")) $("chk-all-questions").checked = false;
-  updateBulkDeleteButton();
+const _QUESTIONS_BATCH_SIZE = 40;
+let _questionsLazyObserver = null;
 
-  const tbody = $("questions-tbody");
-  if (!state.questions.length) {
-    tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No questions found. Add one, import CSV, or use <strong>AI Generate</strong>.</td></tr>`;
-    return;
-  }
-  tbody.innerHTML = state.questions.map((item, idx) => `
+function _questionRowHtml(item, idx) {
+  return `
     <tr>
       <td><input type="checkbox" class="q-row-chk" value="${item.id}" /></td>
       <td>${idx + 1}</td>
@@ -994,7 +1090,52 @@ function renderQuestionsTable(list, subject, q) {
         </div>
       </td>
     </tr>
-  `).join("");
+  `;
+}
+
+function renderQuestionsTable(list, subject, q) {
+  if (_questionsLazyObserver) { _questionsLazyObserver.disconnect(); _questionsLazyObserver = null; }
+  state.questions = list || [];
+  const totalMarks = state.questions.reduce((sum, item) => sum + (item.marks || 1), 0);
+  $("questions-drill-title").textContent = subject === "ALL" ? (q ? `Search Results for "${q}"` : "All Questions") : subject;
+  $("questions-drill-meta").textContent = `${state.questions.length} question(s) • ${totalMarks} total marks`;
+  $("btn-drill-add-q").classList.toggle("hidden", subject === "ALL");
+  if ($("chk-all-questions")) $("chk-all-questions").checked = false;
+  updateBulkDeleteButton();
+
+  const tbody = $("questions-tbody");
+  if (!state.questions.length) {
+    tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No questions found. Add one, import CSV, or use <strong>AI Generate</strong>.</td></tr>`;
+    return;
+  }
+  let renderedCount = 0;
+  tbody.innerHTML = "";
+  const appendBatch = () => {
+    const oldSentinel = tbody.querySelector("tr[data-lazy-sentinel='questions']");
+    if (oldSentinel) oldSentinel.remove();
+    const batch = state.questions.slice(renderedCount, renderedCount + _QUESTIONS_BATCH_SIZE);
+    if (!batch.length) return;
+    const startIdx = renderedCount;
+    tbody.insertAdjacentHTML("beforeend", batch.map((item, i) => _questionRowHtml(item, startIdx + i)).join(""));
+    renderedCount += batch.length;
+    if (renderedCount < state.questions.length) {
+      const remaining = state.questions.length - renderedCount;
+      tbody.insertAdjacentHTML("beforeend", `<tr data-lazy-sentinel="questions"><td colspan="7" style="text-align:center;padding:0.75rem;"><button type="button" class="btn btn-sm btn-secondary" data-load-more-questions>Load More (${remaining} remaining)</button></td></tr>`);
+      const sentinel = tbody.querySelector("tr[data-lazy-sentinel='questions']");
+      const btn = sentinel?.querySelector("[data-load-more-questions]");
+      if (btn) btn.addEventListener("click", appendBatch, { once: true });
+      if (sentinel && "IntersectionObserver" in window) {
+        _questionsLazyObserver = new IntersectionObserver((entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            _questionsLazyObserver?.disconnect();
+            appendBatch();
+          }
+        }, { rootMargin: "280px" });
+        _questionsLazyObserver.observe(sentinel);
+      }
+    }
+  };
+  appendBatch();
 }
 
 async function loadQuestions(navSeq = null) {
@@ -1018,7 +1159,8 @@ async function loadQuestions(navSeq = null) {
   const url = `/api/questions?${params.toString()}`;
 
   await fetchSWR(url, (list) => renderQuestionsTable(list, subject, q), {
-    freshMs: q ? 10_000 : 25_000,
+    freshMs: q ? 15_000 : 45_000,
+    staleMs: 600_000,
     isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
     onLoading: () => renderTableSkeleton($("questions-tbody"), 7, 5),
   });
@@ -2076,7 +2218,7 @@ function renderSettingsForm(s) {
 async function loadSettings(navSeq = null) {
   await Promise.all([
     fetchSWR("/api/settings", renderSettingsForm, {
-      freshMs: 30_000,
+      freshMs: 120_000,
       staleMs: 1_800_000,
       isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
     }),
@@ -2826,6 +2968,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           admin_password: pwdVal,
           edit_count: 0,
         };
+        if (savedStu.photo && savedStu.photo.startsWith("data:image/")) {
+          _studentPhotoCache.set(Number(savedStu.id), savedStu.photo);
+          savedStu.has_photo = true;
+        }
         if (id) {
           const idx = state.students.findIndex((s) => s.id === Number(id));
           if (idx >= 0) state.students[idx] = savedStu;
@@ -2833,7 +2979,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         } else {
           state.students.unshift(savedStu);
         }
-        setCachedApi("/api/students", state.students);
+        setCachedApi("/api/students?include_photos=0", state.students);
         invalidateApiCache("/api/students?compact=1");
         invalidateApiCache("/api/dashboard");
         if (state.examStudents) {
@@ -2868,7 +3014,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderStudentsTable(state.students);
       try {
         await api(`/api/students/${delId}`, { method: "DELETE", skipCacheInvalidate: true });
-        setCachedApi("/api/students", state.students);
+        _studentPhotoCache.delete(delId);
+        setCachedApi("/api/students?include_photos=0", state.students);
         invalidateApiCache("/api/students?compact=1");
         invalidateApiCache("/api/dashboard");
         showToast("Student deleted.", "info");
@@ -2926,10 +3073,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const category = $("new-subject-category") ? $("new-subject-category").value : "";
     try {
       if (oldName) {
-        await api("/api/subjects", { method: "PUT", body: JSON.stringify({ old_name: oldName, new_name: name, category }) });
+        await api("/api/subjects", { method: "PUT", invalidatePrefix: ["/api/subjects", "/api/questions", "/api/dashboard"], body: JSON.stringify({ old_name: oldName, new_name: name, category }) });
         showToast(oldName === name ? `Subject "${name}" updated!` : `Subject renamed to "${name}"!`, "success");
       } else {
-        await api("/api/subjects", { method: "POST", body: JSON.stringify({ name, category }) });
+        await api("/api/subjects", { method: "POST", invalidatePrefix: ["/api/subjects", "/api/dashboard"], body: JSON.stringify({ name, category }) });
         showToast(`Subject "${name}" added!`, "success");
       }
       closeModal("subject-modal");
@@ -2963,7 +3110,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? `Remove subject "${subj}" AND all ${cnt} question(s) inside it? This cannot be undone.`
         : `Delete empty subject "${subj}"?`;
       if (!(await confirmDialog("Delete Subject", msg))) return;
-      await api(`/api/subjects?name=${encodeURIComponent(subj)}&delete_questions=1`, { method: "DELETE" });
+      await api(`/api/subjects?name=${encodeURIComponent(subj)}&delete_questions=1`, { method: "DELETE", invalidatePrefix: ["/api/subjects", "/api/questions", "/api/dashboard"] });
       showToast(`Subject "${subj}" removed.`, "info");
       await refreshSubjects();
       await loadQuestions();
@@ -3131,7 +3278,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const ids = Array.from(document.querySelectorAll(".q-row-chk:checked")).map((c) => Number(c.value));
     if (!ids.length) return;
     if (!(await confirmDialog("Delete Selected Questions", `Permanently delete ${ids.length} selected question(s)?`))) return;
-    await api("/api/questions/bulk-delete", { method: "POST", body: JSON.stringify({ ids }) });
+    await api("/api/questions/bulk-delete", { method: "POST", invalidatePrefix: ["/api/questions", "/api/subjects", "/api/dashboard"], body: JSON.stringify({ ids }) });
     showToast(`Deleted ${ids.length} question(s).`, "info");
     await refreshSubjects();
     await loadQuestions();
@@ -3149,7 +3296,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (item) openQuestionModal(item);
     } else if (delBtn) {
       if (!(await confirmDialog("Delete Question", "Delete this question permanently?"))) return;
-      await api(`/api/questions/${delBtn.dataset.delQ}`, { method: "DELETE" });
+      await api(`/api/questions/${delBtn.dataset.delQ}`, { method: "DELETE", invalidatePrefix: ["/api/questions", "/api/subjects", "/api/dashboard"] });
       showToast("Question deleted.", "info");
       await refreshSubjects();
       await loadQuestions();
@@ -3471,7 +3618,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       await loadCertificates(Number(certBtn.dataset.certId));
     } else if (delBtn) {
       if (!(await confirmDialog("Delete Result", "Remove this exam result?"))) return;
-      await api(`/api/results/${delBtn.dataset.delResult}`, { method: "DELETE" });
+      await api(`/api/results/${delBtn.dataset.delResult}`, { method: "DELETE", invalidatePrefix: ["/api/results", "/api/dashboard"] });
       showToast("Result deleted.", "info");
       await loadResults($("result-search").value);
     }
@@ -4161,6 +4308,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       await api("/api/settings", {
         method: "PUT",
+        invalidatePrefix: ["/api/settings", "/api/branding", "/api/dashboard"],
         body: JSON.stringify({ auth_signature: sigState.processedUrl }),
       });
       state.settings.auth_signature = sigState.processedUrl;
@@ -4194,6 +4342,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       await api("/api/settings", {
         method: "PUT",
+        invalidatePrefix: ["/api/settings", "/api/branding", "/api/dashboard"],
         body: JSON.stringify({ auth_signature: "" }),
       });
       state.settings.auth_signature = "";
@@ -4213,10 +4362,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const name = $("set-new-course").value.trim();
     if (!name) { showToast("Enter a course or class name first.", "error"); return; }
     try {
-      await api("/api/courses", { method: "POST", body: JSON.stringify({ name }) });
+      await api("/api/courses", { method: "POST", invalidatePrefix: ["/api/courses", "/api/dashboard"], body: JSON.stringify({ name }) });
       $("set-new-course").value = "";
       showToast(`Course "${name}" added!`, "success");
-      await refreshCourses();
+      await refreshCourses(true);
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -4228,7 +4377,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const name = btn.dataset.delCourse;
     if (!(await confirmDialog("Remove Course / Class", `Remove "${name}" from selectable courses? Existing student records will keep their text.`))) return;
     try {
-      await api(`/api/courses?name=${encodeURIComponent(name)}`, { method: "DELETE" });
+      await api(`/api/courses?name=${encodeURIComponent(name)}`, { method: "DELETE", invalidatePrefix: ["/api/courses", "/api/dashboard"] });
       showToast(`Course "${name}" removed.`, "info");
       await refreshCourses();
     } catch (err) {
@@ -4242,6 +4391,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const res = await api("/api/ai-keys/reveal", {
         method: "POST",
+        skipCacheInvalidate: true,
         body: JSON.stringify({ username: creds.username, password: creds.password, key_type: keyType }),
       });
       await copyToClipboard(res.key);
@@ -4257,6 +4407,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       await api("/api/settings", {
         method: "PUT",
+        invalidatePrefix: ["/api/settings", "/api/dashboard"],
         body: JSON.stringify({
           [field]: true,
           admin_username: creds.username,
