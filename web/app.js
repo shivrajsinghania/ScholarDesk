@@ -264,9 +264,24 @@ async function loadStudentProfileAndHistory(navSeq = null) {
   });
 }
 
-function setBtnLoading(btn, isLoading) {
+function setBtnLoading(btn, isLoading, busyLabel = "Please wait...") {
   if (!btn) return;
-  btn.disabled = Boolean(isLoading);
+  const card = btn.closest(".login-card, .modal-card");
+  if (isLoading) {
+    if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.classList.add("is-loading");
+    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(busyLabel)}</span>`;
+    if (card) card.classList.add("is-busy");
+  } else {
+    btn.disabled = false;
+    btn.classList.remove("is-loading");
+    if (btn.dataset.origHtml) {
+      btn.innerHTML = btn.dataset.origHtml;
+      delete btn.dataset.origHtml;
+    }
+    if (card) card.classList.remove("is-busy");
+  }
 }
 
 function enterSession() {

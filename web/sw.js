@@ -1,4 +1,4 @@
-const CACHE_NAME = "digital-tech-pwa-v30";
+const CACHE_NAME = "digital-tech-pwa-v31";
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -94,7 +94,26 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Stale-While-Revalidate for all app assets: instant <5ms SPA boot & 100% offline support, silent background refresh
+  // Network-First for code & styles (.js, .css): prevents stale mismatched bundles from breaking login/JS.
+  if (url.pathname.endsWith(".js") || url.pathname.endsWith(".css")) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        fetch(req)
+          .then((res) => {
+            if (res && res.status === 200) cache.put(req, res.clone()).catch(() => {});
+            return res;
+          })
+          .catch(() =>
+            cache.match(req, { ignoreSearch: true }).then((cached) =>
+              cached || new Response("Offline", { status: 503, statusText: "Service Unavailable" })
+            )
+          )
+      )
+    );
+    return;
+  }
+
+  // Stale-While-Revalidate for images, fonts & static media: instant <5ms load & offline support
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
       cache.match(req, { ignoreSearch: true }).then((cached) => {

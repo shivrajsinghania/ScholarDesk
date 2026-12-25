@@ -96,9 +96,7 @@ html, body {
 }
 
 .top-loading-bar,
-.skeleton-line,
-.btn-spinner,
-.spinner {
+.skeleton-line {
   display: none !important;
   animation: none !important;
 }
