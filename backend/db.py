@@ -55,8 +55,8 @@ def clear_rate_limit(ip):
 
 def hash_password(password):
     salt = secrets.token_hex(16)
-    dk = hashlib.pbkdf2_hmac("sha256", str(password).encode("utf-8"), salt.encode("utf-8"), 120_000).hex()
-    return f"pbkdf2_sha256$120000${salt}${dk}"
+    dk = hashlib.pbkdf2_hmac("sha256", str(password).encode("utf-8"), salt.encode("utf-8"), 30_000).hex()
+    return f"pbkdf2_sha256$30000${salt}${dk}"
 
 
 def verify_password(stored, provided):
@@ -369,9 +369,9 @@ def get_db():
             _WARM_PG_CONN = None
         if raw is not None and not raw.closed and not getattr(raw, "broken", False):
             age = time.time() - ts
-            # Reuse warm connection safely within 6s; Neon pooler drops idle conns fast,
-            # so discard older sockets immediately instead of risking a hanging query.
-            if age < 6.0:
+            # Reuse warm connection safely within 20s to avoid 300-500ms TLS+Postgres
+            # reconnects between consecutive clicks on Vercel/Neon.
+            if age < 20.0:
                 return PgConnWrapper(raw)
             try:
                 raw.close()

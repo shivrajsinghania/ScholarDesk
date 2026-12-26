@@ -319,15 +319,23 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
     def _create_session(self, conn, role, user_dict):
         token = secrets.token_urlsafe(24)
         expires = (datetime.now() + timedelta(hours=12)).strftime("%Y-%m-%d %H:%M:%S")
+        # Keep session payload tiny (never store 100KB+ base64 student photos in sessions table)
+        slim_user = {k: v for k, v in (user_dict or {}).items() if k != "photo"}
         cur = conn.cursor()
         # Only prune expired sessions occasionally (~5% of logins) to avoid an extra DB round-trip per login
         if secrets.randbelow(20) == 0:
             cur.execute("DELETE FROM sessions WHERE expires_at < ?", (datetime.now().strftime("%Y-%m-%d %H:%M:%S"),))
         cur.execute(
             "INSERT INTO sessions (token, role, user_json, expires_at) VALUES (?, ?, ?, ?)",
-            (token, role, json.dumps(user_dict), expires),
+            (token, role, json.dumps(slim_user), expires),
         )
         conn.commit()
+        # Pre-warm in-memory session cache so the immediate next API calls skip DB lookup
+        sess_obj = {"token": token, "role": role, "user": slim_user}
+        with _SESSION_CACHE_LOCK:
+            if len(_SESSION_CACHE) > 200:
+                _SESSION_CACHE.clear()
+            _SESSION_CACHE[token] = (sess_obj, expires, time.monotonic())
         return token
 
     def _get_token(self):
@@ -725,14 +733,15 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 sess = self._require_role(conn, "student")
                 if not sess:
                     return
+                res_cols = "id, student_name, roll_no, course, subject, total_questions, correct_answers, wrong_answers, not_attempted, total_marks, percentage, result_status, tab_switches, created_at"
                 stu = cur.execute("SELECT * FROM students WHERE id = ?", (sess["user"]["id"],)).fetchone()
-                results = [dict(r) for r in cur.execute("SELECT * FROM results WHERE roll_no = ? ORDER BY id DESC", (sess["user"]["roll_no"],)).fetchall()]
+                results = [dict(r) for r in cur.execute(f"SELECT {res_cols} FROM results WHERE roll_no = ? ORDER BY id DESC", (sess["user"]["roll_no"],)).fetchall()]
                 audit_rows = cur.execute(
                     "SELECT id, changed_by, changes_json, changed_at FROM student_audit_logs WHERE student_id = ? ORDER BY id DESC",
                     (sess["user"]["id"],),
                 ).fetchall()
                 audit_logs = [{**dict(r), "changes": json.loads(r["changes_json"])} for r in audit_rows]
-                settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()}
+                settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings WHERE key IN ('institute_name','institute_tagline','institute_logo','auth_signature','cert_sign_right','certificate_prefix')").fetchall()}
                 self._send_json(200, {
                     "student": db.sanitize_student(stu) if stu else db.sanitize_student(sess["user"]),
                     "results": results,
@@ -752,12 +761,18 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if stu_id is None:
                     self._send_json(400, {"error": "Invalid student ID"})
                     return
-                stu = cur.execute("SELECT * FROM students WHERE id = ?", (stu_id,)).fetchone()
+                skip_photo = query.get("skip_photo", ["0"])[0] == "1"
+                stu_cols = (
+                    "id, student_name, father_name, mobile, course, batch, roll_no, reg_no, password, '' AS photo"
+                    if skip_photo else "*"
+                )
+                stu = cur.execute(f"SELECT {stu_cols} FROM students WHERE id = ?", (stu_id,)).fetchone()
                 if not stu:
                     self._send_json(404, {"error": "Student not found"})
                     return
                 stu_dict = db.sanitize_student(stu)
-                results = [dict(r) for r in cur.execute("SELECT * FROM results WHERE roll_no = ? ORDER BY id DESC", (stu_dict["roll_no"],)).fetchall()]
+                res_cols = "id, student_name, roll_no, course, subject, total_questions, correct_answers, wrong_answers, not_attempted, total_marks, percentage, result_status, tab_switches, created_at"
+                results = [dict(r) for r in cur.execute(f"SELECT {res_cols} FROM results WHERE roll_no = ? ORDER BY id DESC", (stu_dict["roll_no"],)).fetchall()]
                 audit_rows = cur.execute(
                     "SELECT id, changed_by, changes_json, changed_at FROM student_audit_logs WHERE student_id = ? ORDER BY id DESC",
                     (stu_id,),
@@ -1217,7 +1232,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     self._send_json(401, {"error": "Invalid admin username or password"})
 
             elif path == "/api/student-login":
-                if not db.check_rate_limit(client_ip):
+                # High lab-friendly limit (120/min/IP) so tens of students on the same school Wi-Fi never hit 429
+                if not db.check_rate_limit(client_ip, max_attempts=120):
                     self._send_json(429, {"error": "Too many login attempts. Please wait 60 seconds."})
                     return
                 roll_no = str(data.get("roll_no", "")).strip()
@@ -1249,19 +1265,20 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                         (db.hash_password(setup_password), stu["id"]),
                     )
                     conn.commit()
-                    stu = cur.execute("SELECT * FROM students WHERE id = ?", (stu["id"],)).fetchone()
+                    stu_dict = db.sanitize_student(stu)
+                    stu_dict["has_password"] = True
                 else:
                     if not password or not db.verify_password(stored_pwd, password):
                         self._send_json(401, {"error": "Invalid Roll Number or Password"})
                         return
+                    stu_dict = db.sanitize_student(stu)
 
-                db.clear_rate_limit(client_ip)
-                stu_dict = db.sanitize_student(stu)
                 token = self._create_session(conn, "student", stu_dict)
                 self._send_json(200, {"ok": True, "token": token, "role": "student", "student": stu_dict})
 
             elif path == "/api/student-register":
-                if not db.check_rate_limit(client_ip):
+                # High lab-friendly limit (120/min/IP) so tens of students on the same school Wi-Fi never hit 429
+                if not db.check_rate_limit(client_ip, max_attempts=120):
                     self._send_json(429, {"error": "Too many attempts. Please wait 60 seconds."})
                     return
                 name = str(data.get("student_name", "")).strip()
@@ -1270,7 +1287,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 course = str(data.get("course", "")).strip()
                 batch = str(data.get("batch", "")).strip()
                 roll_no = str(data.get("roll_no", "")).strip()
-                password = str(data.get("password", "")).strip()
+                mobile_digits = re.sub(r"\D+", "", mobile)
+                password = str(data.get("password", "")).strip() or mobile_digits or mobile
                 photo = str(data.get("photo", "")).strip()
                 pin = str(data.get("exam_pin", "")).strip()
 
@@ -1283,7 +1301,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     self._send_json(400, {"error": "Photo is too large (max ~1.5 MB)."})
                     return
                 if not all([name, father, mobile, course, roll_no, password]):
-                    self._send_json(400, {"error": "Please fill all required fields including password."})
+                    self._send_json(400, {"error": "Please fill all required fields."})
                     return
                 if len(password) < 4:
                     self._send_json(400, {"error": "Password must be at least 4 characters."})
@@ -1298,11 +1316,20 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '')",
                     (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(password)),
                 )
-                conn.commit()
-                stu = cur.execute("SELECT * FROM students WHERE id = ?", (cur.lastrowid,)).fetchone()
-                stu_dict = db.sanitize_student(stu)
+                new_id = cur.lastrowid
+                stu_dict = {
+                    "id": new_id,
+                    "student_name": name,
+                    "father_name": father,
+                    "mobile": mobile,
+                    "course": course,
+                    "batch": batch,
+                    "roll_no": roll_no,
+                    "reg_no": reg_no,
+                    "photo": photo,
+                    "has_password": True,
+                }
                 token = self._create_session(conn, "student", stu_dict)
-                db.clear_rate_limit(client_ip)
                 self._send_json(201, {"ok": True, "token": token, "role": "student", "student": stu_dict})
 
             elif path == "/api/courses":
@@ -1367,7 +1394,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 roll_no = str(data.get("roll_no", "")).strip()
                 reg_no = str(data.get("reg_no", "")).strip().upper()
                 photo = str(data.get("photo", "")).strip()
-                password = str(data.get("password", "")).strip()
+                mobile_digits = re.sub(r"\D+", "", mobile)
+                password = str(data.get("password", "")).strip() or mobile_digits or mobile
                 if len(photo) > 2_000_000:
                     self._send_json(400, {"error": "Photo is too large (max ~1.5 MB)."})
                     return
@@ -1668,9 +1696,12 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     if not att or (not same_session and not same_student_roll):
                         self._send_json(400, {"error": "Invalid exam attempt."})
                         return
+                    exam_cfg = {
+                        r["key"]: r["value"]
+                        for r in cur.execute("SELECT key, value FROM settings WHERE key IN ('exam_duration_minutes', 'pass_percentage', 'negative_marking')").fetchall()
+                    }
                     if sess["role"] == "student":
-                        dur_row = cur.execute("SELECT value FROM settings WHERE key = 'exam_duration_minutes'").fetchone()
-                        dur_min = _safe_int(dur_row["value"] if dur_row else 60, default=60, min_v=1, max_v=300)
+                        dur_min = _safe_int(exam_cfg.get("exam_duration_minutes", 60), default=60, min_v=1, max_v=300)
                         try:
                             started_dt = datetime.strptime(str(att["started_at"]), "%Y-%m-%d %H:%M:%S")
                             if datetime.now() > started_dt + timedelta(minutes=dur_min, seconds=120):
@@ -1688,6 +1719,10 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     self._send_json(400, {"error": "Missing exam attempt token."})
                     return
                 else:
+                    exam_cfg = {
+                        r["key"]: r["value"]
+                        for r in cur.execute("SELECT key, value FROM settings WHERE key IN ('pass_percentage', 'negative_marking')").fetchall()
+                    }
                     raw_question_ids = data.get("question_ids", [])
                     if not isinstance(raw_question_ids, list):
                         raw_question_ids = []
@@ -1701,10 +1736,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 rows = cur.execute(f"SELECT * FROM questions WHERE id IN ({placeholders})", question_ids).fetchall()
                 row_map = {r["id"]: r for r in rows}
 
-                pass_pct_row = cur.execute("SELECT value FROM settings WHERE key = 'pass_percentage'").fetchone()
-                pass_pct = float(pass_pct_row["value"]) if pass_pct_row else 40.0
-                neg_row = cur.execute("SELECT value FROM settings WHERE key = 'negative_marking'").fetchone()
-                neg_marking = float(neg_row["value"]) if neg_row else 0.0
+                pass_pct = float(exam_cfg.get("pass_percentage", 40.0))
+                neg_marking = float(exam_cfg.get("negative_marking", 0.0))
 
                 correct_count, wrong_count, not_attempted = 0, 0, 0
                 skipped_deleted_questions = 0

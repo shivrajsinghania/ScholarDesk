@@ -15,15 +15,15 @@
   <link rel="preload" as="image" href="/assets/banner/iso-9001-certified-badge.png" />
   <link rel="preload" as="image" href="/assets/ads/ad-landing-lab.jpg" />
   <link rel="preload" as="image" href="/assets/banner/hardware-cluster.png" />
-  <link rel="modulepreload" href="app.js?v=20261226a" />
+  <link rel="modulepreload" href="app.js?v=20261226b" />
   <link rel="modulepreload" href="js/utils.js" />
   <link rel="modulepreload" href="js/branding.js" />
   <link rel="modulepreload" href="js/illustrations.js" />
   <link rel="modulepreload" href="js/export-studio.js" />
   <link rel="modulepreload" href="js/cert-template-mithila.js" />
   <link rel="modulepreload" href="js/i18n.js" />
-  <link rel="stylesheet" href="styles.css?v=20261226a" />
-  <link rel="stylesheet" href="mobile.css?v=20261226a" />
+  <link rel="stylesheet" href="styles.css?v=20261226b" />
+  <link rel="stylesheet" href="mobile.css?v=20261226b" />
   <link rel="stylesheet" href="css/cert-template-spine.css?v=20261224e" />
   <link rel="stylesheet" href="css/cert-template-mithila.css?v=20261225b" />
   <link rel="stylesheet" href="css/cert-template-boarding.css?v=20261224e" />
@@ -789,10 +789,10 @@
             </div>
             <div class="form-group">
               <div class="actions-between">
-                <label for="reg-stu-password">Create Account Password *</label>
-                <button type="button" id="btn-gen-reg-pwd" class="btn-icon small" style="color:var(--accent);">Generate Password</button>
+                <label for="reg-stu-password">Account Password * <span class="muted small">(auto-filled from mobile number)</span></label>
+                <button type="button" id="btn-gen-reg-pwd" class="btn-icon small" style="color:var(--accent);">Use Mobile No</button>
               </div>
-              <input id="reg-stu-password" type="password" placeholder="Min 4 characters (required for every login)" minlength="4" autocomplete="off" required />
+              <input id="reg-stu-password" type="text" placeholder="Your mobile number (used for login)" minlength="4" autocomplete="off" required />
               <span id="reg-pwd-generated-hint" class="muted small hidden"></span>
             </div>
             <div class="form-group">
@@ -1774,74 +1774,16 @@
                 </div>
               </div>
 
-              <!-- Section 4: AI Keys & Security Backup -->
+              <!-- Section 4: Security & Backup -->
               <div class="card settings-section-card">
                 <div class="card-header">
                   <div>
                     <span class="settings-step-tag">04</span>
-                    <h3>AI Question Studio Keys &amp; Security</h3>
+                    <h3>Security &amp; Backup</h3>
                   </div>
-                  <span class="muted small">BYOK keys stored locally outside DB backups • Admin password required</span>
+                  <span class="muted small">Admin password &amp; database backup</span>
                 </div>
                 <div class="stack-md">
-                  <div class="api-keys-grid">
-                    <div class="api-key-card">
-                      <div class="api-key-card-head">
-                        <div class="api-key-title">
-                          <label for="set-gemini-key">Gemini API Key</label>
-                          <span id="gemini-key-status" class="badge badge-info">Not set</span>
-                        </div>
-                        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" id="btn-get-gemini" class="btn btn-sm btn-secondary api-icon-btn" title="Get Gemini API Key from Google AI Studio">
-                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                          <span>Get Key</span>
-                        </a>
-                      </div>
-                      <div class="api-key-input-row">
-                        <input id="set-gemini-key" type="password" placeholder="Paste Gemini key (Images, PDF &amp; Prompts)" autocomplete="off" />
-                        <button id="btn-paste-gemini" type="button" class="btn btn-sm btn-secondary api-icon-btn" title="Paste Gemini key from clipboard" aria-label="Paste Gemini key">
-                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-                          <span>Paste</span>
-                        </button>
-                        <button id="btn-copy-gemini" type="button" class="btn btn-sm btn-secondary api-icon-btn hidden" title="Verify admin password and copy saved Gemini key" aria-label="Copy saved Gemini key">
-                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                          <span>Copy</span>
-                        </button>
-                        <button id="btn-remove-gemini" type="button" class="btn btn-sm btn-danger api-icon-btn hidden" title="Verify admin password and remove Gemini key" aria-label="Remove Gemini key">
-                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                          <span>Remove</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div class="api-key-card">
-                      <div class="api-key-card-head">
-                        <div class="api-key-title">
-                          <label for="set-groq-key">Groq API Key</label>
-                          <span id="groq-key-status" class="badge badge-info">Not set</span>
-                        </div>
-                        <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" id="btn-get-groq" class="btn btn-sm btn-secondary api-icon-btn" title="Get Groq API Key from GroqCloud Console">
-                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                          <span>Get Key</span>
-                        </a>
-                      </div>
-                      <div class="api-key-input-row">
-                        <input id="set-groq-key" type="password" placeholder="Paste Groq key (Ultra-fast Prompt MCQs)" autocomplete="off" />
-                        <button id="btn-paste-groq" type="button" class="btn btn-sm btn-secondary api-icon-btn" title="Paste Groq key from clipboard" aria-label="Paste Groq key">
-                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-                          <span>Paste</span>
-                        </button>
-                        <button id="btn-copy-groq" type="button" class="btn btn-sm btn-secondary api-icon-btn hidden" title="Verify admin password and copy saved Groq key" aria-label="Copy saved Groq key">
-                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                          <span>Copy</span>
-                        </button>
-                        <button id="btn-remove-groq" type="button" class="btn btn-sm btn-danger api-icon-btn hidden" title="Verify admin password and remove Groq key" aria-label="Remove Groq key">
-                          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                          <span>Remove</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
                   <div class="form-group">
                     <label for="set-new-password">Change Admin Password <span class="muted small">(leave blank to keep current)</span></label>
                     <input id="set-new-password" type="password" placeholder="Enter new password" />
@@ -1973,10 +1915,10 @@
         </div>
         <div class="form-group">
           <div class="actions-between">
-            <label for="stu-password">Student Password <span class="muted small">(auto-filled from mobile; you can also type custom)</span></label>
-            <button type="button" id="btn-gen-admin-stu-pwd" class="btn-icon small" style="color:var(--accent);font-weight:700;">Auto-Generate</button>
+            <label for="stu-password">Student Password <span class="muted small">(mobile number by default)</span></label>
+            <button type="button" id="btn-gen-admin-stu-pwd" class="btn-icon small" style="color:var(--accent);font-weight:700;">Use Mobile No</button>
           </div>
-          <input id="stu-password" type="text" placeholder="Auto-generated from mobile or type custom password" />
+          <input id="stu-password" type="text" placeholder="Auto-filled with student's mobile number" />
         </div>
         <div class="form-group">
           <label>Student Photo (Optional)</label>
@@ -2205,6 +2147,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261226a" type="module"></script>
+  <script src="app.js?v=20261226b" type="module"></script>
 </body>
 </html>

@@ -327,6 +327,7 @@ function enterSession() {
     $("student-shell").classList.add("hidden");
     $("app-shell").classList.remove("hidden");
     $("view-exam").appendChild($("exam-module-root"));
+    $("exam-module-root").classList.remove("hidden");
     $("exam-student-picker-group").classList.remove("hidden");
     $("btn-view-all-results").classList.remove("hidden");
     const startView = ADMIN_VIEWS.has(initialHash) ? initialHash : "dashboard";
@@ -880,10 +881,30 @@ async function openAdminStudentProfile(studentId) {
     openModal("student-profile-modal");
   }
 
-  const data = await api(`/api/students/${studentId}/profile`, { freshMs: 30_000, silent: Boolean(cachedStu) });
+  const cachedPhoto = cachedStu ? ((cachedStu.photo && cachedStu.photo.startsWith("data:image/")) ? cachedStu.photo : (_studentPhotoCache.get(Number(studentId)) || "")) : "";
+  const skipPhoto = Boolean(cachedPhoto && cachedPhoto.startsWith("data:image/"));
+  const profileUrl = `/api/students/${studentId}/profile${skipPhoto ? "?skip_photo=1" : ""}`;
+  let data;
+  try {
+    data = await api(profileUrl, { freshMs: 60_000, silent: Boolean(cachedStu), timeoutMs: 12_000 });
+  } catch (err) {
+    if (mySeq !== _profileModalSeq) return;
+    if (cachedStu) {
+      const skel = $("admin-student-profile-body")?.querySelector(".stack-sm");
+      if (skel) skel.innerHTML = `<div class="empty-state">${escapeHtml(err?.message || "Could not load exam history. Please try again.")}</div>`;
+    } else {
+      showToast(err?.message || "Could not load student profile.", "error");
+    }
+    return;
+  }
   if (mySeq !== _profileModalSeq) return;
   if (cachedStu && $("student-profile-modal")?.classList.contains("hidden")) return;
   const s = data.student;
+  if (skipPhoto && (!s.photo || !s.photo.startsWith("data:image/"))) {
+    s.photo = cachedPhoto;
+  } else if (s.photo && s.photo.startsWith("data:image/")) {
+    _studentPhotoCache.set(Number(s.id), s.photo);
+  }
   state.activeProfileStudent = s;
   const hasCustom = Boolean(getStudentCustomSig(s.roll_no));
   state.idCardUi = { viewSide: "front", sizeMode: state.idCardUi?.sizeMode || "pvc", sigMode: hasCustom ? "new" : "saved" };
@@ -1435,6 +1456,9 @@ function isExamBeyondSetup() {
 async function initExamSetup(navSeq = null, forceResetToSetup = false) {
   if (state.exam.timerId || state.exam.isStarting) return;
   const mySeq = ++_examSetupSeq;
+  if (state.role === "admin") {
+    $("exam-module-root")?.classList.remove("hidden");
+  }
 
   if (forceResetToSetup || !isExamBeyondSetup()) {
     showExamPanel("exam-setup-panel");
@@ -2322,19 +2346,21 @@ function renderSettingsForm(s) {
   $("set-req-ans").checked = s.require_answer_before_next === "1";
   if ($("set-admin-host-only")) $("set-admin-host-only").checked = s.admin_host_only === "1";
 
-  $("gemini-key-status").textContent = s.has_gemini_key ? "Configured" : "Not set";
-  $("gemini-key-status").className = `badge ${s.has_gemini_key ? "badge-pass" : "badge-info"}`;
-  $("btn-copy-gemini").classList.toggle("hidden", !s.has_gemini_key);
-  $("btn-remove-gemini").classList.toggle("hidden", !s.has_gemini_key);
-
-  $("groq-key-status").textContent = s.has_groq_key ? "Configured" : "Not set";
-  $("groq-key-status").className = `badge ${s.has_groq_key ? "badge-pass" : "badge-info"}`;
-  $("btn-copy-groq").classList.toggle("hidden", !s.has_groq_key);
-  $("btn-remove-groq").classList.toggle("hidden", !s.has_groq_key);
-
-  $("set-gemini-key").value = "";
-  $("set-groq-key").value = "";
-  $("set-new-password").value = "";
+  if ($("gemini-key-status")) {
+    $("gemini-key-status").textContent = s.has_gemini_key ? "Configured" : "Not set";
+    $("gemini-key-status").className = `badge ${s.has_gemini_key ? "badge-pass" : "badge-info"}`;
+  }
+  $("btn-copy-gemini")?.classList.toggle("hidden", !s.has_gemini_key);
+  $("btn-remove-gemini")?.classList.toggle("hidden", !s.has_gemini_key);
+  if ($("groq-key-status")) {
+    $("groq-key-status").textContent = s.has_groq_key ? "Configured" : "Not set";
+    $("groq-key-status").className = `badge ${s.has_groq_key ? "badge-pass" : "badge-info"}`;
+  }
+  $("btn-copy-groq")?.classList.toggle("hidden", !s.has_groq_key);
+  $("btn-remove-groq")?.classList.toggle("hidden", !s.has_groq_key);
+  if ($("set-gemini-key")) $("set-gemini-key").value = "";
+  if ($("set-groq-key")) $("set-groq-key").value = "";
+  if ($("set-new-password")) $("set-new-password").value = "";
 }
 
 async function loadSettings(navSeq = null) {
@@ -2595,13 +2621,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     try { await copyToClipboard(pwd); } catch {}
     showToast(`Password generated & copied (${pwd}). Save it safely!`, "info");
   });
-  $("btn-gen-reg-pwd").addEventListener("click", async () => {
-    const pwd = generateStudentPassword();
-    $("reg-stu-password").value = pwd;
-    try { await copyToClipboard(pwd); } catch {}
-    $("reg-pwd-generated-hint").textContent = "Strong password generated & copied to clipboard. Save it safely!";
-    $("reg-pwd-generated-hint").classList.remove("hidden");
-    showToast("Password generated & copied to clipboard!", "info");
+  $("reg-stu-password")?.addEventListener("input", () => {
+    $("reg-stu-password").dataset.userEdited = "true";
+  });
+  $("reg-stu-mobile")?.addEventListener("input", () => {
+    const digits = $("reg-stu-mobile").value.replace(/\D/g, "");
+    if ($("reg-stu-password") && $("reg-stu-password").dataset.userEdited !== "true") {
+      $("reg-stu-password").value = digits;
+    }
+  });
+  $("btn-gen-reg-pwd")?.addEventListener("click", () => {
+    const digits = ($("reg-stu-mobile")?.value || "").replace(/\D/g, "");
+    if (digits.length < 4) {
+      showToast("Enter your mobile number first.", "info");
+      $("reg-stu-mobile")?.focus();
+      return;
+    }
+    $("reg-stu-password").value = digits;
+    $("reg-stu-password").dataset.userEdited = "false";
+    showToast("Password set to your mobile number!", "info");
   });
   const showPhoneRequiredPopup = (msg) => {
     if ($("phone-req-msg") && msg) $("phone-req-msg").textContent = msg;
@@ -2620,18 +2658,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     const digits = $("stu-mobile").value.replace(/\D/g, "");
     const isNew = !$("stu-id").value;
     if (isNew && $("stu-password").dataset.userEdited !== "true") {
-      $("stu-password").value = digits.length >= 10 ? generateStudentPassword(digits) : "";
+      $("stu-password").value = digits;
     }
   });
-  $("btn-gen-admin-stu-pwd").addEventListener("click", () => {
+  $("btn-gen-admin-stu-pwd")?.addEventListener("click", () => {
     const digits = ($("stu-mobile")?.value || "").replace(/\D/g, "");
     if (digits.length < 10) {
-      showPhoneRequiredPopup("Please enter the student's 10-digit mobile number first so we can auto-generate their password.");
+      showPhoneRequiredPopup("Please enter the student's 10-digit mobile number first.");
       return;
     }
-    $("stu-password").value = generateStudentPassword(digits);
+    $("stu-password").value = digits;
     $("stu-password").dataset.userEdited = "false";
-    showToast("Password generated from mobile number!", "info");
+    showToast("Password set to mobile number!", "info");
   });
 
   $("reg-photo-file").addEventListener("change", async (e) => {
@@ -3026,11 +3064,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // Prefetch answer sheet on hover/focus so clicking Review opens in 0ms
+  // Prefetch answer sheet & student profile on hover so clicking opens in 0ms
   document.addEventListener("pointerenter", (e) => {
-    const revBtn = e.target instanceof Element ? e.target.closest("[data-review-id]") : null;
+    if (!(e.target instanceof Element)) return;
+    const revBtn = e.target.closest("[data-review-id]");
     if (revBtn?.dataset?.reviewId) {
       prefetchApi(`/api/results/${revBtn.dataset.reviewId}`, 300_000);
+      return;
+    }
+    const profBtn = e.target.closest("[data-view-student]");
+    if (profBtn?.dataset?.viewStudent) {
+      const sid = Number(profBtn.dataset.viewStudent);
+      const cachedStu = state.students.find((x) => Number(x.id) === sid);
+      const hasPhoto = Boolean((cachedStu?.photo && cachedStu.photo.startsWith("data:image/")) || _studentPhotoCache.get(sid));
+      prefetchApi(`/api/students/${sid}/profile${hasPhoto ? "?skip_photo=1" : ""}`, 60_000);
     }
   }, true);
 
@@ -3082,7 +3129,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     let pwdVal = ($("stu-password").value || "").trim();
     if (!id && !pwdVal) {
-      pwdVal = generateStudentPassword(digits);
+      pwdVal = digits;
       $("stu-password").value = pwdVal;
     }
     const submitBtn = $("student-form").querySelector('button[type="submit"]');
@@ -4675,42 +4722,42 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  $("btn-get-gemini").addEventListener("click", () => {
+  $("btn-get-gemini")?.addEventListener("click", () => {
     showToast("Create & copy your Gemini key in the new tab, then click Paste here!", "info");
   });
-  $("btn-get-groq").addEventListener("click", () => {
+  $("btn-get-groq")?.addEventListener("click", () => {
     showToast("Create & copy your Groq key in the new tab, then click Paste here!", "info");
   });
-  $("btn-paste-gemini").addEventListener("click", async () => {
+  $("btn-paste-gemini")?.addEventListener("click", async () => {
     try {
       const text = (await navigator.clipboard.readText()).trim();
       if (!text) { showToast("Clipboard is empty.", "error"); return; }
-      $("set-gemini-key").value = text;
+      if ($("set-gemini-key")) $("set-gemini-key").value = text;
       showToast("Gemini key pasted! Click Save Settings to apply.", "success");
     } catch {
       showToast("Please paste using Ctrl+V into the Gemini box.", "info");
     }
   });
-  $("btn-paste-groq").addEventListener("click", async () => {
+  $("btn-paste-groq")?.addEventListener("click", async () => {
     try {
       const text = (await navigator.clipboard.readText()).trim();
       if (!text) { showToast("Clipboard is empty.", "error"); return; }
-      $("set-groq-key").value = text;
+      if ($("set-groq-key")) $("set-groq-key").value = text;
       showToast("Groq key pasted! Click Save Settings to apply.", "success");
     } catch {
       showToast("Please paste using Ctrl+V into the Groq box.", "info");
     }
   });
 
-  $("btn-copy-gemini").addEventListener("click", () => copyApiKeyProtected("gemini", "Gemini"));
-  $("btn-copy-groq").addEventListener("click", () => copyApiKeyProtected("groq", "Groq"));
-  $("btn-remove-gemini").addEventListener("click", () => removeApiKeyProtected("remove_gemini_key", "Gemini"));
-  $("btn-remove-groq").addEventListener("click", () => removeApiKeyProtected("remove_groq_key", "Groq"));
+  $("btn-copy-gemini")?.addEventListener("click", () => copyApiKeyProtected("gemini", "Gemini"));
+  $("btn-copy-groq")?.addEventListener("click", () => copyApiKeyProtected("groq", "Groq"));
+  $("btn-remove-gemini")?.addEventListener("click", () => removeApiKeyProtected("remove_gemini_key", "Gemini"));
+  $("btn-remove-groq")?.addEventListener("click", () => removeApiKeyProtected("remove_groq_key", "Groq"));
 
   $("settings-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const gemKey = $("set-gemini-key").value.trim();
-    const groqKey = $("set-groq-key").value.trim();
+    const gemKey = ($("set-gemini-key")?.value || "").trim();
+    const groqKey = ($("set-groq-key")?.value || "").trim();
     let adminCreds = {};
     if (gemKey || groqKey) {
       const creds = await promptAdminCredentials("Confirm API Key Update", "Enter admin username and password to save API key changes");
@@ -4739,14 +4786,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           lock_previous_questions: $("set-lock-prev").checked ? "1" : "0",
           require_answer_before_next: $("set-req-ans").checked ? "1" : "0",
           admin_host_only: $("set-admin-host-only") && $("set-admin-host-only").checked ? "1" : "0",
-          gemini_api_key: gemKey,
-          groq_api_key: groqKey,
+          ...(gemKey ? { gemini_api_key: gemKey } : {}),
+          ...(groqKey ? { groq_api_key: groqKey } : {}),
           new_password: $("set-new-password").value,
         }),
       });
       $("set-new-password").value = "";
-      $("set-gemini-key").value = "";
-      $("set-groq-key").value = "";
+      if ($("set-gemini-key")) $("set-gemini-key").value = "";
+      if ($("set-groq-key")) $("set-groq-key").value = "";
       showToast("Settings saved!", "success");
       await loadSettings();
       await loadDashboard();
