@@ -15,15 +15,15 @@
   <link rel="preload" as="image" href="/assets/banner/iso-9001-certified-badge.png" />
   <link rel="preload" as="image" href="/assets/ads/ad-landing-lab.jpg" />
   <link rel="preload" as="image" href="/assets/banner/hardware-cluster.png" />
-  <link rel="modulepreload" href="app.js?v=20261225c" />
+  <link rel="modulepreload" href="app.js?v=20261226a" />
   <link rel="modulepreload" href="js/utils.js" />
   <link rel="modulepreload" href="js/branding.js" />
   <link rel="modulepreload" href="js/illustrations.js" />
   <link rel="modulepreload" href="js/export-studio.js" />
   <link rel="modulepreload" href="js/cert-template-mithila.js" />
   <link rel="modulepreload" href="js/i18n.js" />
-  <link rel="stylesheet" href="styles.css?v=20261225c" />
-  <link rel="stylesheet" href="mobile.css?v=20261225c" />
+  <link rel="stylesheet" href="styles.css?v=20261226a" />
+  <link rel="stylesheet" href="mobile.css?v=20261226a" />
   <link rel="stylesheet" href="css/cert-template-spine.css?v=20261224e" />
   <link rel="stylesheet" href="css/cert-template-mithila.css?v=20261225b" />
   <link rel="stylesheet" href="css/cert-template-boarding.css?v=20261224e" />
@@ -775,10 +775,14 @@
                 <input id="reg-stu-roll" type="text" placeholder="Assigned roll no" required />
               </div>
               <div class="form-group">
+                <label for="reg-stu-reg-no">Registration No. <span class="badge badge-info" style="font-size:0.65rem;padding:0.1rem 0.42rem;vertical-align:middle;">AUTO 2027</span></label>
+                <input id="reg-stu-reg-no" type="text" readonly placeholder="Auto-generated (DT-01-27)" style="background:var(--surface-muted);font-weight:700;letter-spacing:0.04em;color:#0f766e;" />
+              </div>
+              <div class="form-group">
                 <label for="reg-stu-course">Course / Class *</label>
                 <select id="reg-stu-course" required></select>
               </div>
-              <div class="form-group">
+              <div class="form-group" style="grid-column: 1 / -1;">
                 <label for="reg-stu-batch">Batch (Optional)</label>
                 <input id="reg-stu-batch" type="text" placeholder="e.g. Morning 9 AM" />
               </div>
@@ -806,7 +810,7 @@
               <input id="reg-stu-pin" type="password" placeholder="Enter institute Exam PIN" autocomplete="off" />
             </div>
             <div id="stu-reg-error" class="alert alert-error hidden"></div>
-            <button type="submit" class="btn btn-primary btn-block">Register &amp; Enter Portal</button>
+            <button type="submit" class="btn btn-primary btn-block">Submit</button>
           </form>
         </div>
       </div>
@@ -1224,6 +1228,7 @@
               </select>
             </div>
             <div class="btn-group">
+              <button id="btn-bulk-delete-students" type="button" class="btn btn-danger hidden">Delete Selected (0)</button>
               <button id="btn-export-students" type="button" class="btn btn-secondary">Export Students (PDF / Word / Excel)</button>
               <button id="btn-add-student" class="btn btn-primary">+ Register Student</button>
             </div>
@@ -1233,6 +1238,7 @@
               <table class="data-table">
                 <thead>
                   <tr>
+                    <th class="table-check-col"><input id="students-select-all" type="checkbox" aria-label="Select all students" /></th>
                     <th>Student</th>
                     <th>Roll No</th>
                     <th>Father's Name</th>
@@ -1954,7 +1960,7 @@
           </div>
           <div class="form-group">
             <label for="stu-reg-no">Registration No. <span class="badge badge-info" style="font-size:0.65rem;padding:0.1rem 0.42rem;vertical-align:middle;">AUTO 2027</span></label>
-            <input id="stu-reg-no" type="text" readonly placeholder="Auto-generated (DT000127)" style="background:var(--surface-muted);font-weight:700;letter-spacing:0.04em;color:#0f766e;" />
+            <input id="stu-reg-no" type="text" readonly placeholder="Auto-generated (DT-01-27)" style="background:var(--surface-muted);font-weight:700;letter-spacing:0.04em;color:#0f766e;" />
           </div>
           <div class="form-group">
             <label for="stu-course">Course / Class *</label>
@@ -2199,6 +2205,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261225c" type="module"></script>
+  <script src="app.js?v=20261226a" type="module"></script>
 </body>
 </html>

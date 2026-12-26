@@ -604,6 +604,10 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json(200, {"courses": courses})
                 return
 
+            if path == "/api/public/next-reg-no":
+                self._send_json(200, {"reg_no": db.generate_next_reg_no(cur)})
+                return
+
             if path == "/api/subjects":
                 if not self._require_role(conn, "admin", "student"):
                     return
@@ -1009,7 +1013,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     self._send_json(403, {"error": "Access denied"})
                     return
                 data = dict(row)
-                data["review"] = json.loads(data["answers_json"]) if data.get("answers_json") else []
+                raw_ans = data.pop("answers_json", None)
+                data["review"] = json.loads(raw_ans) if raw_ans else []
                 self._send_json(200, data)
 
             elif path == "/api/settings":
@@ -1397,6 +1402,30 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "edit_count": 0,
                 }
                 self._send_json(201, {"ok": True, "id": new_id, "reg_no": reg_no, "student": student_obj})
+
+            elif path == "/api/students/bulk-delete":
+                sess = self._require_role(conn, "admin")
+                if not sess:
+                    return
+                raw_ids = data.get("ids") or []
+                if not isinstance(raw_ids, list) or not raw_ids:
+                    self._send_json(400, {"error": "No student IDs provided."})
+                    return
+                valid_ids = []
+                for x in raw_ids:
+                    sid = _parse_int_id(x)
+                    if sid is not None and sid > 0:
+                        valid_ids.append(sid)
+                valid_ids = list(dict.fromkeys(valid_ids))
+                if not valid_ids:
+                    self._send_json(400, {"error": "No valid student IDs provided."})
+                    return
+                placeholders = ",".join("?" for _ in valid_ids)
+                cur.execute(f"DELETE FROM students WHERE id IN ({placeholders})", valid_ids)
+                deleted_count = cur.rowcount if cur.rowcount is not None and cur.rowcount >= 0 else len(valid_ids)
+                db.log_activity(cur, "admin", sess["user"].get("username", "admin"), "ADMIN_BULK_DELETE", "/api/students/bulk-delete", f"Deleted {deleted_count} student(s)", client_ip)
+                conn.commit()
+                self._send_json(200, {"ok": True, "deleted": deleted_count, "ids": valid_ids})
 
             elif path == "/api/questions/bulk":
                 if not self._require_role(conn, "admin"):

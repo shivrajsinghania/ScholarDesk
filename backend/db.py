@@ -97,6 +97,8 @@ def log_activity(cur, actor_role, actor_name, action, target="", details="", ip=
     try:
         from datetime import datetime
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        if IS_POSTGRES:
+            cur.execute("SAVEPOINT sp_log_act")
         cur.execute(
             "INSERT INTO dev_activity_logs (actor_role, actor_name, action, target, details, ip, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
@@ -109,8 +111,15 @@ def log_activity(cur, actor_role, actor_name, action, target="", details="", ip=
                 now_str,
             ),
         )
+        if IS_POSTGRES:
+            cur.execute("RELEASE SAVEPOINT sp_log_act")
     except Exception:
-        pass
+        if IS_POSTGRES:
+            try:
+                cur.execute("ROLLBACK TO SAVEPOINT sp_log_act")
+                cur.execute("RELEASE SAVEPOINT sp_log_act")
+            except Exception:
+                pass
 
 
 def normalize_q_key(text):
@@ -127,12 +136,12 @@ def sanitize_student(row, include_admin_pwd=False):
 
 
 def generate_next_reg_no(cur, suffix="27"):
-    """Generate next unique serial registration number like DT-000001-27, DT-000002-27, ..."""
+    """Generate next unique serial registration number starting from DT-01-27, DT-02-27, ..."""
     rows = cur.execute("SELECT reg_no FROM students WHERE reg_no IS NOT NULL AND reg_no != ''").fetchall()
-    max_num = 0
     pat_new = re.compile(rf"^DT-(\d+)-{re.escape(suffix)}$", re.IGNORECASE)
     pat_old = re.compile(rf"^DT(\d+){re.escape(suffix)}$", re.IGNORECASE)
     existing = set()
+    used_nums = set()
     for r in rows:
         val = (r["reg_no"] or "").strip().upper()
         if val:
@@ -141,14 +150,14 @@ def generate_next_reg_no(cur, suffix="27"):
             if m:
                 try:
                     num = int(m.group(1))
-                    if num > max_num:
-                        max_num = num
+                    if num >= 1:
+                        used_nums.add(num)
                 except ValueError:
                     pass
-    nxt = max_num + 1
+    nxt = 1
     while True:
-        candidate = f"DT-{nxt:06d}-{suffix}"
-        if candidate not in existing:
+        candidate = f"DT-{nxt:02d}-{suffix}"
+        if nxt not in used_nums and candidate not in existing:
             return candidate
         nxt += 1
 
@@ -360,9 +369,9 @@ def get_db():
             _WARM_PG_CONN = None
         if raw is not None and not raw.closed and not getattr(raw, "broken", False):
             age = time.time() - ts
-            # Reuse warm connection safely within 12s; Neon pooler drops idle conns fast,
+            # Reuse warm connection safely within 6s; Neon pooler drops idle conns fast,
             # so discard older sockets immediately instead of risking a hanging query.
-            if age < 12.0:
+            if age < 6.0:
                 return PgConnWrapper(raw)
             try:
                 raw.close()
@@ -468,10 +477,10 @@ def init_db():
                 m = pat_legacy.match(val)
                 if m:
                     serial = int(m.group(1))
-                    upgraded = f"DT-{serial:06d}-27"
+                    upgraded = f"DT-{serial:02d}-27"
                     while upgraded in used_regs:
                         serial += 1
-                        upgraded = f"DT-{serial:06d}-27"
+                        upgraded = f"DT-{serial:02d}-27"
                     used_regs.add(upgraded)
                     cur.execute("UPDATE students SET reg_no = ? WHERE id = ?", (upgraded, row["id"]))
 

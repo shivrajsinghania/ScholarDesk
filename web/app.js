@@ -679,14 +679,37 @@ async function _lazyFetchStudentPhotos(studentsBatch) {
   }
 }
 
+const _selectedStudentIds = new Set();
+let _visibleStudentIds = [];
+let _studentsMutationSeq = 0;
+
+function syncStudentBulkUi() {
+  const bulkBtn = $("btn-bulk-delete-students");
+  const selectAllEl = $("students-select-all");
+  const count = _selectedStudentIds.size;
+  if (bulkBtn) {
+    bulkBtn.classList.toggle("hidden", count === 0);
+    bulkBtn.textContent = `Delete Selected (${count})`;
+  }
+  if (selectAllEl) {
+    const visCount = _visibleStudentIds.length;
+    const selVisCount = visCount ? _visibleStudentIds.filter((id) => _selectedStudentIds.has(id)).length : 0;
+    selectAllEl.checked = visCount > 0 && selVisCount === visCount;
+    selectAllEl.indeterminate = selVisCount > 0 && selVisCount < visCount;
+    selectAllEl.disabled = visCount === 0;
+  }
+}
+
 function _studentRowHtml(s) {
   const initials = escapeHtml((s.student_name || "?").slice(0, 2).toUpperCase());
   const photoUri = (s.photo && s.photo.startsWith("data:image/")) ? s.photo : (_studentPhotoCache.get(Number(s.id)) || "");
   const hasDataImg = Boolean(photoUri);
   const avatar = hasDataImg ? `<img src="${escapeHtml(photoUri)}" alt="" loading="lazy" decoding="async" />` : initials;
   const editBadge = s.edit_count > 0 ? `<span class="badge badge-info" title="Student edited their profile ${s.edit_count} time(s)">${s.edit_count} edit${s.edit_count === 1 ? "" : "s"}</span>` : "";
+  const isChecked = _selectedStudentIds.has(Number(s.id));
   return `
-    <tr>
+    <tr data-student-row="${s.id}">
+      <td class="table-check-col"><input type="checkbox" data-select-student="${s.id}" ${isChecked ? "checked" : ""} aria-label="Select ${escapeHtml(s.student_name)}" /></td>
       <td>
         <div class="avatar-cell">
           <div class="avatar-circle ${hasDataImg ? "clickable-photo" : ""}" data-stu-avatar="${s.id}" ${hasDataImg ? `data-lightbox-src="${escapeHtml(photoUri)}" data-lightbox-cap="${escapeHtml(s.student_name)}"` : ""}>${avatar}</div>
@@ -711,6 +734,10 @@ function _studentRowHtml(s) {
 
 function renderStudentsTable(list) {
   if (_studentsLazyObserver) { _studentsLazyObserver.disconnect(); _studentsLazyObserver = null; }
+  const validIds = new Set((list || []).map((s) => Number(s.id)));
+  for (const id of [..._selectedStudentIds]) {
+    if (!validIds.has(id)) _selectedStudentIds.delete(id);
+  }
   const courseFilterEl = $("student-course-filter");
   const allCourses = [...new Set(list.map((s) => s.course).filter(Boolean))].sort();
   if (courseFilterEl) {
@@ -738,9 +765,11 @@ function renderStudentsTable(list) {
     }
     return true;
   });
+  _visibleStudentIds = visibleStudents.map((s) => Number(s.id));
   const tbody = $("students-tbody");
   if (!visibleStudents.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No students found. Click <strong>+ Register Student</strong> to add one.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No students found. Click <strong>+ Register Student</strong> to add one.</td></tr>`;
+    syncStudentBulkUi();
     return;
   }
   let renderedCount = 0;
@@ -755,7 +784,7 @@ function renderStudentsTable(list) {
     _lazyFetchStudentPhotos(batch);
     if (renderedCount < visibleStudents.length) {
       const remaining = visibleStudents.length - renderedCount;
-      tbody.insertAdjacentHTML("beforeend", `<tr data-lazy-sentinel="students"><td colspan="6" style="text-align:center;padding:0.75rem;"><button type="button" class="btn btn-sm btn-secondary" data-load-more-students>Load More (${remaining} remaining)</button></td></tr>`);
+      tbody.insertAdjacentHTML("beforeend", `<tr data-lazy-sentinel="students"><td colspan="7" style="text-align:center;padding:0.75rem;"><button type="button" class="btn btn-sm btn-secondary" data-load-more-students>Load More (${remaining} remaining)</button></td></tr>`);
       const sentinel = tbody.querySelector("tr[data-lazy-sentinel='students']");
       const btn = sentinel?.querySelector("[data-load-more-students]");
       if (btn) btn.addEventListener("click", appendBatch, { once: true });
@@ -771,6 +800,7 @@ function renderStudentsTable(list) {
     }
   };
   appendBatch();
+  syncStudentBulkUi();
 }
 
 async function loadStudents(query = "", navSeq = null) {
@@ -780,17 +810,19 @@ async function loadStudents(query = "", navSeq = null) {
     renderStudentsTable(state.students);
     return;
   }
+  const mutSeq = _studentsMutationSeq;
   const url = cleanQ ? `/api/students?include_photos=0&q=${encodeURIComponent(cleanQ)}` : "/api/students?include_photos=0";
   await fetchSWR(url, (list) => {
+    if (_studentsMutationSeq !== mutSeq) return;
     const merged = _mergeCachedStudentPhotos(list);
     if (!cleanQ) state.students = merged;
     renderStudentsTable(cleanQ ? merged : state.students);
   }, {
     freshMs: cleanQ ? 15_000 : 45_000,
     staleMs: 600_000,
-    isStale: () => navSeq !== null && navSeq !== _viewNavSeq,
+    isStale: () => (navSeq !== null && navSeq !== _viewNavSeq) || _studentsMutationSeq !== mutSeq,
     onLoading: () => {
-      if (!state.students.length) renderTableSkeleton($("students-tbody"), 6, 4);
+      if (!state.students.length) renderTableSkeleton($("students-tbody"), 7, 4);
     },
   });
 }
@@ -906,13 +938,18 @@ async function openAdminStudentProfile(studentId) {
 }
 
 function computeNextLocalRegNo() {
-  let maxNum = 0;
+  const usedNums = new Set();
   (state.students || []).forEach((s) => {
     const val = String(s.reg_no || "").trim();
     const m = /^DT-(\d+)-27$/i.exec(val) || /^DT(\d+)27$/i.exec(val);
-    if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10) || 0);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (n >= 1) usedNums.add(n);
+    }
   });
-  return `DT-${String(maxNum + 1).padStart(6, "0")}-27`;
+  let nxt = 1;
+  while (usedNums.has(nxt)) nxt += 1;
+  return `DT-${String(nxt).padStart(2, "0")}-27`;
 }
 
 async function openStudentModal(student = null) {
@@ -1914,8 +1951,62 @@ async function submitExam(skipConfirm = false) {
 }
 
 /* ---------------- RESULTS & REVIEW MODAL ---------------- */
+function renderReviewInto(container, reviewList, isStillActive) {
+  if (!container) return;
+  if (!reviewList || !reviewList.length) {
+    container.innerHTML = `<div class="empty-state">Detailed question review is not available for this legacy record.</div>`;
+    return;
+  }
+  const CHUNK = 15;
+  if (reviewList.length <= CHUNK) {
+    container.innerHTML = renderReviewHtml(reviewList);
+    return;
+  }
+  container.innerHTML = renderReviewHtml(reviewList.slice(0, CHUNK));
+  let offset = CHUNK;
+  const pump = () => {
+    if (isStillActive && !isStillActive()) return;
+    const slice = reviewList.slice(offset, offset + CHUNK);
+    if (!slice.length) return;
+    const html = slice.map((item, i) => {
+      const idx = offset + i;
+      const statusClass = !item.selected ? "skipped" : item.is_correct ? "correct" : "wrong";
+      const statusLabel = !item.selected ? "Skipped" : item.is_correct ? "Correct" : "Wrong";
+      const badgeClass = !item.selected ? "badge-info" : item.is_correct ? "badge-pass" : "badge-fail";
+      const yourText = item.selected ? `${item.selected}: ${item.options[item.selected] || ""}` : "Not Answered";
+      const corrText = `${item.correct_answer}: ${item.options[item.correct_answer] || ""}`;
+      return `
+        <div class="review-item ${statusClass}">
+          <div class="review-item-head">
+            <span class="rich-q-text">Q${idx + 1}. ${formatRichText(item.question)}</span>
+            <span class="badge ${badgeClass}">${statusLabel}</span>
+          </div>
+          <div class="review-answers">
+            <span class="rich-q-text"><strong>Your Answer:</strong> ${formatRichText(yourText)}</span>
+            <span class="rich-q-text"><strong>Correct Answer:</strong> ${formatRichText(corrText)}</span>
+          </div>
+        </div>
+      `;
+    }).join("");
+    container.insertAdjacentHTML("beforeend", html);
+    offset += slice.length;
+    if (offset < reviewList.length) requestAnimationFrame(pump);
+  };
+  requestAnimationFrame(pump);
+}
+
 async function openReviewModal(resultId) {
   const mySeq = ++_reviewModalSeq;
+  const isStillActive = () => mySeq === _reviewModalSeq && !$("review-modal")?.classList.contains("hidden");
+  const url = `/api/results/${resultId}`;
+  const cachedFull = getCachedApi(url, 300_000);
+  if (cachedFull) {
+    $("review-modal-title").textContent = `${cachedFull.student_name} — ${cachedFull.percentage}% (${cachedFull.result_status})`;
+    $("review-modal-sub").textContent = `Roll: ${cachedFull.roll_no} • ${cachedFull.course} • ${cachedFull.subject} • Tab Switches: ${cachedFull.tab_switches || 0}`;
+    openModal("review-modal");
+    renderReviewInto($("review-modal-body"), cachedFull.review, isStillActive);
+    return;
+  }
   const cachedSummary = (state.results || []).find((r) => Number(r.id) === Number(resultId));
   if (cachedSummary) {
     $("review-modal-title").textContent = `${cachedSummary.student_name} — ${cachedSummary.percentage}% (${cachedSummary.result_status})`;
@@ -1933,13 +2024,13 @@ async function openReviewModal(resultId) {
   `;
   openModal("review-modal");
   try {
-    const data = await api(`/api/results/${resultId}`, { freshMs: 300_000, silent: true });
-    if (mySeq !== _reviewModalSeq || $("review-modal")?.classList.contains("hidden")) return;
+    const data = await api(url, { freshMs: 300_000, silent: true, timeoutMs: 12_000 });
+    if (!isStillActive()) return;
     $("review-modal-title").textContent = `${data.student_name} — ${data.percentage}% (${data.result_status})`;
     $("review-modal-sub").textContent = `Roll: ${data.roll_no} • ${data.course} • ${data.subject} • Tab Switches: ${data.tab_switches || 0}`;
-    $("review-modal-body").innerHTML = renderReviewHtml(data.review);
+    renderReviewInto($("review-modal-body"), data.review, isStillActive);
   } catch (err) {
-    if (mySeq !== _reviewModalSeq || $("review-modal")?.classList.contains("hidden")) return;
+    if (!isStillActive()) return;
     $("review-modal-body").innerHTML = `<div class="empty-state">${escapeHtml(err?.message || "Could not load answer sheet. Please try again.")}</div>`;
   }
 }
@@ -2469,6 +2560,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  const loadLandingNextRegNo = async () => {
+    const el = $("reg-stu-reg-no");
+    if (!el) return;
+    if (!el.value) el.value = "DT-01-27";
+    try {
+      const r = await fetchWithTimeout("/api/public/next-reg-no", { cache: "no-store" }, 10_000);
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d?.reg_no && $("reg-stu-reg-no")) {
+        $("reg-stu-reg-no").value = d.reg_no;
+      }
+    } catch {}
+  };
+
   // Login role tabs (Student Login / Register Student)
   document.querySelectorAll(".role-tab").forEach((tab) => {
     tab.addEventListener("click", () => {
@@ -2478,7 +2582,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       $("student-register-form").classList.toggle("hidden", mode !== "register");
       const card = document.querySelector("#login-view .login-card");
       if (card) card.classList.toggle("wide-register", mode === "register");
-      if (mode === "register") refreshCourses();
+      if (mode === "register") {
+        refreshCourses();
+        loadLandingNextRegNo();
+      }
     });
   });
 
@@ -2638,7 +2745,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       sessionStorage.setItem("dt_token", res.token);
       sessionStorage.setItem("dt_role", "student");
       sessionStorage.setItem("dt_student", JSON.stringify(res.student));
-      showToast("Registration successful! Welcome to the Exam Portal.", "success");
+      const assignedReg = res.student?.reg_no ? ` (Regd. No: ${res.student.reg_no})` : "";
+      showToast(`Registration successful!${assignedReg}`, "success");
       enterSession();
     } catch (err) {
       $("stu-reg-error").textContent = err.message;
@@ -2918,6 +3026,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  // Prefetch answer sheet on hover/focus so clicking Review opens in 0ms
+  document.addEventListener("pointerenter", (e) => {
+    const revBtn = e.target instanceof Element ? e.target.closest("[data-review-id]") : null;
+    if (revBtn?.dataset?.reviewId) {
+      prefetchApi(`/api/results/${revBtn.dataset.reviewId}`, 300_000);
+    }
+  }, true);
+
   // Students (instant 0ms client-side search & course filter — zero network round-trips)
   $("student-search").addEventListener("input", debounce((e) => {
     if (state.students.length) {
@@ -3012,6 +3128,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         } else {
           state.students.unshift(savedStu);
         }
+        _studentsMutationSeq++;
         setCachedApi("/api/students?include_photos=0", state.students);
         invalidateApiCache("/api/students?compact=1");
         invalidateApiCache("/api/dashboard");
@@ -3030,7 +3147,97 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
+  const _deleteRequestWithRetry = async (url, opts) => {
+    try {
+      return await api(url, opts);
+    } catch (err) {
+      if (navigator.onLine && /took too long|Failed to fetch|NetworkError/i.test(err?.message || "")) {
+        await new Promise((r) => setTimeout(r, 300));
+        return await api(url, opts);
+      }
+      throw err;
+    }
+  };
+
+  if ($("students-select-all")) {
+    $("students-select-all").addEventListener("change", (e) => {
+      const checked = Boolean(e.target.checked);
+      _visibleStudentIds.forEach((id) => {
+        if (checked) _selectedStudentIds.add(id);
+        else _selectedStudentIds.delete(id);
+      });
+      $("students-tbody").querySelectorAll("input[data-select-student]").forEach((cb) => {
+        cb.checked = checked;
+      });
+      syncStudentBulkUi();
+    });
+  }
+
+  if ($("btn-bulk-delete-students")) {
+    $("btn-bulk-delete-students").addEventListener("click", async () => {
+      const ids = [..._selectedStudentIds];
+      if (!ids.length) return;
+      const ok = await confirmDialog(
+        "Delete Selected Students",
+        `Permanently remove ${ids.length} selected student record${ids.length === 1 ? "" : "s"}?`
+      );
+      if (!ok) return;
+      const bulkBtn = $("btn-bulk-delete-students");
+      await withButtonLock(bulkBtn, "Deleting...", async () => {
+        const prevText = bulkBtn.textContent;
+        bulkBtn.disabled = true;
+        bulkBtn.textContent = `Deleting ${ids.length}...`;
+        ids.forEach((id) => {
+          const row = $("students-tbody")?.querySelector(`tr[data-student-row="${id}"]`);
+          if (row) row.classList.add("student-row-deleting");
+        });
+        try {
+          await _deleteRequestWithRetry("/api/students/bulk-delete", {
+            method: "POST",
+            body: JSON.stringify({ ids }),
+            keepalive: true,
+            skipCacheInvalidate: true,
+          });
+          const idSet = new Set(ids);
+          _studentsMutationSeq++;
+          state.students = state.students.filter((s) => !idSet.has(Number(s.id)));
+          ids.forEach((id) => {
+            _studentPhotoCache.delete(id);
+            _selectedStudentIds.delete(id);
+          });
+          setCachedApi("/api/students?include_photos=0", state.students);
+          invalidateApiCache("/api/students?compact=1");
+          invalidateApiCache("/api/dashboard");
+          if (state.examStudents) {
+            state.examStudents = state.examStudents.filter((s) => !idSet.has(Number(s.id)));
+          }
+          renderStudentsTable(state.students);
+          showToast(`Deleted ${ids.length} student${ids.length === 1 ? "" : "s"}.`, "info");
+        } catch (err) {
+          ids.forEach((id) => {
+            const row = $("students-tbody")?.querySelector(`tr[data-student-row="${id}"]`);
+            if (row) row.classList.remove("student-row-deleting");
+          });
+          bulkBtn.textContent = prevText;
+          showToast(err.message || "Bulk delete failed. Please try again.", "error");
+        } finally {
+          bulkBtn.disabled = false;
+        }
+      });
+    });
+  }
+
+  $("students-tbody").addEventListener("change", (e) => {
+    const cb = e.target.closest("input[data-select-student]");
+    if (!cb) return;
+    const sid = Number(cb.dataset.selectStudent);
+    if (cb.checked) _selectedStudentIds.add(sid);
+    else _selectedStudentIds.delete(sid);
+    syncStudentBulkUi();
+  });
+
   $("students-tbody").addEventListener("click", async (e) => {
+    if (e.target.closest("input[data-select-student]")) return;
     const viewEl = e.target.closest("[data-view-student]");
     const editEl = e.target.closest("[data-edit-student]");
     const delEl = e.target.closest("[data-del-student]");
@@ -3040,22 +3247,36 @@ document.addEventListener("DOMContentLoaded", async () => {
       const stu = state.students.find((s) => s.id === Number(editEl.dataset.editStudent));
       if (stu) openStudentModal(stu);
     } else if (delEl) {
+      if (delEl.disabled) return;
       if (!(await confirmDialog("Delete Student", "Remove this student record?"))) return;
       const delId = Number(delEl.dataset.delStudent);
-      const prevList = state.students.slice();
-      state.students = state.students.filter((s) => s.id !== delId);
-      renderStudentsTable(state.students);
+      const rowEl = delEl.closest("tr");
+      delEl.disabled = true;
+      delEl.textContent = "Deleting...";
+      if (rowEl) rowEl.classList.add("student-row-deleting");
       try {
-        await api(`/api/students/${delId}`, { method: "DELETE", skipCacheInvalidate: true });
+        await _deleteRequestWithRetry(`/api/students/${delId}`, {
+          method: "DELETE",
+          keepalive: true,
+          skipCacheInvalidate: true,
+        });
+        _studentsMutationSeq++;
+        state.students = state.students.filter((s) => Number(s.id) !== delId);
         _studentPhotoCache.delete(delId);
+        _selectedStudentIds.delete(delId);
         setCachedApi("/api/students?include_photos=0", state.students);
         invalidateApiCache("/api/students?compact=1");
         invalidateApiCache("/api/dashboard");
+        if (state.examStudents) {
+          state.examStudents = state.examStudents.filter((s) => Number(s.id) !== delId);
+        }
+        renderStudentsTable(state.students);
         showToast("Student deleted.", "info");
       } catch (err) {
-        state.students = prevList;
-        renderStudentsTable(state.students);
-        showToast(err.message, "error");
+        delEl.disabled = false;
+        delEl.textContent = "Delete";
+        if (rowEl) rowEl.classList.remove("student-row-deleting");
+        showToast(err.message || "Could not delete student. Please try again.", "error");
       }
     }
   });

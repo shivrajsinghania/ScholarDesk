@@ -66,23 +66,32 @@ function positionPopover(triggerEl, popEl) {
   const rect = triggerEl.getBoundingClientRect();
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  const margin = 12;
+  const gap = 6;
   const minW = Math.max(rect.width, 190);
   const maxW = Math.min(Math.max(minW, 280), vw - 20);
   popEl.style.minWidth = `${Math.min(minW, vw - 20)}px`;
   popEl.style.maxWidth = `${maxW}px`;
   popEl.style.width = `${Math.min(rect.width, vw - 20)}px`;
 
-  const popRect = popEl.getBoundingClientRect();
-  const popH = Math.min(popRect.height || 260, 320);
-  const spaceBelow = vh - rect.bottom - 12;
-  const spaceAbove = rect.top - 12;
+  // Temporarily clear maxHeight to measure natural height accurately
+  popEl.style.maxHeight = "";
+  const naturalH = Math.min(popEl.scrollHeight || 260, 300);
+  const spaceBelow = Math.max(0, vh - rect.bottom - margin - gap);
+  const spaceAbove = Math.max(0, rect.top - margin - gap);
 
-  let top;
-  if (spaceBelow >= Math.min(popH, 180) || spaceBelow >= spaceAbove) {
-    top = rect.bottom + 6;
+  const openDown = spaceBelow >= naturalH || (spaceBelow >= 220 && spaceBelow >= spaceAbove) || spaceBelow >= spaceAbove;
+  const availSpace = openDown ? spaceBelow : spaceAbove;
+  const cappedMaxH = Math.max(120, Math.min(300, Math.floor(availSpace)));
+  popEl.style.maxHeight = `${cappedMaxH}px`;
+
+  if (openDown) {
+    popEl.style.top = `${Math.round(rect.bottom + gap)}px`;
+    popEl.style.bottom = "auto";
     popEl.classList.remove("drop-up");
   } else {
-    top = Math.max(10, rect.top - popH - 6);
+    popEl.style.top = "auto";
+    popEl.style.bottom = `${Math.round(vh - rect.top + gap)}px`;
     popEl.classList.add("drop-up");
   }
 
@@ -92,7 +101,6 @@ function positionPopover(triggerEl, popEl) {
     left = Math.max(10, vw - actualW - 10);
   }
 
-  popEl.style.top = `${Math.round(top)}px`;
   popEl.style.left = `${Math.round(left)}px`;
 }
 
