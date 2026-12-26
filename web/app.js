@@ -2646,12 +2646,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  $("btn-gen-setup-pwd").addEventListener("click", async () => {
-    const pwd = generateStudentPassword();
-    $("stu-setup-password").value = pwd;
-    try { await copyToClipboard(pwd); } catch {}
-    showToast(`Password generated & copied (${pwd}). Save it safely!`, "info");
-  });
+  if ($("btn-gen-setup-pwd")) {
+    $("btn-gen-setup-pwd").addEventListener("click", async () => {
+      const pwd = generateStudentPassword();
+      if ($("stu-setup-password")) $("stu-setup-password").value = pwd;
+      try { await copyToClipboard(pwd); } catch {}
+      showToast(`Password generated & copied (${pwd}). Save it safely!`, "info");
+    });
+  }
   $("reg-stu-mobile")?.addEventListener("input", () => {
     const digits = $("reg-stu-mobile").value.replace(/\D/g, "");
     if ($("reg-stu-password")) $("reg-stu-password").value = digits;
@@ -2706,9 +2708,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         data = await res.json().catch(() => ({}));
         if (!res.ok) {
           if (data.needs_password_setup) {
-            $("stu-setup-pwd-group").classList.remove("hidden");
-            $("stu-login-pwd-group").classList.add("hidden");
-            setTimeout(() => $("stu-setup-password").focus(), 50);
+            $("stu-setup-pwd-group")?.classList.remove("hidden");
+            $("stu-login-pwd-group")?.classList.add("hidden");
+            setTimeout(() => $("stu-setup-password")?.focus(), 50);
           }
           throw new Error(data.error || "Login failed");
         }
@@ -2718,9 +2720,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         throw netErr;
       }
-      $("stu-setup-pwd-group").classList.add("hidden");
-      $("stu-login-pwd-group").classList.remove("hidden");
-      $("stu-setup-password").value = "";
+      $("stu-setup-pwd-group")?.classList.add("hidden");
+      $("stu-login-pwd-group")?.classList.remove("hidden");
+      if ($("stu-setup-password")) $("stu-setup-password").value = "";
       clearAllApiCaches();
       state.token = data.token;
       state.role = "student";
