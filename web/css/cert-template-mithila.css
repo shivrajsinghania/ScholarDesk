@@ -324,19 +324,6 @@
 }
 
 @media print {
-  #print-sandbox.print-mode-cert .cert-print-page {
-    width: 297mm !important;
-    height: 209mm !important;
-    max-height: 209mm !important;
-    margin: 0 !important;
-    padding: 6mm !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
-    page-break-after: always !important;
-    break-after: page !important;
-  }
   #print-sandbox.print-mode-cert .cert-print-page.is-new-cert-page {
     width: 297mm !important;
     height: 208.5mm !important;

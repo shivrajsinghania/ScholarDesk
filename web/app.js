@@ -1,4 +1,5 @@
 import { getLang, t, applyLanguage, initLanguage } from "./js/i18n.js";
+import { getSubjectCount, clonePreservingSvgIds } from "./js/contracts.js";
 import {
   state, $, setUnauthorizedHandler, escapeHtml, copyToClipboard, api, getCachedApi, setCachedApi,
   fetchSWR, prefetchApi, invalidateApiCache, clearAllApiCaches, withButtonLock, downloadWithAuth,
@@ -1555,23 +1556,7 @@ async function updateExamAvailability() {
   const paintInstant = () => {
     if (mySeq !== _examAvailSeq || isExamBeyondSetup()) return false;
     if (!state.subjects.length) return false;
-    let avail = 0;
-    if (subject === "ALL") {
-      avail = state.subjects.reduce((sum, s) => {
-        const key = typeof s === "string" ? s : s?.name;
-        const cnt = typeof s === "object" && s !== null && s.question_count != null
-          ? Number(s.question_count)
-          : Number(state.subjectCounts?.[key] || 0);
-        return sum + cnt;
-      }, 0);
-    } else {
-      const matched = state.subjects.find((s) => (typeof s === "string" ? s : s?.name) === subject);
-      if (typeof matched === "object" && matched !== null && matched.question_count != null) {
-        avail = Number(matched.question_count || 0);
-      } else {
-        avail = Number(state.subjectCounts?.[subject] || 0);
-      }
-    }
+    const avail = getSubjectCount(state, subject);
     const readyCount = Math.min(avail, qLimit);
     state.exam.previewCount = readyCount;
     state.exam.runtimeSettings = {
@@ -4057,13 +4042,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const front = wrap.querySelector(".cert-front");
     const back = wrap.querySelector(".cert-back");
     const prepCert = (node) => {
-      const c = node.cloneNode(true);
-      // Preserve IDs inside <svg> so <linearGradient>, <radialGradient>, <pattern>,
-      // <clipPath>, and <filter> url(#...) references continue rendering in print/PDF.
-      c.querySelectorAll("[id]").forEach((el) => {
-        if (el.closest("svg")) return;
-        el.removeAttribute("id");
-      });
+      const c = clonePreservingSvgIds(node);
       c.classList.remove("cert-face", "cert-back", "cert-front");
       c.style.display = c.classList.contains("is-new-cert-active") ? "block" : "flex";
       c.style.transform = "none";
@@ -4267,11 +4246,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const stage = document.createElement("div");
     stage.className = "card-3d-stage";
     stage.id = "fs-cert-3d-stage";
-    const cloneWrap = wrap.cloneNode(true);
-    cloneWrap.querySelectorAll("[id]").forEach((el) => {
-      if (el.closest("svg")) return;
-      el.removeAttribute("id");
-    });
+    const cloneWrap = clonePreservingSvgIds(wrap);
     cloneWrap.id = "fs-certificate-flip-wrap";
     cloneWrap.classList.remove("side-back", "side-3d", "flipped-3d", "auto-spin-3d");
     cloneWrap.classList.add("side-front");

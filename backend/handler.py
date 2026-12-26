@@ -1450,7 +1450,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "roll_no": roll_no,
                     "reg_no": reg_no,
                     "photo": photo,
-                    "has_password": bool(password),
+                    "has_password": bool(mobile_digits),
                     "edit_count": 0,
                 }
                 self._send_json(201, {"ok": True, "id": new_id, "reg_no": reg_no, "student": student_obj})
