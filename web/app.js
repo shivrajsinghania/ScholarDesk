@@ -720,7 +720,7 @@ function _studentRowHtml(s) {
           </div>
         </div>
       </td>
-      <td><code>${escapeHtml(s.roll_no)}</code></td>
+      <td><code>${escapeHtml(s.reg_no || s.roll_no || "-")}</code>${s.roll_no && s.reg_no && s.roll_no !== s.reg_no ? `<div class="muted small">Reg (2): ${escapeHtml(s.roll_no)}</div>` : ""}</td>
       <td>${escapeHtml(s.father_name)}</td>
       <td><span class="badge badge-info">${escapeHtml(s.course)}</span></td>
       <td>${escapeHtml(s.mobile)}</td>
@@ -867,8 +867,8 @@ async function openAdminStudentProfile(studentId) {
         <div class="avatar-circle lg">${avatarHtml}</div>
         <div>
           <h2>${escapeHtml(cachedStu.student_name)}</h2>
-          <p class="muted">Roll No: <code>${escapeHtml(cachedStu.roll_no)}</code> &bull; ${escapeHtml(cachedStu.course)} &bull; Mobile: ${escapeHtml(cachedStu.mobile)}</p>
-          <p class="muted small">Father's Name: ${escapeHtml(cachedStu.father_name)} ${cachedStu.batch ? `&bull; Batch: ${escapeHtml(cachedStu.batch)}` : ""} &bull; Password: <code>${escapeHtml(cachedStu.admin_password || (cachedStu.has_password ? "Set (edit to view)" : "Not set"))}</code></p>
+          <p class="muted">Reg No (1): <code>${escapeHtml(cachedStu.reg_no || "-")}</code>${cachedStu.roll_no ? ` &bull; Reg No (2): <code>${escapeHtml(cachedStu.roll_no)}</code>` : ""} &bull; ${escapeHtml(cachedStu.course)} &bull; Mobile: ${escapeHtml(cachedStu.mobile)}</p>
+          <p class="muted small">Father's Name: ${escapeHtml(cachedStu.father_name)} ${cachedStu.batch ? `&bull; Batch: ${escapeHtml(cachedStu.batch)}` : ""} &bull; Login Password: <code>${escapeHtml(String(cachedStu.mobile || "").replace(/\D/g, "") || "Mobile No")}</code></p>
         </div>
       </div>
       <div class="stack-sm" style="padding:0.75rem 0;">
@@ -921,8 +921,8 @@ async function openAdminStudentProfile(studentId) {
       <div class="avatar-circle lg ${hasImg ? "clickable-photo" : ""}" ${hasImg ? `data-lightbox-src="${escapeHtml(s.photo)}" data-lightbox-cap="${escapeHtml(s.student_name)}"` : ""}>${avatarHtml}</div>
       <div>
         <h2>${escapeHtml(s.student_name)}</h2>
-        <p class="muted">Roll No: <code>${escapeHtml(s.roll_no)}</code> &bull; ${escapeHtml(s.course)} &bull; Mobile: ${escapeHtml(s.mobile)}</p>
-        <p class="muted small">Father's Name: ${escapeHtml(s.father_name)} ${s.batch ? `&bull; Batch: ${escapeHtml(s.batch)}` : ""} &bull; Password: <code>${escapeHtml(s.admin_password || (s.has_password ? "Set (edit to view)" : "Not set"))}</code></p>
+        <p class="muted">Reg No (1): <code>${escapeHtml(s.reg_no || "-")}</code>${s.roll_no ? ` &bull; Reg No (2): <code>${escapeHtml(s.roll_no)}</code>` : ""} &bull; ${escapeHtml(s.course)} &bull; Mobile: ${escapeHtml(s.mobile)}</p>
+        <p class="muted small">Father's Name: ${escapeHtml(s.father_name)} ${s.batch ? `&bull; Batch: ${escapeHtml(s.batch)}` : ""} &bull; Login Password: <code>${escapeHtml(String(s.mobile || "").replace(/\D/g, "") || "Mobile No")}</code></p>
       </div>
     </div>
     <div class="result-stats-grid">
@@ -1005,8 +1005,7 @@ async function openStudentModal(student = null) {
   }
   $("stu-course").value = student ? student.course : "";
   $("stu-batch").value = student ? student.batch || "" : "";
-  $("stu-password").value = student ? (student.admin_password || "") : "";
-  $("stu-password").dataset.userEdited = student ? "true" : "false";
+  $("stu-password").value = student ? String(student.mobile || "").replace(/\D/g, "") : "";
   const cachedPhoto = student ? ((student.photo && student.photo.startsWith("data:image/")) ? student.photo : (_studentPhotoCache.get(Number(student.id)) || "")) : "";
   const hasImg = cachedPhoto.startsWith("data:image/");
   if (student && student.has_photo && !hasImg) {
@@ -1435,7 +1434,7 @@ function populateExamStudentDropdown(list) {
   if (!stuSel) return;
   const prevVal = stuSel.value;
   stuSel.innerHTML = list.length
-    ? list.map((s) => `<option value="${s.id}">${escapeHtml(s.student_name)} (Roll: ${escapeHtml(s.roll_no)} &bull; ${escapeHtml(s.course)})</option>`).join("")
+    ? list.map((s) => `<option value="${s.id}">${escapeHtml(s.student_name)} (${escapeHtml(s.reg_no || s.roll_no || "-")} &bull; ${escapeHtml(s.course)})</option>`).join("")
     : `<option value="">No registered students found</option>`;
   if (prevVal && list.some((s) => String(s.id) === String(prevVal))) {
     stuSel.value = prevVal;
@@ -1542,35 +1541,63 @@ async function updateExamAvailability() {
   document.querySelectorAll("[data-pick-exam-subj]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.pickExamSubj === subject);
   });
-  const url = `/api/exam/questions?subject=${encodeURIComponent(subject)}`;
   const note = $("exam-availability-note");
   const btn = $("btn-to-instructions");
 
-  const applyAvail = (res) => {
-    if (mySeq !== _examAvailSeq || isExamBeyondSetup()) return;
-    state.exam.questions = res.questions || [];
-    state.exam.runtimeSettings = res.settings || {};
+  // Instant zero-latency availability from already-loaded subject counts + cached settings.
+  // Actual shuffled question paper is issued cleanly when clicking Start Exam (issue=1).
+  const cachedSettings = getCachedApi("/api/settings", 3_600_000) || {};
+  const qLimit = Math.max(1, Number(cachedSettings.questions_per_exam || 50));
+  const durationMins = Number(cachedSettings.exam_duration_minutes || 60);
+  const passPct = Number(cachedSettings.pass_percentage || 40);
+  const negMark = Number(cachedSettings.negative_marking || 0);
+
+  const paintInstant = () => {
+    if (mySeq !== _examAvailSeq || isExamBeyondSetup()) return false;
+    if (!state.subjects.length) return false;
+    let avail = 0;
+    if (subject === "ALL") {
+      avail = state.subjects.reduce((sum, s) => sum + Number(s.question_count || 0), 0);
+    } else {
+      const matched = state.subjects.find((s) => s.name === subject);
+      avail = matched ? Number(matched.question_count || 0) : 0;
+    }
+    const readyCount = Math.min(avail, qLimit);
+    state.exam.previewCount = readyCount;
+    state.exam.runtimeSettings = {
+      exam_duration_minutes: durationMins,
+      pass_percentage: passPct,
+      negative_marking: negMark,
+      shuffle_options: cachedSettings.shuffle_options !== "0",
+      lock_previous_questions: cachedSettings.lock_previous_questions === "1",
+      require_answer_before_next: cachedSettings.require_answer_before_next === "1",
+    };
     const stuList = state.examStudents?.length ? state.examStudents : state.students;
-    if (!state.exam.questions.length) {
+    if (!readyCount) {
       note.className = "alert alert-warning";
       note.textContent = "No questions available for this subject yet.";
       btn.disabled = true;
     } else {
       note.className = "alert alert-info";
-      note.textContent = `${state.exam.questions.length} question(s) ready • Duration: ${res.settings.exam_duration_minutes} mins • Pass: ${res.settings.pass_percentage}%`;
+      note.textContent = `${readyCount} question(s) ready • Duration: ${durationMins} mins • Pass: ${passPct}%`;
       btn.disabled = state.role === "admin" && !stuList.length;
     }
+    return true;
   };
 
-  await fetchSWR(url, applyAvail, {
-    freshMs: 30_000,
-    isStale: () => mySeq !== _examAvailSeq || isExamBeyondSetup(),
-    onLoading: () => {
-      note.className = "alert alert-info";
-      note.textContent = "Loading questions for selected subject...";
-      btn.disabled = true;
-    },
-  });
+  if (paintInstant()) return;
+  note.className = "alert alert-info";
+  note.textContent = "Loading subjects...";
+  btn.disabled = true;
+  try {
+    await refreshSubjects();
+    paintInstant();
+  } catch {
+    if (mySeq === _examAvailSeq) {
+      note.className = "alert alert-warning";
+      note.textContent = "Could not load subject info. Please retry.";
+    }
+  }
 }
 
 function goToInstructions() {
@@ -1587,13 +1614,16 @@ function goToInstructions() {
 
   state.exam.student = student;
   state.exam.subject = $("exam-subject-select").value;
-  const rs = state.exam.runtimeSettings;
-  const totalMarks = state.exam.questions.reduce((sum, q) => sum + (q.marks || 1), 0);
+  const rs = state.exam.runtimeSettings || {};
+  const qCount = state.exam.previewCount || state.exam.questions.length || 0;
+  const totalMarks = state.exam.questions.length
+    ? state.exam.questions.reduce((sum, q) => sum + (q.marks || 1), 0)
+    : qCount;
 
-  $("inst-student-badge").textContent = `${student.student_name} (${student.roll_no})`;
+  $("inst-student-badge").textContent = `${student.student_name} (${student.reg_no || student.roll_no || "-"})`;
   $("inst-meta-grid").innerHTML = `
     <div class="inst-meta-box"><span>Subject</span><strong>${escapeHtml(state.exam.subject === "ALL" ? "All Subjects" : state.exam.subject)}</strong></div>
-    <div class="inst-meta-box"><span>Questions</span><strong>${state.exam.questions.length}</strong></div>
+    <div class="inst-meta-box"><span>Questions</span><strong>${qCount}</strong></div>
     <div class="inst-meta-box"><span>Total Marks</span><strong>${totalMarks}</strong></div>
     <div class="inst-meta-box"><span>Duration</span><strong>${rs.exam_duration_minutes || 60} Mins</strong></div>
     <div class="inst-meta-box"><span>Passing Score</span><strong>${rs.pass_percentage || 40}%</strong></div>
@@ -1733,7 +1763,7 @@ async function promptResumeSavedExamDraft() {
   state.exam.runtimeSettings = draft.runtimeSettings || {};
   state.exam.secondsLeft = Math.max(10, Number(draft.secondsLeft || 60));
   if ($("runner-student-info")) {
-    $("runner-student-info").textContent = `${state.exam.student.student_name} • Roll ${state.exam.student.roll_no} • ${state.exam.student.course}`;
+    $("runner-student-info").textContent = `${state.exam.student.student_name} • ${state.exam.student.reg_no || state.exam.student.roll_no || "-"} • ${state.exam.student.course}`;
   }
   if ($("tab-warning-badge")) {
     $("tab-warning-badge").classList.toggle("hidden", state.exam.tabSwitches <= 0);
@@ -1773,7 +1803,7 @@ async function startExamRunner() {
 
       const durationMins = Number(state.exam.runtimeSettings?.exam_duration_minutes || 60);
       state.exam.secondsLeft = durationMins * 60;
-      $("runner-student-info").textContent = `${state.exam.student.student_name} • Roll ${state.exam.student.roll_no} • ${state.exam.student.course}`;
+      $("runner-student-info").textContent = `${state.exam.student.student_name} • ${state.exam.student.reg_no || state.exam.student.roll_no || "-"} • ${state.exam.student.course}`;
 
       showExamPanel("exam-runner-panel");
       renderCurrentQuestion();
@@ -1916,7 +1946,8 @@ async function submitExam(skipConfirm = false) {
   const submitPayload = {
     attempt_id: state.exam.attemptId,
     student_name: state.exam.student.student_name,
-    roll_no: state.exam.student.roll_no,
+    reg_no: state.exam.student.reg_no || "",
+    roll_no: state.exam.student.reg_no || state.exam.student.roll_no || "",
     course: state.exam.student.course,
     subject: state.exam.subject === "ALL" ? "All Subjects" : state.exam.subject,
     question_ids: state.exam.questions.map((q) => q.id),
@@ -1948,7 +1979,7 @@ async function submitExam(skipConfirm = false) {
   $("res-status-badge").className = `badge ${isPass ? "badge-pass" : "badge-fail"}`;
   $("res-status-badge").textContent = res.result_status;
   $("res-percentage").textContent = `${res.percentage}%`;
-  $("res-student-summary").textContent = `${res.student_name} (Roll: ${res.roll_no}) • ${res.course} • ${res.subject}`;
+  $("res-student-summary").textContent = `${res.student_name} (${res.roll_no}) • ${res.course} • ${res.subject}`;
 
   $("res-stats-grid").innerHTML = `
     <div class="result-stat-box"><span>Questions</span><strong>${res.total_questions}</strong></div>
@@ -2621,25 +2652,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     try { await copyToClipboard(pwd); } catch {}
     showToast(`Password generated & copied (${pwd}). Save it safely!`, "info");
   });
-  $("reg-stu-password")?.addEventListener("input", () => {
-    $("reg-stu-password").dataset.userEdited = "true";
-  });
   $("reg-stu-mobile")?.addEventListener("input", () => {
     const digits = $("reg-stu-mobile").value.replace(/\D/g, "");
-    if ($("reg-stu-password") && $("reg-stu-password").dataset.userEdited !== "true") {
-      $("reg-stu-password").value = digits;
-    }
-  });
-  $("btn-gen-reg-pwd")?.addEventListener("click", () => {
-    const digits = ($("reg-stu-mobile")?.value || "").replace(/\D/g, "");
-    if (digits.length < 4) {
-      showToast("Enter your mobile number first.", "info");
-      $("reg-stu-mobile")?.focus();
-      return;
-    }
-    $("reg-stu-password").value = digits;
-    $("reg-stu-password").dataset.userEdited = "false";
-    showToast("Password set to your mobile number!", "info");
+    if ($("reg-stu-password")) $("reg-stu-password").value = digits;
   });
   const showPhoneRequiredPopup = (msg) => {
     if ($("phone-req-msg") && msg) $("phone-req-msg").textContent = msg;
@@ -2651,25 +2666,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       setTimeout(() => $("stu-mobile")?.focus(), 60);
     });
   }
-  $("stu-password")?.addEventListener("input", () => {
-    $("stu-password").dataset.userEdited = "true";
-  });
   $("stu-mobile")?.addEventListener("input", () => {
     const digits = $("stu-mobile").value.replace(/\D/g, "");
-    const isNew = !$("stu-id").value;
-    if (isNew && $("stu-password").dataset.userEdited !== "true") {
-      $("stu-password").value = digits;
-    }
-  });
-  $("btn-gen-admin-stu-pwd")?.addEventListener("click", () => {
-    const digits = ($("stu-mobile")?.value || "").replace(/\D/g, "");
-    if (digits.length < 10) {
-      showPhoneRequiredPopup("Please enter the student's 10-digit mobile number first.");
-      return;
-    }
-    $("stu-password").value = digits;
-    $("stu-password").dataset.userEdited = "false";
-    showToast("Password set to mobile number!", "info");
+    if ($("stu-password")) $("stu-password").value = digits;
   });
 
   $("reg-photo-file").addEventListener("change", async (e) => {
@@ -2687,10 +2686,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
     setBtnLoading(submitBtn, true, "Signing In...");
     try {
+      const loginReg = ($("stu-login-roll").value || "").trim().toUpperCase();
       const payload = {
-        roll_no: $("stu-login-roll").value,
-        password: $("stu-login-password").value,
-        setup_password: $("stu-setup-password").value,
+        reg_no: loginReg,
+        roll_no: loginReg,
+        password: ($("stu-login-password").value || "").trim(),
         exam_pin: $("stu-login-pin").value,
       };
       if (!navigator.onLine) {
@@ -2743,6 +2743,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
     setBtnLoading(submitBtn, true, "Creating Account...");
     try {
+      const mobileDigits = ($("reg-stu-mobile").value || "").replace(/\D/g, "");
+      if (mobileDigits.length < 10) {
+        throw new Error("Please enter a valid 10-digit mobile number (used as your login password).");
+      }
       const regPayload = {
         student_name: $("reg-stu-name").value,
         father_name: $("reg-stu-father").value,
@@ -2750,7 +2754,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         roll_no: $("reg-stu-roll").value,
         course: $("reg-stu-course").value,
         batch: $("reg-stu-batch").value,
-        password: $("reg-stu-password").value,
+        password: mobileDigits,
         photo: $("reg-stu-photo").value,
         exam_pin: $("reg-stu-pin").value,
       };
@@ -2856,7 +2860,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   $("btn-copy-lan").addEventListener("click", async () => {
     await copyToClipboard($("dash-lan-url").textContent);
-    showToast("LAN URL copied to clipboard!", "success");
+    showToast("Portal URL copied to clipboard!", "success");
   });
 
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
@@ -3127,11 +3131,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       showPhoneRequiredPopup("Please enter a valid 10-digit mobile number first before registering the student.");
       return;
     }
-    let pwdVal = ($("stu-password").value || "").trim();
-    if (!id && !pwdVal) {
-      pwdVal = digits;
-      $("stu-password").value = pwdVal;
-    }
+    const pwdVal = digits;
+    if ($("stu-password")) $("stu-password").value = pwdVal;
     const submitBtn = $("student-form").querySelector('button[type="submit"]');
     await withButtonLock(submitBtn, "Saving...", async () => {
       try {
@@ -3181,7 +3182,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         invalidateApiCache("/api/dashboard");
         if (state.examStudents) {
           state.examStudents = state.students.map((s) => ({
-            id: s.id, student_name: s.student_name, roll_no: s.roll_no, course: s.course, batch: s.batch,
+            id: s.id, student_name: s.student_name, reg_no: s.reg_no, roll_no: s.roll_no, course: s.course, batch: s.batch,
           }));
         }
         renderStudentsTable(state.students);
@@ -4754,51 +4755,54 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("btn-remove-gemini")?.addEventListener("click", () => removeApiKeyProtected("remove_gemini_key", "Gemini"));
   $("btn-remove-groq")?.addEventListener("click", () => removeApiKeyProtected("remove_groq_key", "Groq"));
 
+  let _savingSettings = false;
   $("settings-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const gemKey = ($("set-gemini-key")?.value || "").trim();
-    const groqKey = ($("set-groq-key")?.value || "").trim();
-    let adminCreds = {};
-    if (gemKey || groqKey) {
-      const creds = await promptAdminCredentials("Confirm API Key Update", "Enter admin username and password to save API key changes");
-      if (!creds) return;
-      adminCreds = { admin_username: creds.username, admin_password: creds.password };
-    }
+    if (_savingSettings) return;
+    _savingSettings = true;
+    const saveBtn = $("settings-form").querySelector('button[type="submit"]');
     try {
-      await api("/api/settings", {
-        method: "PUT",
-        body: JSON.stringify({
-          ...adminCreds,
-          institute_name: $("set-institute").value,
-          software_title: $("set-title").value,
-          institute_tagline: $("set-tagline") ? $("set-tagline").value : "",
-          institute_logo: $("set-logo-data").value,
-          exam_duration_minutes: $("set-duration").value,
-          pass_percentage: $("set-pass").value,
-          questions_per_exam: $("set-q-limit").value,
-          negative_marking: $("set-neg").value,
-          certificate_prefix: $("set-cert-prefix").value,
-          exam_pin: $("set-exam-pin").value,
-          cert_sign_left: $("set-sign-left") ? $("set-sign-left").value : "Controller of Examinations",
-          cert_sign_right: $("set-sign-right") ? $("set-sign-right").value : "Director / Principal",
-          shuffle_questions: $("set-shuffle-q").checked ? "1" : "0",
-          shuffle_options: $("set-shuffle-opt").checked ? "1" : "0",
-          lock_previous_questions: $("set-lock-prev").checked ? "1" : "0",
-          require_answer_before_next: $("set-req-ans").checked ? "1" : "0",
-          admin_host_only: $("set-admin-host-only") && $("set-admin-host-only").checked ? "1" : "0",
-          ...(gemKey ? { gemini_api_key: gemKey } : {}),
-          ...(groqKey ? { groq_api_key: groqKey } : {}),
-          new_password: $("set-new-password").value,
-        }),
+      await withButtonLock(saveBtn, "Saving...", async () => {
+        const newPwd = ($("set-new-password").value || "").trim();
+        let adminCreds = {};
+        if (newPwd) {
+          const creds = await promptAdminCredentials("Confirm Admin Password Change", "Enter current admin username and password");
+          if (!creds) return;
+          adminCreds = { admin_username: creds.username, admin_password: creds.password };
+        }
+        await api("/api/settings", {
+          method: "PUT",
+          invalidatePrefix: ["/api/settings", "/api/branding", "/api/dashboard"],
+          body: JSON.stringify({
+            ...adminCreds,
+            institute_name: $("set-institute").value,
+            software_title: $("set-title").value,
+            institute_tagline: $("set-tagline") ? $("set-tagline").value : "",
+            institute_logo: $("set-logo-data").value,
+            exam_duration_minutes: $("set-duration").value,
+            pass_percentage: $("set-pass").value,
+            questions_per_exam: $("set-q-limit").value,
+            negative_marking: $("set-neg").value,
+            certificate_prefix: $("set-cert-prefix").value,
+            exam_pin: $("set-exam-pin").value,
+            cert_sign_left: $("set-sign-left") ? $("set-sign-left").value : "Controller of Examinations",
+            cert_sign_right: $("set-sign-right") ? $("set-sign-right").value : "Director / Principal",
+            shuffle_questions: $("set-shuffle-q").checked ? "1" : "0",
+            shuffle_options: $("set-shuffle-opt").checked ? "1" : "0",
+            lock_previous_questions: $("set-lock-prev").checked ? "1" : "0",
+            require_answer_before_next: $("set-req-ans").checked ? "1" : "0",
+            new_password: newPwd,
+          }),
+        });
+        $("set-new-password").value = "";
+        showToast("Settings saved!", "success");
+        loadSettings().catch(() => {});
+        loadDashboard().catch(() => {});
       });
-      $("set-new-password").value = "";
-      if ($("set-gemini-key")) $("set-gemini-key").value = "";
-      if ($("set-groq-key")) $("set-groq-key").value = "";
-      showToast("Settings saved!", "success");
-      await loadSettings();
-      await loadDashboard();
     } catch (err) {
       showToast(err.message, "error");
+    } finally {
+      _savingSettings = false;
     }
   });
 

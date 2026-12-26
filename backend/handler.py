@@ -41,6 +41,25 @@ def _parse_int_id(raw):
     return int(s) if s.isdigit() else None
 
 
+def _student_primary_id(stu):
+    if not stu:
+        return ""
+    reg = str(stu.get("reg_no", "") or "").strip()
+    roll = str(stu.get("roll_no", "") or "").strip()
+    return reg or roll
+
+
+def _student_result_keys(stu):
+    if not stu:
+        return []
+    keys = []
+    for k in (stu.get("reg_no"), stu.get("roll_no")):
+        val = str(k or "").strip()
+        if val and val not in keys:
+            keys.append(val)
+    return keys
+
+
 def _safe_int(val, default=0, min_v=None, max_v=None):
     try:
         if val is None or isinstance(val, bool):
@@ -735,7 +754,12 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     return
                 res_cols = "id, student_name, roll_no, course, subject, total_questions, correct_answers, wrong_answers, not_attempted, total_marks, percentage, result_status, tab_switches, created_at"
                 stu = cur.execute("SELECT * FROM students WHERE id = ?", (sess["user"]["id"],)).fetchone()
-                results = [dict(r) for r in cur.execute(f"SELECT {res_cols} FROM results WHERE roll_no = ? ORDER BY id DESC", (sess["user"]["roll_no"],)).fetchall()]
+                stu_keys = _student_result_keys(dict(stu) if stu else sess["user"])
+                if stu_keys:
+                    ph = ",".join("?" for _ in stu_keys)
+                    results = [dict(r) for r in cur.execute(f"SELECT {res_cols} FROM results WHERE roll_no IN ({ph}) ORDER BY id DESC", stu_keys).fetchall()]
+                else:
+                    results = []
                 audit_rows = cur.execute(
                     "SELECT id, changed_by, changes_json, changed_at FROM student_audit_logs WHERE student_id = ? ORDER BY id DESC",
                     (sess["user"]["id"],),
@@ -772,7 +796,12 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     return
                 stu_dict = db.sanitize_student(stu)
                 res_cols = "id, student_name, roll_no, course, subject, total_questions, correct_answers, wrong_answers, not_attempted, total_marks, percentage, result_status, tab_switches, created_at"
-                results = [dict(r) for r in cur.execute(f"SELECT {res_cols} FROM results WHERE roll_no = ? ORDER BY id DESC", (stu_dict["roll_no"],)).fetchall()]
+                stu_keys = _student_result_keys(stu_dict)
+                if stu_keys:
+                    ph = ",".join("?" for _ in stu_keys)
+                    results = [dict(r) for r in cur.execute(f"SELECT {res_cols} FROM results WHERE roll_no IN ({ph}) ORDER BY id DESC", stu_keys).fetchall()]
+                else:
+                    results = []
                 audit_rows = cur.execute(
                     "SELECT id, changed_by, changes_json, changed_at FROM student_audit_logs WHERE student_id = ? ORDER BY id DESC",
                     (stu_id,),
@@ -848,7 +877,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 pag_sql, pag_params = _pagination_clause(query)
                 if compact:
                     rows = cur.execute(
-                        f"SELECT id, student_name, roll_no, course, batch FROM students ORDER BY id DESC{pag_sql}",
+                        f"SELECT id, student_name, reg_no, roll_no, course, batch FROM students ORDER BY id DESC{pag_sql}",
                         pag_params,
                     ).fetchall()
                     self._send_json(200, [dict(r) for r in rows])
@@ -869,8 +898,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if search:
                     like = f"%{search}%"
                     rows = cur.execute(
-                        f"{base_sql} WHERE s.student_name LIKE ? OR s.roll_no LIKE ? OR s.course LIKE ? OR s.mobile LIKE ? ORDER BY s.id DESC{pag_sql}",
-                        [like, like, like, like] + pag_params,
+                        f"{base_sql} WHERE s.student_name LIKE ? OR s.reg_no LIKE ? OR s.roll_no LIKE ? OR s.course LIKE ? OR s.mobile LIKE ? ORDER BY s.id DESC{pag_sql}",
+                        [like, like, like, like, like] + pag_params,
                     ).fetchall()
                 else:
                     rows = cur.execute(f"{base_sql} ORDER BY s.id DESC{pag_sql}", pag_params).fetchall()
@@ -956,7 +985,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 attempt_id = None
                 if issue and q_list:
                     attempt_id = secrets.token_urlsafe(16)
-                    att_roll = sess["user"].get("roll_no", "") if sess["role"] == "student" else ""
+                    att_roll = _student_primary_id(sess["user"]) if sess["role"] == "student" else ""
                     cur.execute(
                         "INSERT INTO exam_attempts (attempt_id, session_token, roll_no, subject, question_ids_json, started_at) VALUES (?, ?, ?, ?, ?, ?)",
                         (attempt_id, sess["token"], att_roll, subject or "ALL", json.dumps([q["id"] for q in q_list]), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
@@ -983,10 +1012,15 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 pag_sql, pag_params = _pagination_clause(query)
                 cols = "id, student_name, roll_no, course, subject, total_questions, correct_answers, wrong_answers, not_attempted, total_marks, percentage, result_status, tab_switches, created_at"
                 if sess["role"] == "student":
-                    rows = cur.execute(
-                        f"SELECT {cols} FROM results WHERE roll_no = ? ORDER BY id DESC{pag_sql}",
-                        [sess["user"]["roll_no"]] + pag_params,
-                    ).fetchall()
+                    stu_keys = _student_result_keys(sess["user"])
+                    if stu_keys:
+                        ph = ",".join("?" for _ in stu_keys)
+                        rows = cur.execute(
+                            f"SELECT {cols} FROM results WHERE roll_no IN ({ph}) ORDER BY id DESC{pag_sql}",
+                            stu_keys + pag_params,
+                        ).fetchall()
+                    else:
+                        rows = []
                 else:
                     rows = cur.execute(f"SELECT {cols} FROM results ORDER BY id DESC{pag_sql}", pag_params).fetchall()
                 self._send_json(200, [dict(r) for r in rows])
@@ -1024,7 +1058,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if not row:
                     self._send_json(404, {"error": "Result not found"})
                     return
-                if sess["role"] == "student" and row["roll_no"] != sess["user"]["roll_no"]:
+                if sess["role"] == "student" and str(row["roll_no"] or "").strip() not in _student_result_keys(sess["user"]):
                     self._send_json(403, {"error": "Access denied"})
                     return
                 data = dict(row)
@@ -1207,10 +1241,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if not db.check_rate_limit(client_ip, max_attempts=8, window_sec=60):
                     self._send_json(429, {"error": "Too many login attempts. Please wait 60 seconds."})
                     return
-                host_only_row = cur.execute("SELECT value FROM settings WHERE key = 'admin_host_only'").fetchone()
-                if not cfg.IS_CLOUD_ENV and host_only_row and host_only_row["value"] == "1" and raw_ip not in ("127.0.0.1", "::1"):
-                    self._send_json(403, {"error": "Admin access is restricted to the Host PC only."})
-                    return
+
                 username = str(data.get("username", "")).strip()
                 password = str(data.get("password", "")).strip()
                 user = cur.execute(
@@ -1232,13 +1263,12 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     self._send_json(401, {"error": "Invalid admin username or password"})
 
             elif path == "/api/student-login":
-                # High lab-friendly limit (120/min/IP) so tens of students on the same school Wi-Fi never hit 429
                 if not db.check_rate_limit(client_ip, max_attempts=120):
                     self._send_json(429, {"error": "Too many login attempts. Please wait 60 seconds."})
                     return
-                roll_no = str(data.get("roll_no", "")).strip()
+                login_id = str(data.get("reg_no") or data.get("roll_no") or "").strip().upper()
                 password = str(data.get("password", "")).strip()
-                setup_password = str(data.get("setup_password", "")).strip()
+                pwd_digits = re.sub(r"\D+", "", password)
                 pin = str(data.get("exam_pin", "")).strip()
                 pin_row = cur.execute("SELECT value FROM settings WHERE key = 'exam_pin'").fetchone()
                 required_pin = pin_row["value"].strip() if pin_row else ""
@@ -1246,38 +1276,31 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if required_pin and not secrets.compare_digest(required_pin, pin):
                     self._send_json(401, {"error": "Invalid Exam Access PIN"})
                     return
-
-                stu = cur.execute("SELECT * FROM students WHERE roll_no = ?", (roll_no,)).fetchone()
-                if not stu:
-                    self._send_json(404, {"error": f"No student registered with Roll No '{roll_no}'"})
+                if not login_id:
+                    self._send_json(400, {"error": "Please enter your Reg No (1)."})
                     return
 
-                stored_pwd = (stu["password"] or "").strip()
-                if not stored_pwd:
-                    if len(setup_password) < 4:
-                        self._send_json(403, {
-                            "error": "Please set a personal password (min 4 characters) to secure your account.",
-                            "needs_password_setup": True,
-                        })
-                        return
-                    cur.execute(
-                        "UPDATE students SET password = ?, password_plain = '' WHERE id = ?",
-                        (db.hash_password(setup_password), stu["id"]),
-                    )
-                    conn.commit()
-                    stu_dict = db.sanitize_student(stu)
-                    stu_dict["has_password"] = True
-                else:
-                    if not password or not db.verify_password(stored_pwd, password):
-                        self._send_json(401, {"error": "Invalid Roll Number or Password"})
-                        return
-                    stu_dict = db.sanitize_student(stu)
+                stu = cur.execute("SELECT * FROM students WHERE UPPER(TRIM(reg_no)) = ?", (login_id,)).fetchone()
+                if not stu:
+                    self._send_json(404, {"error": f"No student registered with Reg No (1) '{login_id}'"})
+                    return
 
+                stu_mobile_digits = re.sub(r"\D+", "", str(stu["mobile"] or ""))
+                stored_pwd = (stu["password"] or "").strip()
+                matched = False
+                if pwd_digits and stu_mobile_digits and secrets.compare_digest(stu_mobile_digits, pwd_digits):
+                    matched = True
+                elif stored_pwd and password and (db.verify_password(stored_pwd, password) or (pwd_digits and db.verify_password(stored_pwd, pwd_digits))):
+                    matched = True
+                if not matched:
+                    self._send_json(401, {"error": "Invalid Reg No (1) or Mobile Number"})
+                    return
+
+                stu_dict = db.sanitize_student(stu)
                 token = self._create_session(conn, "student", stu_dict)
                 self._send_json(200, {"ok": True, "token": token, "role": "student", "student": stu_dict})
 
             elif path == "/api/student-register":
-                # High lab-friendly limit (120/min/IP) so tens of students on the same school Wi-Fi never hit 429
                 if not db.check_rate_limit(client_ip, max_attempts=120):
                     self._send_json(429, {"error": "Too many attempts. Please wait 60 seconds."})
                     return
@@ -1288,7 +1311,6 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 batch = str(data.get("batch", "")).strip()
                 roll_no = str(data.get("roll_no", "")).strip()
                 mobile_digits = re.sub(r"\D+", "", mobile)
-                password = str(data.get("password", "")).strip() or mobile_digits or mobile
                 photo = str(data.get("photo", "")).strip()
                 pin = str(data.get("exam_pin", "")).strip()
 
@@ -1300,21 +1322,21 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if len(photo) > 2_000_000:
                     self._send_json(400, {"error": "Photo is too large (max ~1.5 MB)."})
                     return
-                if not all([name, father, mobile, course, roll_no, password]):
+                if not all([name, father, mobile, course]):
                     self._send_json(400, {"error": "Please fill all required fields."})
                     return
-                if len(password) < 4:
-                    self._send_json(400, {"error": "Password must be at least 4 characters."})
+                if len(mobile_digits) < 10:
+                    self._send_json(400, {"error": "Please enter a valid 10-digit mobile number (used as your login password)."})
                     return
-                if cur.execute("SELECT id FROM students WHERE roll_no = ?", (roll_no,)).fetchone():
-                    self._send_json(409, {"error": f"Roll Number '{roll_no}' is already registered. Please sign in instead."})
+                if roll_no and cur.execute("SELECT id FROM students WHERE roll_no = ?", (roll_no,)).fetchone():
+                    self._send_json(409, {"error": f"Reg No (2) '{roll_no}' is already registered."})
                     return
 
                 reg_no = db.generate_next_reg_no(cur)
                 cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
                 cur.execute(
                     "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '')",
-                    (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(password)),
+                    (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(mobile_digits)),
                 )
                 new_id = cur.lastrowid
                 stu_dict = {
@@ -1395,20 +1417,22 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 reg_no = str(data.get("reg_no", "")).strip().upper()
                 photo = str(data.get("photo", "")).strip()
                 mobile_digits = re.sub(r"\D+", "", mobile)
-                password = str(data.get("password", "")).strip() or mobile_digits or mobile
                 if len(photo) > 2_000_000:
                     self._send_json(400, {"error": "Photo is too large (max ~1.5 MB)."})
                     return
-                if not all([name, father, mobile, course, roll_no]):
+                if not all([name, father, mobile, course]):
                     self._send_json(400, {"error": "Please fill all required fields."})
                     return
-                if cur.execute("SELECT id FROM students WHERE roll_no = ?", (roll_no,)).fetchone():
-                    self._send_json(409, {"error": f"Roll Number '{roll_no}' already exists."})
+                if len(mobile_digits) < 10:
+                    self._send_json(400, {"error": "Please enter a valid 10-digit mobile number (used as login password)."})
+                    return
+                if roll_no and cur.execute("SELECT id FROM students WHERE roll_no = ?", (roll_no,)).fetchone():
+                    self._send_json(409, {"error": f"Reg No (2) '{roll_no}' already exists."})
                     return
                 if not reg_no or cur.execute("SELECT id FROM students WHERE reg_no = ?", (reg_no,)).fetchone():
                     reg_no = db.generate_next_reg_no(cur)
 
-                pwd_hash = db.hash_password(password) if password else ""
+                pwd_hash = db.hash_password(mobile_digits)
                 cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
                 cur.execute(
                     "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '')",
@@ -1672,11 +1696,11 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     return
                 if sess["role"] == "student":
                     student_name = sess["user"]["student_name"]
-                    roll_no = sess["user"]["roll_no"]
+                    roll_no = _student_primary_id(sess["user"])
                     course = sess["user"]["course"]
                 else:
                     student_name = str(data.get("student_name", "")).strip()
-                    roll_no = str(data.get("roll_no", "")).strip()
+                    roll_no = str(data.get("reg_no") or data.get("roll_no") or "").strip()
                     course = str(data.get("course", "")).strip()
 
                 subject = str(data.get("subject", "")).strip()
@@ -1691,7 +1715,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                         att
                         and sess["role"] == "student"
                         and att["roll_no"]
-                        and str(att["roll_no"]).strip() == str(sess["user"].get("roll_no", "")).strip()
+                        and str(att["roll_no"]).strip() in _student_result_keys(sess["user"])
                     )
                     if not att or (not same_session and not same_student_roll):
                         self._send_json(400, {"error": "Invalid exam attempt."})
@@ -1866,15 +1890,18 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 roll_no = str(data.get("roll_no", "")).strip()
                 reg_no = str(data.get("reg_no", "")).strip().upper()
                 photo = str(data.get("photo", "")).strip()
-                password = str(data.get("password", "")).strip()
+                mobile_digits = re.sub(r"\D+", "", mobile)
                 if len(photo) > 2_000_000:
                     self._send_json(400, {"error": "Photo is too large (max ~1.5 MB)."})
                     return
-                if not all([name, father, mobile, course, roll_no]):
+                if not all([name, father, mobile, course]):
                     self._send_json(400, {"error": "Please fill all required fields."})
                     return
-                if cur.execute("SELECT id FROM students WHERE roll_no = ? AND id != ?", (roll_no, student_id)).fetchone():
-                    self._send_json(409, {"error": f"Roll Number '{roll_no}' already belongs to another student."})
+                if len(mobile_digits) < 10:
+                    self._send_json(400, {"error": "Please enter a valid 10-digit mobile number (used as login password)."})
+                    return
+                if roll_no and cur.execute("SELECT id FROM students WHERE roll_no = ? AND id != ?", (roll_no, student_id)).fetchone():
+                    self._send_json(409, {"error": f"Reg No (2) '{roll_no}' already belongs to another student."})
                     return
                 existing_row = cur.execute("SELECT reg_no, photo FROM students WHERE id = ?", (student_id,)).fetchone()
                 if photo == "__KEEP__":
@@ -1884,19 +1911,13 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 if not reg_no:
                     reg_no = db.generate_next_reg_no(cur)
                 elif cur.execute("SELECT id FROM students WHERE reg_no = ? AND id != ?", (reg_no, student_id)).fetchone():
-                    self._send_json(409, {"error": f"Registration Number '{reg_no}' already belongs to another student."})
+                    self._send_json(409, {"error": f"Reg No (1) '{reg_no}' already belongs to another student."})
                     return
                 cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
-                if password:
-                    cur.execute(
-                        "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, reg_no=?, photo=?, password=?, password_plain='' WHERE id=?",
-                        (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(password), student_id),
-                    )
-                else:
-                    cur.execute(
-                        "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, reg_no=?, photo=? WHERE id=?",
-                        (name, father, mobile, course, batch, roll_no, reg_no, photo, student_id),
-                    )
+                cur.execute(
+                    "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, reg_no=?, photo=?, password=?, password_plain='' WHERE id=?",
+                    (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(mobile_digits), student_id),
+                )
                 conn.commit()
                 updated_row = cur.execute(
                     "SELECT s.*, COALESCE(a.cnt, 0) AS edit_count FROM students s "
@@ -1907,7 +1928,7 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                 sd = db.sanitize_student(updated_row) if updated_row else {
                     "id": student_id, "student_name": name, "father_name": father, "mobile": mobile,
                     "course": course, "batch": batch, "roll_no": roll_no, "reg_no": reg_no, "photo": photo,
-                    "has_password": bool(password), "edit_count": 0,
+                    "has_password": True, "edit_count": 0,
                 }
                 if updated_row:
                     sd["edit_count"] = int(updated_row["edit_count"] or 0)
@@ -2015,11 +2036,16 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
                     "negative_marking", "shuffle_questions", "shuffle_options",
                     "lock_previous_questions", "require_answer_before_next",
                     "exam_pin", "certificate_prefix", "certificate_template",
-                    "cert_sign_left", "cert_sign_right", "auth_signature", "admin_host_only",
+                    "cert_sign_left", "cert_sign_right", "auth_signature",
                 ]
-                for key in allowed_keys:
-                    if key in data:
-                        cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (key, str(data[key]).strip()))
+                updates = [(key, str(data[key]).strip()) for key in allowed_keys if key in data]
+                if updates:
+                    vals_sql = ", ".join("(?, ?)" for _ in updates)
+                    flat_params = [x for pair in updates for x in pair]
+                    cur.execute(
+                        f"INSERT INTO settings (key, value) VALUES {vals_sql} ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+                        flat_params,
+                    )
 
                 if changing_ai_keys:
                     keys = cfg.load_ai_keys()
