@@ -1557,10 +1557,20 @@ async function updateExamAvailability() {
     if (!state.subjects.length) return false;
     let avail = 0;
     if (subject === "ALL") {
-      avail = state.subjects.reduce((sum, s) => sum + Number(s.question_count || 0), 0);
+      avail = state.subjects.reduce((sum, s) => {
+        const key = typeof s === "string" ? s : s?.name;
+        const cnt = typeof s === "object" && s !== null && s.question_count != null
+          ? Number(s.question_count)
+          : Number(state.subjectCounts?.[key] || 0);
+        return sum + cnt;
+      }, 0);
     } else {
-      const matched = state.subjects.find((s) => s.name === subject);
-      avail = matched ? Number(matched.question_count || 0) : 0;
+      const matched = state.subjects.find((s) => (typeof s === "string" ? s : s?.name) === subject);
+      if (typeof matched === "object" && matched !== null && matched.question_count != null) {
+        avail = Number(matched.question_count || 0);
+      } else {
+        avail = Number(state.subjectCounts?.[subject] || 0);
+      }
     }
     const readyCount = Math.min(avail, qLimit);
     state.exam.previewCount = readyCount;
@@ -4048,7 +4058,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const back = wrap.querySelector(".cert-back");
     const prepCert = (node) => {
       const c = node.cloneNode(true);
-      c.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+      // Preserve IDs inside <svg> so <linearGradient>, <radialGradient>, <pattern>,
+      // <clipPath>, and <filter> url(#...) references continue rendering in print/PDF.
+      c.querySelectorAll("[id]").forEach((el) => {
+        if (el.closest("svg")) return;
+        el.removeAttribute("id");
+      });
       c.classList.remove("cert-face", "cert-back", "cert-front");
       c.style.display = c.classList.contains("is-new-cert-active") ? "block" : "flex";
       c.style.transform = "none";
@@ -4071,16 +4086,17 @@ document.addEventListener("DOMContentLoaded", async () => {
       p2.appendChild(prepCert(back));
       container.appendChild(p1);
       container.appendChild(p2);
-      const bothRule = isNewFront ? "size: A4 landscape; margin: 0;" : "size: A4 landscape; margin: 5mm;";
-      printIntoSandbox(container, "print-mode-cert", bothRule);
+      printIntoSandbox(container, "print-mode-cert", "size: A4 landscape; margin: 0;");
       return;
     }
 
     const target = (mode === "back" && back) ? back : front;
     if (!target) return;
     const isNewFront = target === front && target.classList.contains("is-new-cert-active");
-    const pageRule = isNewFront ? "size: A4 landscape; margin: 0;" : "size: A4 landscape; margin: 6mm;";
-    printIntoSandbox(prepCert(target), "print-mode-cert", pageRule);
+    const pageWrap = document.createElement("div");
+    pageWrap.className = isNewFront ? "cert-print-page is-new-cert-page" : "cert-print-page";
+    pageWrap.appendChild(prepCert(target));
+    printIntoSandbox(pageWrap, "print-mode-cert", "size: A4 landscape; margin: 0;");
   }
 
   function triggerCertificatePrint() {
@@ -4252,7 +4268,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     stage.className = "card-3d-stage";
     stage.id = "fs-cert-3d-stage";
     const cloneWrap = wrap.cloneNode(true);
-    cloneWrap.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    cloneWrap.querySelectorAll("[id]").forEach((el) => {
+      if (el.closest("svg")) return;
+      el.removeAttribute("id");
+    });
     cloneWrap.id = "fs-certificate-flip-wrap";
     cloneWrap.classList.remove("side-back", "side-3d", "flipped-3d", "auto-spin-3d");
     cloneWrap.classList.add("side-front");
