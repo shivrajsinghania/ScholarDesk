@@ -292,6 +292,16 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
         course = str(data.get("course", "")).strip()
         batch = str(data.get("batch", "")).strip()
         roll_no = str(data.get("roll_no", "")).strip()
+        reg_type = str(data.get("reg_type", "course")).strip().lower()
+        if reg_type not in ("course", "scholarship"):
+            reg_type = "course"
+        dob = str(data.get("dob", "")).strip()
+        gender = str(data.get("gender", "")).strip()
+        last_qualification = str(data.get("last_qualification", "")).strip()
+        qualification_marks = str(data.get("qualification_marks", "")).strip()
+        passing_year = str(data.get("passing_year", "")).strip()
+        if reg_type != "scholarship":
+            last_qualification = qualification_marks = passing_year = ""
         mobile_digits = re.sub(r"\D+", "", mobile)
         photo = str(data.get("photo", "")).strip()
         pin = str(data.get("exam_pin", "")).strip()
@@ -307,6 +317,9 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
         if not all([name, father, mobile, course]):
             handler._send_json(400, {"error": "Please fill all required fields."})
             return True
+        if reg_type == "scholarship" and not all([dob, gender, last_qualification, qualification_marks, passing_year]):
+            handler._send_json(400, {"error": "Please fill all Scholarship details (DOB, Gender, Last Qualification, Marks, and Passing Year)."})
+            return True
         if len(mobile_digits) < 10:
             handler._send_json(400, {"error": "Please enter a valid 10-digit mobile number (used as your login password)."})
             return True
@@ -315,10 +328,10 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
             return True
 
         reg_no = db.generate_next_reg_no(cur)
-        cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
+        cur.execute("INSERT OR IGNORE INTO courses (name, course_type) VALUES (?, ?)", (course, "class" if reg_type == "scholarship" else "course"))
         cur.execute(
-            "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '')",
-            (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(mobile_digits)),
+            "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain, reg_type, dob, gender, last_qualification, qualification_marks, passing_year) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?)",
+            (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(mobile_digits), reg_type, dob, gender, last_qualification, qualification_marks, passing_year),
         )
         new_id = cur.lastrowid
         stu_dict = {
@@ -331,6 +344,12 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
             "roll_no": roll_no,
             "reg_no": reg_no,
             "photo": photo,
+            "reg_type": reg_type,
+            "dob": dob,
+            "gender": gender,
+            "last_qualification": last_qualification,
+            "qualification_marks": qualification_marks,
+            "passing_year": passing_year,
             "has_password": True,
         }
         token = handler._create_session(conn, "student", stu_dict)

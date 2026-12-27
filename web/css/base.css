@@ -346,7 +346,7 @@ input.search-input { border-radius: 999px; padding-inline: 1.1rem; }
 .sidebar-brand .brand-badge {
   width: 54px;
   height: 54px;
-  border-radius: 15px;
+  border-radius: 9999px;
   padding: 2px;
   border: 2px solid #93c5fd;
   background: #ffffff;
@@ -464,17 +464,17 @@ body.signing-out {
 
 .brand-badge {
   background: #ffffff;
-  border-radius: 14px;
+  border-radius: 9999px;
   border: 1.5px solid #93c5fd;
   padding: 2px;
   overflow: hidden;
   box-shadow: 0 4px 12px rgba(29, 99, 237, 0.14);
 }
-.brand-badge.sm { width: 42px; height: 42px; border-radius: 11px; }
-.brand-badge img { width: 100%; height: 100%; object-fit: contain; border-radius: 10px; background: #ffffff; }
+.brand-badge.sm { width: 42px; height: 42px; border-radius: 9999px; }
+.brand-badge img { width: 100%; height: 100%; object-fit: contain; border-radius: 9999px; background: #ffffff; }
 .brand-badge svg { width: 100%; height: 100%; }
-.brand-badge.lg { width: 64px; height: 64px; border-radius: 16px; font-size: 1.1rem; }
-.brand-badge.lg img { border-radius: 12px; }
+.brand-badge.lg { width: 64px; height: 64px; border-radius: 9999px; font-size: 1.1rem; }
+.brand-badge.lg img { border-radius: 9999px; }
 
 /* Header and Rich Printed Gradient Main Screen (matching & stronger than landing page) */
 .topbar {

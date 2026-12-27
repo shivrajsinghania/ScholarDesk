@@ -101,7 +101,10 @@ def _get_subject_curriculum_guidance(subject):
         (("chemistry",), "Cover atomic structure, periodic trends, chemical bonding, stoichiometry, reactions, acids/bases/salts, and organic/inorganic fundamentals."),
         (("biology", "science"), "Cover cellular structures, physiological processes, classification, genetics/ecology, diagrams/functions, and real-world scientific reasoning."),
         (("english", "grammar", "comprehension"), "Cover parts of speech, tenses, voice/narration, subject-verb agreement, prepositions, vocabulary/synonyms/antonyms, and error spotting."),
-        (("history", "geography", "civics", "social", "gk", "general knowledge"), "Cover factual accuracy, chronology/cause-and-effect, constitutional/geographical concepts, and analytical reasoning."),
+        (("history", "geography", "civics", "social", "sst"), "Cover factual accuracy, chronology, cause-and-effect, Indian constitution/civics, geography, and analytical reasoning."),
+        (("gk", "general knowledge", "current"), "Cover high-yield Indian & world general knowledge, science facts, history/polity milestones, awards, and everyday awareness."),
+        (("hindi", "vyakaran", "grammar"), "Cover Sandhi, Samas, Muhavare/Lokoktiyan, Vilom/Paryayvachi, Tatsam-Tadbhav, Ras/Alankar, sentence correction, and comprehension."),
+        (("reasoning", "aptitude", "mental"), "Cover number/letter series, coding-decoding, analogy, blood relations, direction sense, syllogisms, and logical puzzles."),
     ]
     for keywords, guide in profiles:
         if any(k in s for k in keywords):
@@ -109,9 +112,29 @@ def _get_subject_curriculum_guidance(subject):
     return f"Cover foundational definitions, core concepts, practical real-world applications, common misconceptions, and analytical problem-solving within '{subject}'."
 
 
+_GENERIC_TRIGGER_RE = re.compile(
+    r"^(?:go|do|generate|gen|create|make|start|run|ok|okay|yes|auto|mcq|mcqs|question|questions|"
+    r"please|plz|pls|give|add|test|quiz|exam|banao|karo|bana\s*do|de\s*do|chalu\s*karo|shuru\s*karo)[!.\s]*$",
+    re.IGNORECASE,
+)
+
+
+def _is_generic_trigger_prompt(raw_note):
+    clean = (raw_note or "").strip()
+    if not clean:
+        return True
+    if _GENERIC_TRIGGER_RE.match(clean):
+        return True
+    # 1-2 short filler words like "go ahead", "do it", "generate questions", "make mcq"
+    tokens = re.findall(r"[a-zA-Z\u0900-\u097F]+", clean.lower())
+    filler = {"go", "do", "it", "now", "ahead", "generate", "gen", "create", "make", "start", "run", "mcq", "mcqs", "question", "questions", "please", "plz", "some", "fast", "good", "best", "new"}
+    return 0 < len(tokens) <= 3 and all(t in filler for t in tokens)
+
+
 def build_professional_mcq_prompt(subject, count, difficulty, operator_prompt, exclude_questions=None, language="en"):
     raw_note = (operator_prompt or "").strip()
     low_note = raw_note.lower()
+    is_auto_trigger = _is_generic_trigger_prompt(raw_note)
     wants_progression = any(
         w in low_note
         for w in ("beginner", "begginer", "basic", "advanced", "advance", "experienced", "exprenied", "all level", "zero to hero")
@@ -132,24 +155,27 @@ def build_professional_mcq_prompt(subject, count, difficulty, operator_prompt, e
     lang = (language or "en").strip().lower()
     if lang == "hi":
         lang_directive = (
-            "LANGUAGE REQUIREMENT (DAILY SPOKEN HINDI): Write the question and all 4 options in natural, everyday conversational Hindi "
-            "(Devanagari script) that students and coaching teachers speak daily—avoid heavy, difficult textbook/Sanskritized Hindi words. "
-            "Keep standard technical terms, shortcuts, formulas, and acronyms (like CPU, RAM, VLOOKUP, Ctrl+C, Python, HTML) in simple English/Hinglish form so they are crystal clear."
+            "LANGUAGE REQUIREMENT (NATURAL HINDI — DEVANAGARI): Write every question stem and all 4 options in clean, natural, "
+            "grammatically accurate Hindi (Devanagari script) suited for Indian school/coaching exams. Avoid stiff/obscure Sanskritized words. "
+            "Keep standard computer acronyms, keyboard shortcuts, code, formulas, and units (e.g. CPU, RAM, HTML, Ctrl+C, SI units) clear and accurate."
         )
     elif lang == "bilingual":
         lang_directive = (
-            "LANGUAGE REQUIREMENT (BILINGUAL EN + DAILY HINDI): Write each question and option clearly in English followed by simple daily-spoken Hindi in brackets, "
+            "LANGUAGE REQUIREMENT (BILINGUAL ENGLISH + HINDI): Write each question and option clearly in English followed by natural Hindi (Devanagari) in brackets, "
             "e.g. 'What is the shortcut to copy? (कॉपी करने का शॉर्टकट क्या है?)'."
         )
     else:
         lang_directive = "LANGUAGE REQUIREMENT: Write all questions and options in clear, simple, professional English."
 
     domain_guide = _get_subject_curriculum_guidance(subject)
-    operator_section = (
-        f'Operator Focus / Raw Notes (interpret intent cleanly even if abbreviated or misspelled): "{raw_note}"'
-        if raw_note
-        else f"Operator Focus: Comprehensive, balanced assessment covering the core syllabus of '{subject}'."
-    )
+    if is_auto_trigger:
+        operator_section = (
+            f"Autonomous Syllabus Mode (Operator triggered quick auto-generation for '{subject}' at '{difficulty}' level): "
+            f"Intelligently choose {count} distinct, high-yield, exam-worthy topics spanning the breadth of '{subject}'—including conceptual, "
+            "applied, and practical/numerical angles—so the set works immediately as a balanced, ready-to-use test paper."
+        )
+    else:
+        operator_section = f'Operator Focus / Raw Notes (interpret intent cleanly even if brief, abbreviated, or misspelled): "{raw_note}"'
 
     exclude_section = ""
     if exclude_questions:

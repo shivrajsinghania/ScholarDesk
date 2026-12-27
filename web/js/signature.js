@@ -227,8 +227,30 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
     : `<div class="idcard-photo-fallback">${initials}</div>`;
 
   const issueDate = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase();
-  const courseText = student.batch ? `${student.course} (${student.batch})` : student.course;
+  const sessionYear = Math.max(2027, new Date().getFullYear());
+  const isScholarship = student.reg_type === "scholarship";
+  const courseText = student.batch ? `${student.course || ""} (${student.batch})`.trim() : (student.course || "");
   const fullCenter = split.sub ? `${split.main} ${split.sub}` : split.main;
+  const formatDob = (iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "").trim());
+    if (!m) return String(iso || "").trim();
+    const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    return `${m[3]}-${months[Number(m[2]) - 1] || m[2]}-${m[1]}`;
+  };
+  const dobText = formatDob(student.dob);
+  const genderText = String(student.gender || "").trim();
+  const detailRows = [
+    { label: "Reg. No. 1", value: student.reg_no, cls: "highlight-reg" },
+    { label: "Reg. No. 2", value: student.roll_no, cls: "highlight" },
+    { label: "Student Name", value: student.student_name },
+    { label: "Father's Name", value: student.father_name },
+    { label: isScholarship ? "Class" : "Course", value: courseText },
+    ...(dobText && genderText
+      ? [{ split: true, dob: dobText, gender: genderText }]
+      : [{ label: dobText ? "Date of Birth" : "Gender", value: dobText || genderText }]),
+    { label: "Mobile No.", value: student.mobile },
+    { label: "Exam Center", value: fullCenter },
+  ].filter((row) => row.split || String(row.value || "").trim() !== "");
 
   return `
     <div class="idcard-controls-bar no-print">
@@ -289,50 +311,33 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
 
           <div class="idcard-subbar">
             <span>OFFICIAL STUDENT IDENTITY CARD</span>
-            <span>SESSION ${new Date().getFullYear()}</span>
+            <span>SESSION ${sessionYear}</span>
           </div>
 
           <div class="idcard-body">
             <div class="idcard-details-grid">
-              <div class="idcard-field">
-                <span class="idcard-label">Reg. No. 1</span>
-                <strong class="idcard-val highlight-reg">${escapeHtml(student.reg_no || "—")}</strong>
-              </div>
-              <div class="idcard-field">
-                <span class="idcard-label">Reg. No. 2</span>
-                <strong class="idcard-val highlight">${escapeHtml(student.roll_no || "—")}</strong>
-              </div>
-              <div class="idcard-field">
-                <span class="idcard-label">Student Name</span>
-                <strong class="idcard-val">${escapeHtml(student.student_name || "—")}</strong>
-              </div>
-              <div class="idcard-field">
-                <span class="idcard-label">Father's Name</span>
-                <strong class="idcard-val">${escapeHtml(student.father_name || "—")}</strong>
-              </div>
-              <div class="idcard-field">
-                <span class="idcard-label">Course</span>
-                <strong class="idcard-val">${escapeHtml(courseText || "—")}</strong>
-              </div>
-              <div class="idcard-field">
-                <span class="idcard-label">Mobile No.</span>
-                <strong class="idcard-val">${escapeHtml(student.mobile || "—")}</strong>
-              </div>
-              <div class="idcard-field">
-                <span class="idcard-label">Date of Issue</span>
-                <strong class="idcard-val">${escapeHtml(issueDate)}</strong>
-              </div>
-              <div class="idcard-field">
-                <span class="idcard-label">Auth. Center</span>
-                <strong class="idcard-val">${escapeHtml(fullCenter)}</strong>
-              </div>
+              ${detailRows.map((r) => r.split ? `
+                <div class="idcard-field idcard-field-split">
+                  <span class="idcard-label">DOB</span>
+                  <strong class="idcard-val idcard-split-dob">${escapeHtml(r.dob)}</strong>
+                  <span class="idcard-gender-group">
+                    <span class="idcard-label idcard-label-inline">Gender</span>
+                    <strong class="idcard-val idcard-split-gender">${escapeHtml(r.gender)}</strong>
+                  </span>
+                </div>
+              ` : `
+                <div class="idcard-field">
+                  <span class="idcard-label">${escapeHtml(r.label)}</span>
+                  <strong class="idcard-val ${r.cls || ""}">${escapeHtml(r.value)}</strong>
+                </div>
+              `).join("")}
             </div>
 
             <div class="idcard-right-col">
               <div class="idcard-photo-frame ${hasPhoto ? "clickable-photo" : ""}" ${hasPhoto ? `data-lightbox-src="${escapeHtml(student.photo)}" data-lightbox-cap="${escapeHtml(student.student_name)}"` : ""}>
                 ${photoHtml}
               </div>
-              <div class="idcard-sign-box">
+              <div class="idcard-sign-box ${activeSig ? "has-sign" : ""}">
                 ${activeSig
                   ? `<img src="${escapeHtml(activeSig)}" alt="Authorized Signature" class="idcard-sign-img" />`
                   : `<div class="idcard-sign-placeholder">Signature</div>`
@@ -340,6 +345,7 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
                 <div class="idcard-sign-line"></div>
                 <span class="idcard-sign-label">${escapeHtml(signLabel)}</span>
               </div>
+              <div class="idcard-issue-tag">Issued: ${escapeHtml(issueDate)}</div>
             </div>
           </div>
 

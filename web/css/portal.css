@@ -39,7 +39,7 @@
 .brand-badge {
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: 9999px;
   background: var(--accent);
   color: #fff;
   display: grid;
@@ -48,7 +48,7 @@
   font-size: 0.95rem;
   flex-shrink: 0;
 }
-.brand-badge.sm { width: 34px; height: 34px; font-size: 0.82rem; border-radius: 8px; }
+.brand-badge.sm { width: 34px; height: 34px; font-size: 0.82rem; border-radius: 9999px; }
 
 .role-tabs {
   display: grid;
@@ -1587,6 +1587,25 @@
   border-radius: 24px;
   border-top: 5px solid var(--accent);
   animation: riseIn 0.45s ease backwards;
-  justify-content: center;
+  justify-content: safe center;
 }
-.login-card.wide-register { max-width: 100%; }
+.login-card.wide-register {
+  max-width: 100%;
+  justify-content: flex-start;
+}
+@media (min-width: 821px) {
+  .auth-showcase-shell {
+    align-items: start;
+  }
+  .auth-showcase-panel {
+    position: sticky;
+    top: 1.25rem;
+  }
+  .auth-showcase-shell .login-card.wide-register {
+    justify-content: flex-start;
+    max-height: calc(100vh - 5.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}

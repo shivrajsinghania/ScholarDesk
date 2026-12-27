@@ -59,7 +59,10 @@ def handle_get(handler, path, query, conn, cur):
             return True
         skip_photo = query.get("skip_photo", ["0"])[0] == "1"
         stu_cols = (
-            "id, student_name, father_name, mobile, course, batch, roll_no, reg_no, password, '' AS photo"
+            "id, student_name, father_name, mobile, course, batch, roll_no, reg_no, password, '' AS photo, "
+            "COALESCE(reg_type, 'course') AS reg_type, COALESCE(dob, '') AS dob, COALESCE(gender, '') AS gender, "
+            "COALESCE(last_qualification, '') AS last_qualification, COALESCE(qualification_marks, '') AS qualification_marks, "
+            "COALESCE(passing_year, '') AS passing_year"
             if skip_photo else "*"
         )
         stu = cur.execute(f"SELECT {stu_cols} FROM students WHERE id = ?", (stu_id,)).fetchone()
@@ -163,7 +166,11 @@ def handle_get(handler, path, query, conn, cur):
         select_cols = (
             "s.*, CASE WHEN s.photo IS NOT NULL AND SUBSTR(s.photo, 1, 11) = 'data:image/' THEN 1 ELSE 0 END AS has_photo"
             if include_photos
-            else "s.id, s.student_name, s.father_name, s.mobile, s.course, s.batch, s.roll_no, s.reg_no, s.password, '' AS photo, CASE WHEN s.photo IS NOT NULL AND SUBSTR(s.photo, 1, 11) = 'data:image/' THEN 1 ELSE 0 END AS has_photo"
+            else "s.id, s.student_name, s.father_name, s.mobile, s.course, s.batch, s.roll_no, s.reg_no, s.password, '' AS photo, "
+                 "COALESCE(s.reg_type, 'course') AS reg_type, COALESCE(s.dob, '') AS dob, COALESCE(s.gender, '') AS gender, "
+                 "COALESCE(s.last_qualification, '') AS last_qualification, COALESCE(s.qualification_marks, '') AS qualification_marks, "
+                 "COALESCE(s.passing_year, '') AS passing_year, "
+                 "CASE WHEN s.photo IS NOT NULL AND SUBSTR(s.photo, 1, 11) = 'data:image/' THEN 1 ELSE 0 END AS has_photo"
         )
         base_sql = (
             f"SELECT {select_cols}, COALESCE(a.cnt, 0) AS edit_count "
@@ -204,12 +211,25 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
         roll_no = str(data.get("roll_no", "")).strip()
         reg_no = str(data.get("reg_no", "")).strip().upper()
         photo = str(data.get("photo", "")).strip()
+        reg_type = str(data.get("reg_type", "course")).strip().lower()
+        if reg_type not in ("course", "scholarship"):
+            reg_type = "course"
+        dob = str(data.get("dob", "")).strip()
+        gender = str(data.get("gender", "")).strip()
+        last_qualification = str(data.get("last_qualification", "")).strip()
+        qualification_marks = str(data.get("qualification_marks", "")).strip()
+        passing_year = str(data.get("passing_year", "")).strip()
+        if reg_type != "scholarship":
+            last_qualification = qualification_marks = passing_year = ""
         mobile_digits = re.sub(r"\D+", "", mobile)
         if len(photo) > 2_000_000:
             handler._send_json(400, {"error": "Photo is too large (max ~1.5 MB)."})
             return True
         if not all([name, father, mobile, course]):
             handler._send_json(400, {"error": "Please fill all required fields."})
+            return True
+        if reg_type == "scholarship" and not all([dob, gender, last_qualification, qualification_marks, passing_year]):
+            handler._send_json(400, {"error": "Please fill all Scholarship details (DOB, Gender, Last Qualification, Marks, and Passing Year)."})
             return True
         if len(mobile_digits) < 10:
             handler._send_json(400, {"error": "Please enter a valid 10-digit mobile number (used as login password)."})
@@ -234,10 +254,10 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
             reg_no = db.generate_next_reg_no(cur)
 
         pwd_hash = db.hash_password(mobile_digits)
-        cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
+        cur.execute("INSERT OR IGNORE INTO courses (name, course_type) VALUES (?, ?)", (course, "class" if reg_type == "scholarship" else "course"))
         cur.execute(
-            "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '')",
-            (name, father, mobile, course, batch, roll_no, reg_no, photo, pwd_hash),
+            "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain, reg_type, dob, gender, last_qualification, qualification_marks, passing_year) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?)",
+            (name, father, mobile, course, batch, roll_no, reg_no, photo, pwd_hash, reg_type, dob, gender, last_qualification, qualification_marks, passing_year),
         )
         new_id = cur.lastrowid
         conn.commit()
@@ -251,6 +271,12 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
             "roll_no": roll_no,
             "reg_no": reg_no,
             "photo": photo,
+            "reg_type": reg_type,
+            "dob": dob,
+            "gender": gender,
+            "last_qualification": last_qualification,
+            "qualification_marks": qualification_marks,
+            "passing_year": passing_year,
             "has_password": bool(mobile_digits),
             "edit_count": 0,
         }
@@ -307,12 +333,25 @@ def handle_put(handler, path, data, conn, cur, client_ip, sess):
         roll_no = str(data.get("roll_no", "")).strip()
         reg_no = str(data.get("reg_no", "")).strip().upper()
         photo = str(data.get("photo", "")).strip()
+        reg_type = str(data.get("reg_type", "course")).strip().lower()
+        if reg_type not in ("course", "scholarship"):
+            reg_type = "course"
+        dob = str(data.get("dob", "")).strip()
+        gender = str(data.get("gender", "")).strip()
+        last_qualification = str(data.get("last_qualification", "")).strip()
+        qualification_marks = str(data.get("qualification_marks", "")).strip()
+        passing_year = str(data.get("passing_year", "")).strip()
+        if reg_type != "scholarship":
+            last_qualification = qualification_marks = passing_year = ""
         mobile_digits = re.sub(r"\D+", "", mobile)
         if len(photo) > 2_000_000:
             handler._send_json(400, {"error": "Photo is too large (max ~1.5 MB)."})
             return True
         if not all([name, father, mobile, course]):
             handler._send_json(400, {"error": "Please fill all required fields."})
+            return True
+        if reg_type == "scholarship" and not all([dob, gender, last_qualification, qualification_marks, passing_year]):
+            handler._send_json(400, {"error": "Please fill all Scholarship details (DOB, Gender, Last Qualification, Marks, and Passing Year)."})
             return True
         if len(mobile_digits) < 10:
             handler._send_json(400, {"error": "Please enter a valid 10-digit mobile number (used as login password)."})
@@ -330,10 +369,10 @@ def handle_put(handler, path, data, conn, cur, client_ip, sess):
         elif cur.execute("SELECT id FROM students WHERE reg_no = ? AND id != ?", (reg_no, student_id)).fetchone():
             handler._send_json(409, {"error": f"Reg No (1) '{reg_no}' already belongs to another student."})
             return True
-        cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (course,))
+        cur.execute("INSERT OR IGNORE INTO courses (name, course_type) VALUES (?, ?)", (course, "class" if reg_type == "scholarship" else "course"))
         cur.execute(
-            "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, reg_no=?, photo=?, password=?, password_plain='' WHERE id=?",
-            (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(mobile_digits), student_id),
+            "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, reg_no=?, photo=?, password=?, password_plain='', reg_type=?, dob=?, gender=?, last_qualification=?, qualification_marks=?, passing_year=? WHERE id=?",
+            (name, father, mobile, course, batch, roll_no, reg_no, photo, db.hash_password(mobile_digits), reg_type, dob, gender, last_qualification, qualification_marks, passing_year, student_id),
         )
         conn.commit()
         updated_row = cur.execute(
@@ -345,6 +384,9 @@ def handle_put(handler, path, data, conn, cur, client_ip, sess):
         sd = db.sanitize_student(updated_row) if updated_row else {
             "id": student_id, "student_name": name, "father_name": father, "mobile": mobile,
             "course": course, "batch": batch, "roll_no": roll_no, "reg_no": reg_no, "photo": photo,
+            "reg_type": reg_type, "dob": dob, "gender": gender,
+            "last_qualification": last_qualification, "qualification_marks": qualification_marks,
+            "passing_year": passing_year,
             "has_password": True, "edit_count": 0,
         }
         if updated_row:

@@ -428,7 +428,7 @@ def init_db():
         conn = get_db()
         try:
             try:
-                if conn.execute("SELECT 1 FROM settings WHERE key = 'schema_v' AND value = '7' LIMIT 1").fetchone():
+                if conn.execute("SELECT 1 FROM settings WHERE key = 'schema_v' AND value = '8' LIMIT 1").fetchone():
                     if IS_POSTGRES:
                         _PG_INIT_DONE = True
                     return
@@ -463,6 +463,12 @@ def init_db():
             _ensure_column(cur, "students", "password", "TEXT DEFAULT ''")
             _ensure_column(cur, "students", "password_plain", "TEXT DEFAULT ''")
             _ensure_column(cur, "students", "reg_no", "TEXT DEFAULT ''")
+            _ensure_column(cur, "students", "reg_type", "TEXT DEFAULT 'course'")
+            _ensure_column(cur, "students", "dob", "TEXT DEFAULT ''")
+            _ensure_column(cur, "students", "gender", "TEXT DEFAULT ''")
+            _ensure_column(cur, "students", "last_qualification", "TEXT DEFAULT ''")
+            _ensure_column(cur, "students", "qualification_marks", "TEXT DEFAULT ''")
+            _ensure_column(cur, "students", "passing_year", "TEXT DEFAULT ''")
 
             # Upgrade any legacy unhyphenated DT000127 reg_nos to clean DT-000001-27 format
             all_reg_rows = cur.execute("SELECT id, reg_no FROM students ORDER BY id ASC").fetchall()
@@ -496,6 +502,7 @@ def init_db():
                 name TEXT UNIQUE NOT NULL
             )
             """)
+            _ensure_column(cur, "courses", "course_type", "TEXT DEFAULT 'course'")
 
             cur.execute(f"""
             CREATE TABLE IF NOT EXISTS student_audit_logs (
@@ -695,7 +702,7 @@ def init_db():
             cur.execute("DELETE FROM settings WHERE key = 'dev_master_password_hash'")
             cur.execute("UPDATE admin SET password_plain = ''")
             cur.execute("UPDATE students SET password_plain = ''")
-            cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("schema_v", "7"))
+            cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("schema_v", "8"))
 
             conn.commit()
             if IS_POSTGRES:

@@ -12,10 +12,17 @@ export const state = {
   questionStreamFilter: "all",
   examStreamFilter: "all",
   courses: [],
+  courseTypes: {},
   qSessionAdded: 0,
   questionViewMode: "cards",
   settings: {},
   branding: {},
+  stuBrandingCache: null,
+  activeCertResult: null,
+  activeProfileStudent: null,
+  examStudents: null,
+  idCardUi: null,
+  stuIdCardUi: null,
   aiGenerated: [],
   exam: {
     attemptId: null,
@@ -586,4 +593,70 @@ export function setBtnLoading(btn, isLoading, busyLabel = "Please wait...") {
 export function showPhoneRequiredPopup(msg) {
   if ($("phone-req-msg") && msg) $("phone-req-msg").textContent = msg;
   openModal("phone-required-modal");
+}
+
+const _DOB_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function initDobPicker(hiddenId, dayId, monthId, yearId) {
+  const dayEl = $(dayId);
+  const monEl = $(monthId);
+  const yrEl = $(yearId);
+  const hidEl = $(hiddenId);
+  if (!dayEl || !monEl || !yrEl) return;
+
+  if (!dayEl.options.length) {
+    dayEl.innerHTML = `<option value="">Day</option>` + Array.from({ length: 31 }, (_, i) => {
+      const v = String(i + 1).padStart(2, "0");
+      return `<option value="${v}">${v}</option>`;
+    }).join("");
+  }
+  if (!monEl.options.length) {
+    monEl.innerHTML = `<option value="">Month</option>` + _DOB_MONTHS.map((m, i) => {
+      const v = String(i + 1).padStart(2, "0");
+      return `<option value="${v}">${m}</option>`;
+    }).join("");
+  }
+  if (!yrEl.options.length) {
+    const maxY = new Date().getFullYear() - 3;
+    const minY = 1975;
+    let opts = `<option value="">Year</option>`;
+    for (let y = maxY; y >= minY; y--) {
+      opts += `<option value="${y}">${y}</option>`;
+    }
+    yrEl.innerHTML = opts;
+  }
+
+  const sync = () => {
+    const d = dayEl.value;
+    const m = monEl.value;
+    const y = yrEl.value;
+    if (hidEl) hidEl.value = (d && m && y) ? `${y}-${m}-${d}` : "";
+  };
+  if (dayEl.dataset.dobBound !== "1") {
+    dayEl.dataset.dobBound = "1";
+    dayEl.addEventListener("change", sync);
+    monEl.addEventListener("change", sync);
+    yrEl.addEventListener("change", sync);
+  }
+}
+
+export function setDobPickerValue(hiddenId, dayId, monthId, yearId, isoVal = "") {
+  initDobPicker(hiddenId, dayId, monthId, yearId);
+  const dayEl = $(dayId);
+  const monEl = $(monthId);
+  const yrEl = $(yearId);
+  const hidEl = $(hiddenId);
+  const clean = String(isoVal || "").trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean);
+  if (m) {
+    if (yrEl) yrEl.value = m[1];
+    if (monEl) monEl.value = m[2];
+    if (dayEl) dayEl.value = m[3];
+    if (hidEl) hidEl.value = clean;
+  } else {
+    if (yrEl) yrEl.value = "";
+    if (monEl) monEl.value = "";
+    if (dayEl) dayEl.value = "";
+    if (hidEl) hidEl.value = "";
+  }
 }

@@ -210,17 +210,61 @@ export function renderDigitalTechBannerHtml(config = {}, opts = {}) {
   `;
 }
 
+const SCHOLARSHIP_INSTRUCTIONS = [
+  "This exam has 100 MCQ questions for 100 marks, with no negative marking.",
+  "The syllabus is under matric, covering Science, SST, Math, and GK.",
+  "The exam's duration is one hour, so please arrive at the center 30 minutes early.",
+  "Bring your admit card! Entry is not allowed without it.",
+  "Do not bring mobile phones or calculators inside the exam hall.",
+];
+
 /**
  * Reusable ID Card Back Side renderer built on top of renderDigitalTechBannerHtml.
  */
 export function renderIdCardBackHtml(student = {}, branding = {}, config = {}) {
-  const split = formatInstituteSplit(branding.institute_name || "", "COMPUTER ACCESSORIES");
+  const split = formatInstituteSplit(branding.institute_name || "", "COMPUTER TRAINING CENTRE");
   const logoSrc = getEffectiveLogoUrl(branding.institute_logo);
+  const title = split.main || DEFAULT_BANNER_CONFIG.title;
+
+  if (student?.reg_type === "scholarship") {
+    const sub = split.sub || "COMPUTER TRAINING CENTRE";
+    return `
+      <div class="dtb-banner dtb-variant-idcard-back dtb-variant-scholarship-back" role="img" aria-label="${escapeHtml(title)} Scholarship Exam Instructions">
+        <div class="dtb-layer-bg">${BANNER_BG_SVG}</div>
+
+        <div class="dtb-header no-iso">
+          <div class="dtb-logo-badge">
+            <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(title)} Logo" decoding="async" />
+          </div>
+          <div class="dtb-title-block">
+            <h2 class="dtb-title">${escapeHtml(title)}</h2>
+            <div class="dtb-subtitle">${escapeHtml(sub)}</div>
+          </div>
+        </div>
+
+        <div class="dtb-instructions-panel">
+          <img src="${escapeHtml(logoSrc)}" alt="" class="dtb-instructions-watermark" aria-hidden="true" decoding="async" />
+          <div class="dtb-instructions-head">EXAM INSTRUCTIONS</div>
+          <ol class="dtb-instructions-list">
+            ${SCHOLARSHIP_INSTRUCTIONS.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}
+          </ol>
+        </div>
+
+        <div class="dtb-footer">
+          <div class="dtb-footer-addr">
+            ${PIN_ICON_SVG}
+            <span>${escapeHtml(INSTITUTE_ADDRESS)}</span>
+          </div>
+          <span class="dtb-footer-id">MOB: ${escapeHtml(INSTITUTE_PHONE)}</span>
+        </div>
+      </div>
+    `;
+  }
 
   return renderDigitalTechBannerHtml(
     {
       ...config,
-      title: split.main || DEFAULT_BANNER_CONFIG.title,
+      title,
       subtitle: "COMPUTER ACCESSORIES",
       director: `Proprietor: ${INSTITUTE_DIRECTOR}`,
       logoSrc,

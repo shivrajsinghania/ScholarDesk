@@ -181,29 +181,62 @@ export function startClock() {
   setInterval(update, 1000);
 }
 
-export function renderCoursesList(list = []) {
+export function fillCourseSelect(selId, regMode = "course", currentVal = "", preserveIncompatible = false) {
+  const sel = $(selId);
+  if (!sel) return;
+  const isScholarship = regMode === "scholarship";
+  const targetType = isScholarship ? "class" : "course";
+  const list = Array.isArray(state.courses) ? state.courses : [];
+  const types = state.courseTypes && typeof state.courseTypes === "object" ? state.courseTypes : {};
+  const filtered = list.filter((c) => (types[c] || "course") === targetType);
+  const placeholder = isScholarship ? "Select Class" : "Select Course";
+  const candidate = currentVal || sel.value;
+  sel.innerHTML = `<option value="">${placeholder}</option>` + filtered.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+  if (candidate && filtered.includes(candidate)) {
+    sel.value = candidate;
+  } else if (preserveIncompatible && currentVal) {
+    const opt = document.createElement("option");
+    opt.value = currentVal;
+    opt.textContent = currentVal;
+    sel.appendChild(opt);
+    sel.value = currentVal;
+  } else {
+    sel.value = "";
+  }
+}
+
+export function renderCoursesList(list = [], courseTypes = null) {
   const safeList = Array.isArray(list) ? list : [];
   state.courses = safeList;
+  if (courseTypes && typeof courseTypes === "object") {
+    state.courseTypes = { ...courseTypes };
+  } else if (!state.courseTypes || typeof state.courseTypes !== "object") {
+    state.courseTypes = {};
+  }
 
-  const fillSelect = (selId, currentVal = "") => {
-    const sel = $(selId);
-    if (!sel) return;
-    const prev = currentVal || sel.value;
-    sel.innerHTML = `<option value="">Select Course / Class</option>` + safeList.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-    if (prev && !safeList.includes(prev)) {
-      sel.innerHTML += `<option value="${escapeHtml(prev)}">${escapeHtml(prev)}</option>`;
-    }
-    if (prev) sel.value = prev;
-  };
-  fillSelect("stu-course");
-  fillSelect("reg-stu-course");
-  fillSelect("self-stu-course");
+  fillCourseSelect("stu-course", $("stu-reg-type")?.value === "scholarship" ? "scholarship" : "course");
+  fillCourseSelect("reg-stu-course", $("reg-stu-type")?.value === "scholarship" ? "scholarship" : "course");
+  fillCourseSelect("self-stu-course", "course");
 
   const chips = $("settings-courses-list");
   if (chips) {
-    chips.innerHTML = safeList.length
-      ? safeList.map((c) => `<span class="course-chip">${escapeHtml(c)} <button type="button" data-del-course="${escapeHtml(c)}" title="Remove course" aria-label="Remove ${escapeHtml(c)}">&times;</button></span>`).join("")
-      : `<span class="muted small">No courses added yet.</span>`;
+    if (!safeList.length) {
+      chips.innerHTML = `<span class="muted small">No courses or classes added yet.</span>`;
+    } else {
+      const courseItems = safeList.filter((c) => (state.courseTypes[c] || "course") !== "class");
+      const classItems = safeList.filter((c) => state.courseTypes[c] === "class");
+      const renderGroup = (title, items) => `
+        <div class="courses-group-block">
+          <div class="courses-group-label">${escapeHtml(title)} (${items.length})</div>
+          <div class="course-chips">
+            ${items.length
+              ? items.map((c) => `<span class="course-chip">${escapeHtml(c)} <button type="button" data-del-course="${escapeHtml(c)}" title="Remove" aria-label="Remove ${escapeHtml(c)}">&times;</button></span>`).join("")
+              : `<span class="muted small">None added yet.</span>`}
+          </div>
+        </div>
+      `;
+      chips.innerHTML = renderGroup("Courses", courseItems) + renderGroup("Classes (Scholarship)", classItems);
+    }
   }
   const showcaseCourses = $("login-courses-showcase");
   if (showcaseCourses) {
@@ -214,8 +247,11 @@ export function renderCoursesList(list = []) {
 
 export async function refreshCourses(force = false) {
   try {
-    const data = await api("/api/courses", { freshMs: force ? 0 : 60_000, silent: !force });
-    renderCoursesList(data.courses || []);
+    let data = await api("/api/courses", { freshMs: force ? 0 : 60_000, silent: !force });
+    if (data && !data.course_types && navigator.onLine) {
+      data = await api("/api/courses", { freshMs: 0, silent: true });
+    }
+    renderCoursesList(data.courses || [], data.course_types || null);
   } catch {}
 }
 

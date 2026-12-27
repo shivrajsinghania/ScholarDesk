@@ -86,6 +86,25 @@ export async function loadSettings(reqSeq = null) {
  */
 export function initSettings(actions = {}) {
   _actions = actions;
+
+  const switchSettingsTab = (tabName = "branding") => {
+    document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.settingsTab === tabName);
+    });
+    document.querySelectorAll("[data-settings-panel]").forEach((panel) => {
+      panel.classList.toggle("hidden", panel.dataset.settingsPanel !== tabName);
+    });
+  };
+  document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => switchSettingsTab(btn.dataset.settingsTab));
+  });
+  $("settings-form")?.addEventListener("invalid", (e) => {
+    const panel = e.target?.closest?.("[data-settings-panel]");
+    if (panel?.dataset?.settingsPanel) {
+      switchSettingsTab(panel.dataset.settingsPanel);
+    }
+  }, true);
+  switchSettingsTab("branding");
   // Settings & Logo Upload & Backup
   $("set-logo-file").addEventListener("change", async (e) => {
     const file = e.target.files[0];
@@ -279,19 +298,22 @@ export function initSettings(actions = {}) {
 
   const addCourseFromInput = async () => {
     const input = $("set-new-course");
+    const typeSel = $("set-new-course-type");
     const addBtn = $("btn-add-course");
     const name = (input?.value || "").trim();
+    const ctype = typeSel?.value === "class" ? "class" : "course";
     if (!name) { showToast("Enter a course or class name first.", "error"); input?.focus(); return; }
     if (addBtn?.disabled) return;
     setBtnLoading(addBtn, true, "Adding...");
     try {
-      await api("/api/courses", { method: "POST", skipCacheInvalidate: true, body: JSON.stringify({ name }) });
+      await api("/api/courses", { method: "POST", skipCacheInvalidate: true, body: JSON.stringify({ name, type: ctype }) });
       if (input) input.value = "";
       const next = [...new Set([...(state.courses || []), name])].sort((a, b) => a.localeCompare(b));
-      setCachedApi("/api/courses", { courses: next });
+      const nextTypes = { ...(state.courseTypes || {}), [name]: ctype };
+      setCachedApi("/api/courses", { courses: next, course_types: nextTypes });
       invalidateApiCache("/api/dashboard");
-      renderCoursesList(next);
-      showToast(`Course "${name}" added!`, "success");
+      renderCoursesList(next, nextTypes);
+      showToast(`${ctype === "class" ? "Class" : "Course"} "${name}" added!`, "success");
     } catch (err) {
       showToast(err.message, "error");
     } finally {
@@ -316,10 +338,12 @@ export function initSettings(actions = {}) {
     try {
       await api(`/api/courses?name=${encodeURIComponent(name)}`, { method: "DELETE", skipCacheInvalidate: true });
       const next = (state.courses || []).filter((c) => c !== name);
-      setCachedApi("/api/courses", { courses: next });
+      const nextTypes = { ...(state.courseTypes || {}) };
+      delete nextTypes[name];
+      setCachedApi("/api/courses", { courses: next, course_types: nextTypes });
       invalidateApiCache("/api/dashboard");
-      renderCoursesList(next);
-      showToast(`Course "${name}" removed.`, "info");
+      renderCoursesList(next, nextTypes);
+      showToast(`"${name}" removed.`, "info");
     } catch (err) {
       showToast(err.message, "error");
     }

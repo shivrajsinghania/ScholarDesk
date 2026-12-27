@@ -41,7 +41,7 @@ function closeActivePopover(restoreFocus = false) {
   if (_activeTrigger) {
     _activeTrigger.classList.remove("is-open");
     _activeTrigger.setAttribute("aria-expanded", "false");
-    if (restoreFocus) _activeTrigger.focus();
+    if (restoreFocus) _activeTrigger.focus({ preventScroll: true });
   }
   _activeSelect = null;
   _activeTrigger = null;
@@ -68,7 +68,7 @@ function positionPopover(triggerEl, popEl) {
   const vh = window.innerHeight;
   const margin = 12;
   const gap = 6;
-  const minW = Math.max(rect.width, 190);
+  const minW = Math.max(rect.width, 110);
   const maxW = Math.min(Math.max(minW, 280), vw - 20);
   popEl.style.minWidth = `${Math.min(minW, vw - 20)}px`;
   popEl.style.maxWidth = `${maxW}px`;
@@ -154,7 +154,9 @@ function renderPopoverOptions(selectEl, filterText = "") {
     }
 
     item.addEventListener("mouseenter", () => {
-      setHighlight(idx);
+      const items = _popoverListEl?.querySelectorAll(".dt-select-option") || [];
+      items.forEach((el, i) => el.classList.toggle("is-highlighted", i === idx));
+      _highlightIndex = idx;
     });
     item.addEventListener("click", (e) => {
       e.preventDefault();
@@ -164,12 +166,6 @@ function renderPopoverOptions(selectEl, filterText = "") {
     });
     _popoverListEl.appendChild(item);
   });
-
-  // Scroll selected option into view smoothly
-  const selEl = _popoverListEl.querySelector(".dt-select-option.is-selected");
-  if (selEl) {
-    requestAnimationFrame(() => selEl.scrollIntoView({ block: "nearest" }));
-  }
 }
 
 function setHighlight(idx) {
@@ -177,7 +173,15 @@ function setHighlight(idx) {
   const items = _popoverListEl.querySelectorAll(".dt-select-option");
   items.forEach((el, i) => el.classList.toggle("is-highlighted", i === idx));
   _highlightIndex = idx;
-  if (items[idx]) items[idx].scrollIntoView({ block: "nearest" });
+  if (items[idx]) {
+    const el = items[idx];
+    const top = el.offsetTop;
+    const bottom = top + el.offsetHeight;
+    if (top < _popoverListEl.scrollTop) _popoverListEl.scrollTop = top;
+    else if (bottom > _popoverListEl.scrollTop + _popoverListEl.clientHeight) {
+      _popoverListEl.scrollTop = bottom - _popoverListEl.clientHeight;
+    }
+  }
 }
 
 function selectOption(selectEl, value) {
@@ -233,11 +237,12 @@ function openPopover(selectEl, triggerEl) {
   _activePopover = pop;
 
   renderPopoverOptions(selectEl, "");
+  listEl.scrollTop = 0;
   positionPopover(triggerEl, pop);
   requestAnimationFrame(() => {
     pop.classList.add("is-visible");
     if (_popoverSearchInput && window.innerWidth > 720) {
-      _popoverSearchInput.focus();
+      _popoverSearchInput.focus({ preventScroll: true });
     }
   });
 }

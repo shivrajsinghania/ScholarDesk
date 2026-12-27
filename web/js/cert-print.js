@@ -275,8 +275,8 @@ export function initCertPrint(actions = {}) {
     if (!frontFace) return;
 
     const cleanFace = (face) => {
-      const c = face.cloneNode(true);
-      c.classList.remove("idcard-face", "idcard-back", "idcard-front");
+      const c = clonePreservingSvgIds(face);
+      c.classList.remove("idcard-face");
       return c;
     };
 

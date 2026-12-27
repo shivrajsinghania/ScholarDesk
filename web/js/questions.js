@@ -688,7 +688,7 @@ export function initQuestions(actions = {}) {
       countInput.placeholder = "Auto (All)";
       countInput.value = "";
     } else if (!countInput.value) {
-      countInput.value = "10";
+      countInput.value = "15";
     }
   }
 
@@ -714,7 +714,7 @@ export function initQuestions(actions = {}) {
       $("ai-count-label").textContent = "Questions (1–30)";
       $("ai-prompt-label").textContent = "Topic or Instructions";
       $("ai-prompt-hint").textContent = "Auto-structured into a curriculum-grade prompt for the selected subject";
-      $("ai-prompt").placeholder = "e.g. Beginner to advanced MCQs on formulas, shortcuts, and practical scenarios (or leave blank for full syllabus coverage)";
+      $("ai-prompt").placeholder = "e.g. Specific topic, or simply type 'go' / leave blank to auto-generate smart syllabus MCQs";
       $("btn-ai-generate").textContent = "Generate & Append Questions";
       aiAutoCount = false;
     }
@@ -735,7 +735,7 @@ export function initQuestions(actions = {}) {
     const raw = $("ai-count").value;
     if (raw === "") return;
     const n = Number(raw);
-    if (Number.isNaN(n)) { $("ai-count").value = 10; return; }
+    if (Number.isNaN(n)) { $("ai-count").value = 15; return; }
     if (n > 30) {
       $("ai-count").value = 30;
       showToast("Maximum 30 questions per generation batch.", "info");
@@ -766,7 +766,7 @@ export function initQuestions(actions = {}) {
     const subject = $("ai-subject").value;
     const provider = isExtract ? "gemini" : $("ai-provider").value;
     const groq_model = $("ai-groq-model").value;
-    const count = aiAutoCount ? 35 : Math.min(30, Math.max(1, Math.trunc(Number($("ai-count").value) || 10)));
+    const count = aiAutoCount ? 35 : Math.min(30, Math.max(1, Math.trunc(Number($("ai-count").value) || 15)));
     if (!aiAutoCount) $("ai-count").value = count;
     const difficulty = $("ai-difficulty").value;
     const language = $("ai-language").value;

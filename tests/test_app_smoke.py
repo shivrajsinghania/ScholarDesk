@@ -395,3 +395,99 @@ def test_exam_flow_results_review_and_settings(app_handler, admin_token):
     assert st == 200
     st, updated_settings = _call_handler(app_handler, "GET", "/api/settings", token=admin_token)
     assert st == 200 and str(updated_settings.get("exam_duration_minutes")) == "25"
+
+
+def test_scholarship_registration_course_types_and_v7_migration(app_handler, admin_token, tmp_path, monkeypatch):
+    import sqlite3
+    import backend.config as cfg
+    import backend.db as db
+
+    # 1. Course vs Class separation in /api/courses
+    st, _ = _call_handler(app_handler, "POST", "/api/courses", {"name": "Class 10", "type": "class"}, token=admin_token)
+    assert st == 201
+    st, c_data = _call_handler(app_handler, "GET", "/api/courses")
+    assert st == 200
+    assert c_data["course_types"]["Class 10"] == "class"
+
+    # 2. Scholarship student registration requires extra fields and persists them
+    st, bad = _call_handler(
+        app_handler,
+        "POST",
+        "/api/students",
+        {"student_name": "Missing Schol", "father_name": "Father", "mobile": "9876543210", "course": "Class 10", "reg_type": "scholarship"},
+        token=admin_token,
+    )
+    assert st == 400 and "Scholarship" in bad["error"]
+
+    st, created = _call_handler(
+        app_handler,
+        "POST",
+        "/api/students",
+        {
+            "student_name": "Scholarship Star",
+            "father_name": "Father Star",
+            "mobile": "9876543211",
+            "course": "Class 10",
+            "reg_type": "scholarship",
+            "dob": "2008-05-14",
+            "gender": "Female",
+            "last_qualification": "9th",
+            "qualification_marks": "91%",
+            "passing_year": "2026",
+        },
+        token=admin_token,
+    )
+    assert st == 201
+    assert created["student"]["reg_type"] == "scholarship"
+    assert created["student"]["dob"] == "2008-05-14"
+
+    # 3. Verify upgrading a legacy schema_v='7' DB adds all new columns cleanly
+    legacy_db = tmp_path / "legacy_v7.db"
+    conn = sqlite3.connect(legacy_db)
+    conn.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)")
+    conn.execute("INSERT INTO settings (key, value) VALUES ('schema_v', '7')")
+    conn.execute("CREATE TABLE admin (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE, password TEXT, password_plain TEXT DEFAULT '')")
+    conn.execute("CREATE TABLE students (id INTEGER PRIMARY KEY AUTOINCREMENT, student_name TEXT, father_name TEXT, mobile TEXT, course TEXT, batch TEXT, roll_no TEXT, photo TEXT, password TEXT DEFAULT '', password_plain TEXT DEFAULT '', reg_no TEXT DEFAULT '')")
+    conn.execute("CREATE TABLE courses (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL)")
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(cfg, "DB_PATH", str(legacy_db))
+    db.init_db()
+
+    conn2 = sqlite3.connect(legacy_db)
+    stu_cols = {r[1] for r in conn2.execute("PRAGMA table_info(students)").fetchall()}
+    crs_cols = {r[1] for r in conn2.execute("PRAGMA table_info(courses)").fetchall()}
+    conn2.close()
+    assert {"reg_type", "dob", "gender", "last_qualification", "qualification_marks", "passing_year"} <= stu_cols
+    assert "course_type" in crs_cols
+
+
+def test_course_student_dob_gender_and_smart_ai_prompt(app_handler, admin_token):
+    import backend.ai_engine as ai_engine
+
+    # Course student preserves DOB and Gender
+    st, res = _call_handler(
+        app_handler,
+        "POST",
+        "/api/students",
+        {
+            "student_name": "Course DOB User",
+            "father_name": "Father Name",
+            "mobile": "9876543222",
+            "course": "ADCA",
+            "reg_type": "course",
+            "dob": "2006-03-10",
+            "gender": "Male",
+        },
+        token=admin_token,
+    )
+    assert st == 201
+    assert res["student"]["dob"] == "2006-03-10"
+    assert res["student"]["gender"] == "Male"
+
+    # Generic AI trigger ("go") triggers autonomous syllabus prompt + Hindi support
+    sys_p, usr_p = ai_engine.build_professional_mcq_prompt("Math", 15, "Hard", "go", language="hi")
+    assert "EXACTLY 15" in sys_p
+    assert "Autonomous Syllabus Mode" in usr_p
+    assert "Devanagari" in usr_p

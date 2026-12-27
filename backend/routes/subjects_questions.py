@@ -21,8 +21,14 @@ from backend.routes.helpers import (
 
 def handle_get(handler, path, query, conn, cur):
     if path == "/api/courses":
-        courses = [r["name"] for r in cur.execute("SELECT name FROM courses ORDER BY name").fetchall()]
-        handler._send_json(200, {"courses": courses})
+        rows = cur.execute("SELECT name, COALESCE(course_type, 'course') AS course_type FROM courses ORDER BY name").fetchall()
+        courses = [r["name"] for r in rows]
+        course_types = {
+            r["name"]: ("class" if (r["course_type"] or "").strip().lower() == "class" else "course")
+            for r in rows
+        }
+        items = [{"name": r["name"], "type": course_types[r["name"]]} for r in rows]
+        handler._send_json(200, {"courses": courses, "course_types": course_types, "items": items})
         return True
 
     if path == "/api/subjects":
@@ -122,12 +128,16 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
         if not handler._require_role(conn, "admin"):
             return True
         name = str(data.get("name", "")).strip()
+        ctype = str(data.get("type", data.get("course_type", "course"))).strip().lower()
+        if ctype not in ("course", "class"):
+            ctype = "course"
         if not name:
             handler._send_json(400, {"error": "Course / class name is required."})
             return True
-        cur.execute("INSERT OR IGNORE INTO courses (name) VALUES (?)", (name,))
+        cur.execute("INSERT OR IGNORE INTO courses (name, course_type) VALUES (?, ?)", (name, ctype))
+        cur.execute("UPDATE courses SET course_type = ? WHERE name = ?", (ctype, name))
         conn.commit()
-        handler._send_json(201, {"ok": True, "name": name})
+        handler._send_json(201, {"ok": True, "name": name, "type": ctype})
         return True
 
     if path == "/api/subjects":
@@ -304,7 +314,7 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
         groq_model = str(data.get("groq_model", "qwen/qwen3.8-27b")).strip()
         subject = str(data.get("subject", "Computer Fundamentals")).strip()
         auto_count = bool(data.get("auto_count"))
-        count = 35 if auto_count else _safe_int(data.get("count"), default=5, min_v=1, max_v=30)
+        count = 35 if auto_count else _safe_int(data.get("count"), default=15, min_v=1, max_v=30)
         difficulty = str(data.get("difficulty", "Medium")).strip()
         language = str(data.get("language", "en")).strip().lower()
         prompt_text = str(data.get("prompt", "")).strip()

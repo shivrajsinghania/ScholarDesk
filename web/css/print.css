@@ -33,12 +33,12 @@
     background: #ffffff !important;
   }
 
-  /* Cyber Cafe Side-by-Side Lamination / Cut Sheet */
+  /* Ready-to-Print Aadhaar / PAN Side-by-Side Layout (Flush Front + Back, Zero Border Cuts) */
   .cyber-cafe-sheet {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4mm;
+    gap: 3mm;
     width: 100%;
   }
   .cyber-cafe-pair {
@@ -46,31 +46,31 @@
     flex-direction: row;
     align-items: flex-start;
     justify-content: center;
-    gap: 5mm;
-    padding: 4mm;
-    border: 0.35mm dashed #64748b;
-    border-radius: 2mm;
+    gap: 3mm !important;
+    padding: 0 !important;
+    border: none !important;
     background: #ffffff;
   }
   .cyber-cut-slot {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 1.5mm;
-    padding: 1.5mm;
-    border: 0.3mm dashed #94a3b8;
+    gap: 0 !important;
+    padding: 0 !important;
+    border: none !important;
   }
   .cyber-cut-label {
-    font-size: 6.5pt;
-    font-weight: 700;
-    color: #475569;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    display: none !important;
   }
   .cyber-cafe-note {
     font-size: 7pt;
     color: #475569;
     text-align: center;
+  }
+  #print-sandbox.print-mode-idcard.print-layout-side .student-id-card {
+    border-radius: 2.4mm !important;
+    border: 0.35mm solid #071944 !important;
+    box-sizing: border-box !important;
   }
 
   /* Duplex 2-Page PVC Tray Print */
@@ -179,13 +179,14 @@
     min-height: 54mm !important;
     max-height: 54mm !important;
     max-width: 85.6mm !important;
+    box-sizing: border-box !important;
     overflow: hidden !important;
     position: relative !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
-    border-radius: 3mm !important;
-    border-width: 0.45mm !important;
+    border-radius: 2.8mm !important;
+    border-width: 0.35mm !important;
     box-shadow: none !important;
     page-break-inside: avoid;
     break-inside: avoid;
@@ -204,8 +205,8 @@
     border-radius: 50% !important;
     padding: 0.35mm !important;
   }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-brand-text h2 { font-family: 'Bahamas', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif !important; font-size: 12pt !important; letter-spacing: 0.04em !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-brand-text .brand-lockup span { font-size: 5.2pt !important; letter-spacing: 0.1em !important; margin-top: 0.3mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-brand-text h2 { font-family: 'Bahamas', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif !important; font-size: 15.2pt !important; letter-spacing: 0.04em !important; line-height: 0.9 !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-brand-text .brand-lockup span { font-size: 6pt !important; color: #ffffff !important; letter-spacing: 0.09em !important; margin-top: 0.3mm !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-verified-seal { width: 9.2mm !important; height: 8.8mm !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-subbar { padding: 0.55mm 2.1mm !important; font-size: 4.9pt !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-body {
@@ -215,16 +216,21 @@
     flex: 1 !important;
     align-items: center !important;
   }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-details-grid { gap: 0.48mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-details-grid { gap: 0.45mm !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-field { grid-template-columns: 16.8mm minmax(0, 1fr) !important; gap: 0.62mm !important; font-size: 5.3pt !important; line-height: 1.08 !important; padding: 0.16mm 0.55mm 0.16mm 0.2mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-field.idcard-field-split { display: grid !important; grid-template-columns: 16.8mm minmax(0, 1fr) auto !important; gap: 0.62mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-gender-group { gap: 0.45mm !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-label { font-size: 4.95pt !important; padding: 0.18mm 0.52mm !important; white-space: nowrap !important; border-left-width: 0.55mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-val { font-size: 5.35pt !important; white-space: nowrap !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-photo-frame { width: 15.2mm !important; height: 17.4mm !important; border-width: 0.42mm !important; border-radius: 1.3mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-right-col { gap: 0.45mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-box { padding: 0.12mm 0.22mm 0.2mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-img { height: 7.4mm !important; max-height: 7.4mm !important; width: 100% !important; max-width: 17mm !important; object-fit: contain !important; transform: scale(1.18) !important; transform-origin: center bottom !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-placeholder { height: 5.8mm !important; font-size: 4.7pt !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-label { font-size: 4.85pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-val { font-size: 5.3pt !important; white-space: nowrap !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-photo-frame { width: 14.4mm !important; height: 14.4mm !important; border-width: 0.42mm !important; border-radius: 1.3mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-right-col { gap: 0.28mm !important; justify-content: space-between !important; padding: 0.12mm 0 !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-box { padding: 0.1mm 0.2mm 0.14mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-img { height: 6mm !important; max-height: 6mm !important; width: 100% !important; max-width: 17mm !important; object-fit: contain !important; object-position: center bottom !important; transform: scale(1.08) !important; transform-origin: center bottom !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-box.has-sign .idcard-sign-img { height: 7.8mm !important; max-height: 7.8mm !important; transform: scale(1.16) !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-placeholder { height: 3.6mm !important; font-size: 4.5pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-line { margin: 0.25mm 0 0.3mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-label { font-size: 4.65pt !important; line-height: 1.08 !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-issue-tag { font-size: 4.25pt !important; padding: 0.18mm 0.35mm !important; border-width: 0.2mm !important; border-radius: 0.8mm !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-footer-ribbon { padding: 0.65mm 0.9mm !important; font-size: 4.3pt !important; line-height: 1.15 !important; text-transform: uppercase !important; white-space: nowrap !important; gap: 0.55mm !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-footer-pin { width: 2.1mm !important; height: 2.1mm !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-back { height: 54mm !important; min-height: 54mm !important; max-height: 54mm !important; padding: 0 !important; overflow: hidden !important; }
@@ -237,13 +243,14 @@
     min-height: 68mm !important;
     max-height: 68mm !important;
     max-width: 105mm !important;
+    box-sizing: border-box !important;
     overflow: hidden !important;
     position: relative !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
-    border-radius: 3.5mm !important;
-    border-width: 0.5mm !important;
+    border-radius: 3.2mm !important;
+    border-width: 0.4mm !important;
     box-shadow: none !important;
     page-break-inside: avoid;
     break-inside: avoid;
@@ -252,16 +259,21 @@
   }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-header { padding: 1.7mm 2.5mm !important; grid-template-columns: 12.2mm 1fr 12.2mm !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-logo-box { width: 12.2mm !important; height: 12.2mm !important; border-radius: 50% !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-brand-text h2 { font-family: 'Bahamas', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif !important; font-size: 14.8pt !important; letter-spacing: 0.04em !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-brand-text .brand-lockup span { font-size: 6.5pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-brand-text h2 { font-family: 'Bahamas', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif !important; font-size: 18pt !important; letter-spacing: 0.04em !important; line-height: 0.9 !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-brand-text .brand-lockup span { font-size: 7.4pt !important; color: #ffffff !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-verified-seal { width: 12.2mm !important; height: 11.8mm !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-subbar { padding: 0.85mm 2.8mm !important; font-size: 6.2pt !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-body { padding: 1.6mm 2.4mm !important; grid-template-columns: minmax(0, 1fr) 22.5mm !important; gap: 1.8mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-body { padding: 1.4mm 2.2mm !important; grid-template-columns: minmax(0, 1fr) 22.5mm !important; gap: 1.8mm !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-field { grid-template-columns: 23.2mm minmax(0, 1fr) !important; font-size: 6.6pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-field.idcard-field-split { display: grid !important; grid-template-columns: 23.2mm minmax(0, 1fr) auto !important; gap: 0.8mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-gender-group { gap: 0.55mm !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-label { font-size: 6.2pt !important; white-space: nowrap !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-val { font-size: 6.6pt !important; white-space: nowrap !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-photo-frame { width: 19.8mm !important; height: 23mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-sign-img { max-height: 6.8mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-photo-frame { width: 19mm !important; height: 19mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-right-col { gap: 0.4mm !important; justify-content: space-between !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-sign-img { max-height: 7mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-sign-box.has-sign .idcard-sign-img { height: 9.2mm !important; max-height: 9.2mm !important; transform: scale(1.16) !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-issue-tag { font-size: 5.2pt !important; padding: 0.25mm 0.45mm !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-footer-ribbon { font-size: 5.1pt !important; padding: 0.9mm 1.8mm !important; text-transform: uppercase !important; white-space: nowrap !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-footer-pin { width: 2.6mm !important; height: 2.6mm !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-back { height: 68mm !important; min-height: 68mm !important; max-height: 68mm !important; padding: 0 !important; overflow: hidden !important; }

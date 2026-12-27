@@ -10,11 +10,12 @@ import {
   openLightbox, renderAuditLogsHtml, resetTopLoading,
   fetchWithTimeout, generateStudentPassword,
   navSeq, studentPhotoCache, renderTableSkeleton, setBtnLoading,
+  initDobPicker, setDobPickerValue,
 } from "./utils.js";
 import {
   DEFAULT_LOGO_URL, getEffectiveLogoUrl, getBrandInitials, getCachedBranding,
   applyLogoBranding, applyGlobalBranding, applyTheme, initTheme, startClock,
-  refreshCourses, refreshSubjects,
+  refreshCourses, refreshSubjects, fillCourseSelect,
 } from "./branding.js";
 import { HERO_WORKSTATION_SVG, LOGIN_PORTAL_SVG, emptyStateSvg } from "./illustrations.js";
 import { trackAdminToolVisit } from "./dev-panel.js";
@@ -510,7 +511,7 @@ export function initAuthPortal(actions = {}) {
       const card = document.querySelector("#login-view .login-card");
       if (card) card.classList.toggle("wide-register", mode === "register");
       if (mode === "register") {
-        refreshCourses();
+        refreshCourses(true);
         loadLandingNextRegNo();
       }
     });
@@ -609,6 +610,32 @@ export function initAuthPortal(actions = {}) {
     }
   });
 
+  initDobPicker("reg-stu-dob", "reg-stu-dob-day", "reg-stu-dob-month", "reg-stu-dob-year");
+
+  const setPublicRegType = (type) => {
+    const mode = type === "scholarship" ? "scholarship" : "course";
+    const isScholarship = mode === "scholarship";
+    if ($("reg-stu-type")) $("reg-stu-type").value = mode;
+    document.querySelectorAll("[data-reg-type-btn]").forEach((btn) => {
+      const active = btn.dataset.regTypeBtn === mode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    $("reg-scholarship-fields")?.classList.toggle("hidden", !isScholarship);
+    if ($("reg-stu-course-label")) {
+      $("reg-stu-course-label").textContent = isScholarship ? "Class *" : "Course *";
+    }
+    fillCourseSelect("reg-stu-course", mode);
+    ["reg-stu-qualification", "reg-stu-marks", "reg-stu-passing-year"].forEach((id) => {
+      const el = $(id);
+      if (el) el.required = isScholarship;
+    });
+  };
+  document.querySelectorAll("[data-reg-type-btn]").forEach((btn) => {
+    btn.addEventListener("click", () => setPublicRegType(btn.dataset.regTypeBtn));
+  });
+  setPublicRegType("course");
+
   $("student-register-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     $("stu-reg-error").classList.add("hidden");
@@ -619,6 +646,11 @@ export function initAuthPortal(actions = {}) {
       if (mobileDigits.length < 10) {
         throw new Error("Please enter a valid 10-digit mobile number (used as your login password).");
       }
+      const regType = $("reg-stu-type")?.value === "scholarship" ? "scholarship" : "course";
+      const dobVal = $("reg-stu-dob")?.value || "";
+      if (!dobVal) {
+        throw new Error("Please select your complete Date of Birth (Day, Month, and Year).");
+      }
       const regPayload = {
         student_name: $("reg-stu-name").value,
         father_name: $("reg-stu-father").value,
@@ -626,6 +658,12 @@ export function initAuthPortal(actions = {}) {
         roll_no: $("reg-stu-roll").value,
         course: $("reg-stu-course").value,
         batch: $("reg-stu-batch").value,
+        reg_type: regType,
+        dob: dobVal,
+        gender: $("reg-stu-gender")?.value || "",
+        last_qualification: regType === "scholarship" ? ($("reg-stu-qualification")?.value || "") : "",
+        qualification_marks: regType === "scholarship" ? ($("reg-stu-marks")?.value || "") : "",
+        passing_year: regType === "scholarship" ? ($("reg-stu-passing-year")?.value || "") : "",
         password: mobileDigits,
         photo: $("reg-stu-photo").value,
         exam_pin: $("reg-stu-pin").value,
@@ -649,6 +687,8 @@ export function initAuthPortal(actions = {}) {
         throw netErr;
       }
       $("student-register-form").reset();
+      setDobPickerValue("reg-stu-dob", "reg-stu-dob-day", "reg-stu-dob-month", "reg-stu-dob-year", "");
+      setPublicRegType("course");
       $("reg-photo-preview").innerHTML = "?";
       $("reg-photo-name").textContent = "No file selected";
       $("reg-stu-photo").value = "";

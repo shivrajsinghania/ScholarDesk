@@ -8,8 +8,9 @@ import {
   showToast, confirmDialog, openModal, closeModal, debounce, compressImageFile,
   openLightbox, promptAdminCredentials, generateStudentPassword, renderAuditLogsHtml,
   navSeq, studentPhotoCache, renderTableSkeleton, showPhoneRequiredPopup,
+  initDobPicker, setDobPickerValue,
 } from "./utils.js";
-import { getBrandInitials, refreshCourses } from "./branding.js";
+import { getBrandInitials, refreshCourses, fillCourseSelect } from "./branding.js";
 import { emptyStateSvg } from "./illustrations.js";
 import { renderStudentIdCardHtml, getStudentCustomSig } from "./signature.js";
 import { openStudentExportStudio, openQuestionExportStudio } from "./export-studio.js";
@@ -355,11 +356,38 @@ export function computeNextLocalRegNo() {
   return `DT-${String(nxt).padStart(2, "0")}-27`;
 }
 
+function setAdminRegType(type, currentVal = "", preserveIncompatible = false) {
+  const mode = type === "scholarship" ? "scholarship" : "course";
+  const isScholarship = mode === "scholarship";
+  if ($("stu-reg-type")) $("stu-reg-type").value = mode;
+  document.querySelectorAll("[data-stu-type-btn]").forEach((btn) => {
+    const active = btn.dataset.stuTypeBtn === mode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  $("stu-scholarship-fields")?.classList.toggle("hidden", !isScholarship);
+  if ($("stu-course-label")) {
+    $("stu-course-label").textContent = isScholarship ? "Class *" : "Course *";
+  }
+  fillCourseSelect("stu-course", mode, currentVal, preserveIncompatible);
+  ["stu-qualification", "stu-marks", "stu-passing-year"].forEach((id) => {
+    const el = $(id);
+    if (el) el.required = isScholarship;
+  });
+}
+
 export async function openStudentModal(student = null) {
   $("student-form").reset();
   if (!state.courses.length) {
-    refreshCourses().catch(() => {});
+    refreshCourses(true).catch(() => {});
   }
+  const regType = student?.reg_type === "scholarship" ? "scholarship" : "course";
+  setAdminRegType(regType, student ? student.course : "", Boolean(student));
+  setDobPickerValue("stu-dob", "stu-dob-day", "stu-dob-month", "stu-dob-year", student?.dob || "");
+  if ($("stu-gender")) $("stu-gender").value = student?.gender || "";
+  if ($("stu-qualification")) $("stu-qualification").value = student?.last_qualification || "";
+  if ($("stu-marks")) $("stu-marks").value = student?.qualification_marks || "";
+  if ($("stu-passing-year")) $("stu-passing-year").value = student?.passing_year || "";
   $("stu-id").value = student ? student.id : "";
   $("stu-name").value = student ? student.student_name : "";
   $("stu-father").value = student ? student.father_name : "";
@@ -464,6 +492,12 @@ export function initStudents(actions = {}) {
     $("stu-photo-clear").classList.add("hidden");
   });
 
+  initDobPicker("stu-dob", "stu-dob-day", "stu-dob-month", "stu-dob-year");
+  document.querySelectorAll("[data-stu-type-btn]").forEach((btn) => {
+    btn.addEventListener("click", () => setAdminRegType(btn.dataset.stuTypeBtn));
+  });
+  setAdminRegType("course");
+
   $("student-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const id = $("stu-id").value;
@@ -475,6 +509,12 @@ export function initStudents(actions = {}) {
     }
     const pwdVal = digits;
     if ($("stu-password")) $("stu-password").value = pwdVal;
+    const regType = $("stu-reg-type")?.value === "scholarship" ? "scholarship" : "course";
+    const dobVal = $("stu-dob")?.value || "";
+    if (regType === "scholarship" && !dobVal) {
+      showToast("Please select complete Date of Birth (Day, Month, and Year).", "error");
+      return;
+    }
     const submitBtn = $("student-form").querySelector('button[type="submit"]');
     await withButtonLock(submitBtn, "Saving...", async () => {
       setBtnLoading(submitBtn, true, id ? "Updating..." : "Registering...");
@@ -490,6 +530,12 @@ export function initStudents(actions = {}) {
             reg_no: $("stu-reg-no") ? $("stu-reg-no").value : "",
             course: $("stu-course").value,
             batch: $("stu-batch").value,
+            reg_type: regType,
+            dob: dobVal,
+            gender: $("stu-gender")?.value || "",
+            last_qualification: regType === "scholarship" ? ($("stu-qualification")?.value || "") : "",
+            qualification_marks: regType === "scholarship" ? ($("stu-marks")?.value || "") : "",
+            passing_year: regType === "scholarship" ? ($("stu-passing-year")?.value || "") : "",
             photo: $("stu-photo").value,
             password: pwdVal,
           }),
@@ -503,6 +549,12 @@ export function initStudents(actions = {}) {
           reg_no: saved?.reg_no || ($("stu-reg-no") ? $("stu-reg-no").value.trim().toUpperCase() : ""),
           course: $("stu-course").value.trim(),
           batch: $("stu-batch").value.trim(),
+          reg_type: regType,
+          dob: dobVal,
+          gender: $("stu-gender")?.value || "",
+          last_qualification: regType === "scholarship" ? ($("stu-qualification")?.value || "") : "",
+          qualification_marks: regType === "scholarship" ? ($("stu-marks")?.value || "") : "",
+          passing_year: regType === "scholarship" ? ($("stu-passing-year")?.value || "") : "",
           photo: $("stu-photo").value,
           has_password: Boolean(pwdVal),
           admin_password: pwdVal,

@@ -15,35 +15,35 @@
   <link rel="preload" as="image" href="/assets/banner/iso-9001-certified-badge.png" />
   <link rel="preload" as="image" href="/assets/ads/ad-landing-lab.jpg" />
   <link rel="preload" as="image" href="/assets/banner/hardware-cluster.png" />
-  <link rel="modulepreload" href="app.js?v=20261227e" />
+  <link rel="modulepreload" href="app.js?v=20261227l" />
   <link rel="modulepreload" href="js/contracts.js?v=20261227d" />
-  <link rel="modulepreload" href="js/utils.js?v=20261227d" />
-  <link rel="modulepreload" href="js/branding.js?v=20261227d" />
+  <link rel="modulepreload" href="js/utils.js?v=20261227h" />
+  <link rel="modulepreload" href="js/branding.js?v=20261227h" />
   <link rel="modulepreload" href="js/illustrations.js?v=20261227d" />
-  <link rel="modulepreload" href="js/auth-portal.js?v=20261227d" />
+  <link rel="modulepreload" href="js/auth-portal.js?v=20261227j" />
   <link rel="modulepreload" href="js/dashboard.js?v=20261227d" />
-  <link rel="modulepreload" href="js/students.js?v=20261227d" />
-  <link rel="modulepreload" href="js/questions.js?v=20261227d" />
+  <link rel="modulepreload" href="js/students.js?v=20261227j" />
+  <link rel="modulepreload" href="js/questions.js?v=20261227j" />
   <link rel="modulepreload" href="js/exam-runner.js?v=20261227d" />
   <link rel="modulepreload" href="js/results.js?v=20261227d" />
-  <link rel="modulepreload" href="js/cert-print.js?v=20261227d" />
-  <link rel="modulepreload" href="js/settings.js?v=20261227d" />
+  <link rel="modulepreload" href="js/cert-print.js?v=20261227i" />
+  <link rel="modulepreload" href="js/settings.js?v=20261227h" />
   <link rel="modulepreload" href="js/export-studio.js?v=20261227d" />
   <link rel="modulepreload" href="js/cert-template-mithila.js?v=20261227d" />
   <link rel="modulepreload" href="js/i18n.js?v=20261227d" />
-  <link rel="stylesheet" href="css/base.css?v=20261227d" />
-  <link rel="stylesheet" href="css/components.css?v=20261227e" />
-  <link rel="stylesheet" href="css/portal.css?v=20261227d" />
+  <link rel="stylesheet" href="css/base.css?v=20261227h" />
+  <link rel="stylesheet" href="css/components.css?v=20261227k" />
+  <link rel="stylesheet" href="css/portal.css?v=20261227h" />
   <link rel="stylesheet" href="css/exam.css?v=20261227d" />
-  <link rel="stylesheet" href="css/cards-certs.css?v=20261227d" />
-  <link rel="stylesheet" href="mobile.css?v=20261227d" />
+  <link rel="stylesheet" href="css/cards-certs.css?v=20261227m" />
+  <link rel="stylesheet" href="mobile.css?v=20261227l" />
   <link rel="stylesheet" href="css/cert-template-spine.css?v=20261227d" />
   <link rel="stylesheet" href="css/cert-template-mithila.css?v=20261227d" />
   <link rel="stylesheet" href="css/cert-template-boarding.css?v=20261227d" />
   <link rel="stylesheet" href="css/cert-template-diploma.css?v=20261227d" />
   <link rel="stylesheet" href="css/cert-template-growth.css?v=20261227d" />
   <link rel="stylesheet" href="css/cert-template-blacktie.css?v=20261227d" />
-  <link rel="stylesheet" href="css/print.css?v=20261227d" />
+  <link rel="stylesheet" href="css/print.css?v=20261227l" />
 </head>
 <body>
   <div id="top-loading-bar" class="top-loading-bar" aria-hidden="true" style="display:none!important"></div>
@@ -472,7 +472,7 @@
                 <label for="ai-count" id="ai-count-label">Questions (1–30)</label>
                 <button id="btn-ai-auto-count" type="button" class="btn btn-sm btn-secondary hidden" title="Automatically extract every question from the uploaded file">Auto (All)</button>
               </div>
-              <input id="ai-count" type="number" min="1" max="30" value="10" />
+              <input id="ai-count" type="number" min="1" max="30" value="15" />
             </div>
             <div class="form-group">
               <label for="ai-difficulty">Difficulty</label>
@@ -490,6 +490,8 @@
             <label for="ai-language">Question Language</label>
             <select id="ai-language">
               <option value="en" selected>English</option>
+              <option value="hi">Hindi (हिन्दी)</option>
+              <option value="bilingual">Bilingual (English + Hindi)</option>
             </select>
           </div>
           <div class="form-group hidden" id="ai-extract-box">
@@ -509,7 +511,7 @@
             <label for="ai-prompt" id="ai-prompt-label">Topic or Instructions</label>
             <span class="muted small" id="ai-prompt-hint">Auto-structured into a curriculum-grade prompt for the selected subject</span>
           </div>
-          <textarea id="ai-prompt" class="ai-prompt-textarea" rows="3" placeholder="e.g. Beginner to advanced MCQs on formulas, shortcuts, and practical scenarios (or leave blank for full syllabus coverage)"></textarea>
+          <textarea id="ai-prompt" class="ai-prompt-textarea" rows="3" placeholder="e.g. Specific topic, or simply type 'go' / leave blank to auto-generate smart syllabus MCQs"></textarea>
         </div>
 
         <div class="actions-between">
@@ -767,6 +769,11 @@
 
           <!-- Student Self-Registration Form -->
           <form id="student-register-form" class="stack-md hidden" action="javascript:void(0)">
+            <div class="reg-type-toggle" role="radiogroup" aria-label="Registration Type">
+              <input id="reg-stu-type" type="hidden" value="course" />
+              <button type="button" class="reg-type-btn active" data-reg-type-btn="course" aria-pressed="true">Course</button>
+              <button type="button" class="reg-type-btn" data-reg-type-btn="scholarship" aria-pressed="false">Scholarship</button>
+            </div>
             <div class="form-grid-2">
               <div class="form-group">
                 <label for="reg-stu-name">Full Name *</label>
@@ -789,12 +796,44 @@
                 <input id="reg-stu-roll" type="text" placeholder="Coaching reg no (optional)" />
               </div>
               <div class="form-group">
-                <label for="reg-stu-course">Course / Class *</label>
+                <label id="reg-stu-course-label" for="reg-stu-course">Course *</label>
                 <select id="reg-stu-course" required></select>
               </div>
-              <div class="form-group" style="grid-column: 1 / -1;">
+              <div class="form-group">
                 <label for="reg-stu-batch">Batch (Optional)</label>
                 <input id="reg-stu-batch" type="text" placeholder="e.g. Morning 9 AM" />
+              </div>
+              <div class="form-group">
+                <label for="reg-stu-gender">Gender *</label>
+                <select id="reg-stu-gender" required>
+                  <option value="">Select Gender</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="form-group" style="grid-column: 1 / -1;">
+                <label for="reg-stu-dob-day">Date of Birth *</label>
+                <input id="reg-stu-dob" type="hidden" />
+                <div class="dob-picker-row">
+                  <select id="reg-stu-dob-day" aria-label="Birth Day" required></select>
+                  <select id="reg-stu-dob-month" aria-label="Birth Month" required></select>
+                  <select id="reg-stu-dob-year" aria-label="Birth Year" required></select>
+                </div>
+              </div>
+              <div id="reg-scholarship-fields" class="form-grid-2 hidden" style="grid-column: 1 / -1;">
+                <div class="form-group">
+                  <label for="reg-stu-qualification">Last Qualification *</label>
+                  <input id="reg-stu-qualification" type="text" placeholder="e.g. 10th, 12th, Graduation" />
+                </div>
+                <div class="form-group">
+                  <label for="reg-stu-marks">Marks / Percentage *</label>
+                  <input id="reg-stu-marks" type="text" placeholder="e.g. 85% or 425/500" />
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1;">
+                  <label for="reg-stu-passing-year">Passing Year *</label>
+                  <input id="reg-stu-passing-year" type="number" min="1990" max="2035" placeholder="e.g. 2026" />
+                </div>
               </div>
             </div>
             <div class="form-group">
@@ -1644,9 +1683,15 @@
         <!-- ===== EXAM SETTINGS ===== -->
         <section id="view-settings" class="view">
           <div class="settings-shell">
+            <nav class="settings-subnav" aria-label="Settings Sections">
+              <button type="button" class="settings-subnav-btn active" data-settings-tab="branding">01 Branding &amp; Identity</button>
+              <button type="button" class="settings-subnav-btn" data-settings-tab="rules">02 Exam Rules &amp; Certs</button>
+              <button type="button" class="settings-subnav-btn" data-settings-tab="courses">03 Courses &amp; Classes</button>
+              <button type="button" class="settings-subnav-btn" data-settings-tab="security">04 Security &amp; Backup</button>
+            </nav>
             <form id="settings-form" class="stack-md">
               <!-- Section 1: Institute Identity & Branding -->
-              <div class="card settings-section-card">
+              <div class="card settings-section-card" data-settings-panel="branding">
                 <div class="card-header">
                   <div>
                     <span class="settings-step-tag">01</span>
@@ -1690,7 +1735,7 @@
               </div>
 
               <!-- Section 2: Exam Rules, Proctoring & Certificates -->
-              <div class="card settings-section-card">
+              <div class="card settings-section-card hidden" data-settings-panel="rules">
                 <div class="card-header">
                   <div>
                     <span class="settings-step-tag">02</span>
@@ -1755,25 +1800,29 @@
               </div>
 
               <!-- Section 3: Courses & Classes -->
-              <div class="card settings-section-card">
+              <div class="card settings-section-card hidden" data-settings-panel="courses">
                 <div class="card-header">
                   <div>
                     <span class="settings-step-tag">03</span>
                     <h3>Institute Courses &amp; Classes</h3>
                   </div>
-                  <span class="muted small">Shown on login showcase and student registration dropdowns</span>
+                  <span class="muted small">Filtered automatically by Course vs Scholarship registration</span>
                 </div>
                 <div class="stack-sm">
                   <div class="api-key-input-row">
-                    <input id="set-new-course" type="text" placeholder="e.g. Class 10, B.Sc, ADCA, JEE Foundation" />
-                    <button id="btn-add-course" type="button" class="btn btn-sm btn-secondary">+ Add Course / Class</button>
+                    <select id="set-new-course-type" class="course-type-select" aria-label="Course or Class Type">
+                      <option value="course">Course</option>
+                      <option value="class">Class (Scholarship)</option>
+                    </select>
+                    <input id="set-new-course" type="text" placeholder="e.g. ADCA, DCA or Class 10, Class 12" />
+                    <button id="btn-add-course" type="button" class="btn btn-sm btn-secondary">+ Add</button>
                   </div>
-                  <div id="settings-courses-list" class="course-chips"></div>
+                  <div id="settings-courses-list" class="courses-grouped-list"></div>
                 </div>
               </div>
 
               <!-- Section 4: Security & Backup -->
-              <div class="card settings-section-card">
+              <div class="card settings-section-card hidden" data-settings-panel="security">
                 <div class="card-header">
                   <div>
                     <span class="settings-step-tag">04</span>
@@ -1789,9 +1838,13 @@
 
                   <div class="actions-between settings-save-bar">
                     <button id="btn-backup-db" type="button" class="btn btn-secondary">Download Database Backup (.db)</button>
-                    <button type="submit" class="btn btn-primary">Save Settings</button>
                   </div>
                 </div>
+              </div>
+
+              <div class="settings-save-footer">
+                <span class="muted small">Changes to Branding, Exam Rules, and Password are saved together.</span>
+                <button type="submit" class="btn btn-primary">Save Settings</button>
               </div>
             </form>
           </div>
@@ -1881,6 +1934,11 @@
       </div>
       <form id="student-form" class="stack-md">
         <input id="stu-id" type="hidden" />
+        <div class="reg-type-toggle" role="radiogroup" aria-label="Registration Type">
+          <input id="stu-reg-type" type="hidden" value="course" />
+          <button type="button" class="reg-type-btn active" data-stu-type-btn="course" aria-pressed="true">Course</button>
+          <button type="button" class="reg-type-btn" data-stu-type-btn="scholarship" aria-pressed="false">Scholarship</button>
+        </div>
         <div class="form-grid-2">
           <div class="form-group">
             <label for="stu-name">Student Name *</label>
@@ -1903,12 +1961,44 @@
             <input id="stu-roll" type="text" placeholder="Coaching reg no (optional)" />
           </div>
           <div class="form-group">
-            <label for="stu-course">Course / Class *</label>
+            <label id="stu-course-label" for="stu-course">Course *</label>
             <select id="stu-course" required></select>
           </div>
-          <div class="form-group" style="grid-column: 1 / -1;">
+          <div class="form-group">
             <label for="stu-batch">Batch (Optional)</label>
             <input id="stu-batch" type="text" placeholder="e.g. Morning 9 AM" />
+          </div>
+          <div class="form-group">
+            <label for="stu-gender">Gender</label>
+            <select id="stu-gender">
+              <option value="">Select Gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label for="stu-dob-day">Date of Birth</label>
+            <input id="stu-dob" type="hidden" />
+            <div class="dob-picker-row">
+              <select id="stu-dob-day" aria-label="Birth Day"></select>
+              <select id="stu-dob-month" aria-label="Birth Month"></select>
+              <select id="stu-dob-year" aria-label="Birth Year"></select>
+            </div>
+          </div>
+          <div id="stu-scholarship-fields" class="form-grid-2 hidden" style="grid-column: 1 / -1;">
+            <div class="form-group">
+              <label for="stu-qualification">Last Qualification *</label>
+              <input id="stu-qualification" type="text" placeholder="e.g. 10th, 12th, Graduation" />
+            </div>
+            <div class="form-group">
+              <label for="stu-marks">Marks / Percentage *</label>
+              <input id="stu-marks" type="text" placeholder="e.g. 85% or 425/500" />
+            </div>
+            <div class="form-group" style="grid-column: 1 / -1;">
+              <label for="stu-passing-year">Passing Year *</label>
+              <input id="stu-passing-year" type="number" min="1990" max="2035" placeholder="e.g. 2026" />
+            </div>
           </div>
         </div>
         <div class="form-group">
@@ -2141,6 +2231,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261227e" type="module"></script>
+  <script src="app.js?v=20261227l" type="module"></script>
 </body>
 </html>
