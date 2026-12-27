@@ -428,7 +428,7 @@ def init_db():
         conn = get_db()
         try:
             try:
-                if conn.execute("SELECT 1 FROM settings WHERE key = 'schema_v' AND value = '8' LIMIT 1").fetchone():
+                if conn.execute("SELECT 1 FROM settings WHERE key = 'schema_v' AND value = '9' LIMIT 1").fetchone():
                     if IS_POSTGRES:
                         _PG_INIT_DONE = True
                     return
@@ -702,7 +702,24 @@ def init_db():
             cur.execute("DELETE FROM settings WHERE key = 'dev_master_password_hash'")
             cur.execute("UPDATE admin SET password_plain = ''")
             cur.execute("UPDATE students SET password_plain = ''")
-            cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("schema_v", "8"))
+            # Purge any orphaned results/attempts/audit logs left behind by previously deleted students
+            cur.execute("""
+                DELETE FROM results
+                WHERE COALESCE(TRIM(roll_no), '') = ''
+                   OR (
+                       TRIM(roll_no) NOT IN (SELECT TRIM(reg_no) FROM students WHERE reg_no IS NOT NULL AND TRIM(reg_no) != '')
+                       AND TRIM(roll_no) NOT IN (SELECT TRIM(roll_no) FROM students WHERE roll_no IS NOT NULL AND TRIM(roll_no) != '')
+                   )
+            """)
+            cur.execute("""
+                DELETE FROM exam_attempts
+                WHERE TRIM(COALESCE(roll_no, '')) != ''
+                  AND TRIM(roll_no) NOT IN (SELECT TRIM(reg_no) FROM students WHERE reg_no IS NOT NULL AND TRIM(reg_no) != '')
+                  AND TRIM(roll_no) NOT IN (SELECT TRIM(roll_no) FROM students WHERE roll_no IS NOT NULL AND TRIM(roll_no) != '')
+            """)
+            cur.execute("DELETE FROM student_audit_logs WHERE student_id NOT IN (SELECT id FROM students)")
+
+            cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("schema_v", "9"))
 
             conn.commit()
             if IS_POSTGRES:

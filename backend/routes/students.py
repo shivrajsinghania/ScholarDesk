@@ -18,6 +18,37 @@ from backend.routes.helpers import (
 )
 
 
+def _delete_students_cascade(cur, student_ids):
+    """Remove students along with their results, certificates, exam attempts, audit logs, and sessions."""
+    if not student_ids:
+        return 0
+    placeholders = ",".join("?" for _ in student_ids)
+    rows = cur.execute(
+        f"SELECT id, reg_no, roll_no FROM students WHERE id IN ({placeholders})",
+        student_ids,
+    ).fetchall()
+    result_keys = []
+    for r in rows:
+        for k in _student_result_keys(dict(r)):
+            if k and k not in result_keys:
+                result_keys.append(k)
+    if result_keys:
+        r_ph = ",".join("?" for _ in result_keys)
+        cur.execute(f"DELETE FROM results WHERE TRIM(roll_no) IN ({r_ph})", result_keys)
+        cur.execute(f"DELETE FROM exam_attempts WHERE TRIM(roll_no) IN ({r_ph})", result_keys)
+    cur.execute(f"DELETE FROM student_audit_logs WHERE student_id IN ({placeholders})", student_ids)
+    id_set = {int(x) for x in student_ids}
+    for srow in cur.execute("SELECT token, user_json FROM sessions WHERE role = 'student'").fetchall():
+        try:
+            uid = int(json.loads(srow["user_json"] or "{}").get("id") or 0)
+        except Exception:
+            uid = 0
+        if uid in id_set:
+            cur.execute("DELETE FROM sessions WHERE token = ?", (srow["token"],))
+    cur.execute(f"DELETE FROM students WHERE id IN ({placeholders})", student_ids)
+    return cur.rowcount if cur.rowcount is not None and cur.rowcount >= 0 else len(rows)
+
+
 def handle_get(handler, path, query, conn, cur):
     if path == "/api/student/profile":
         sess = handler._require_role(conn, "student")
@@ -300,9 +331,7 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
         if not valid_ids:
             handler._send_json(400, {"error": "No valid student IDs provided."})
             return True
-        placeholders = ",".join("?" for _ in valid_ids)
-        cur.execute(f"DELETE FROM students WHERE id IN ({placeholders})", valid_ids)
-        deleted_count = cur.rowcount if cur.rowcount is not None and cur.rowcount >= 0 else len(valid_ids)
+        deleted_count = _delete_students_cascade(cur, valid_ids)
         db.log_activity(cur, "admin", sess["user"].get("username", "admin"), "ADMIN_BULK_DELETE", "/api/students/bulk-delete", f"Deleted {deleted_count} student(s)", client_ip)
         conn.commit()
         handler._send_json(200, {"ok": True, "deleted": deleted_count, "ids": valid_ids})
@@ -402,7 +431,7 @@ def handle_delete(handler, path, query, conn, cur, client_ip):
         if sid is None:
             handler._send_json(400, {"error": "Invalid student ID"})
             return True
-        cur.execute("DELETE FROM students WHERE id = ?", (sid,))
+        _delete_students_cascade(cur, [sid])
         conn.commit()
         handler._send_json(200, {"ok": True})
         return True

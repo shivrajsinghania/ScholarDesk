@@ -233,24 +233,28 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
   const fullCenter = split.sub ? `${split.main} ${split.sub}` : split.main;
   const formatDob = (iso) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "").trim());
-    if (!m) return String(iso || "").trim();
+    if (!m) return String(iso || "").trim().toUpperCase();
     const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
     return `${m[3]}-${months[Number(m[2]) - 1] || m[2]}-${m[1]}`;
   };
+  const up = (v) => String(v || "").trim().toUpperCase();
   const dobText = formatDob(student.dob);
-  const genderText = String(student.gender || "").trim();
+  const genderText = up(student.gender);
   const detailRows = [
-    { label: "Reg. No. 1", value: student.reg_no, cls: "highlight-reg" },
-    { label: "Reg. No. 2", value: student.roll_no, cls: "highlight" },
-    { label: "Student Name", value: student.student_name },
-    { label: "Father's Name", value: student.father_name },
-    { label: isScholarship ? "Class" : "Course", value: courseText },
+    { label: "Reg. No. 1", value: up(student.reg_no), cls: "highlight-reg" },
+    { label: "Reg. No. 2", value: up(student.roll_no), cls: "highlight" },
+    { label: "Student Name", value: up(student.student_name) },
+    { label: "Father's Name", value: up(student.father_name) },
+    { label: isScholarship ? "Class" : "Course", value: up(courseText) },
     ...(dobText && genderText
       ? [{ split: true, dob: dobText, gender: genderText }]
       : [{ label: dobText ? "Date of Birth" : "Gender", value: dobText || genderText }]),
-    { label: "Mobile No.", value: student.mobile },
-    { label: "Exam Center", value: fullCenter },
-  ].filter((row) => row.split || String(row.value || "").trim() !== "");
+    { label: "Mobile No.", value: up(student.mobile) },
+    { label: "Exam Center", value: up(fullCenter) },
+  ].filter((row) => row.split || row.value !== "");
+  const subbarText = isScholarship
+    ? `SCHOLARSHIP TEST ${sessionYear}`
+    : `STUDENT IDENTITY CARD • SESSION ${sessionYear}`;
 
   return `
     <div class="idcard-controls-bar no-print">
@@ -309,9 +313,8 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
             </div>
           </div>
 
-          <div class="idcard-subbar">
-            <span>OFFICIAL STUDENT IDENTITY CARD</span>
-            <span>SESSION ${sessionYear}</span>
+          <div class="idcard-subbar is-centered">
+            <span>${escapeHtml(subbarText)}</span>
           </div>
 
           <div class="idcard-body">
@@ -345,7 +348,7 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
                 <div class="idcard-sign-line"></div>
                 <span class="idcard-sign-label">${escapeHtml(signLabel)}</span>
               </div>
-              <div class="idcard-issue-tag">Issued: ${escapeHtml(issueDate)}</div>
+              <div class="idcard-issue-tag">ISSUED: ${escapeHtml(issueDate)}</div>
             </div>
           </div>
 

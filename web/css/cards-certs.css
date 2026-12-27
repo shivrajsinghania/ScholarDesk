@@ -907,13 +907,14 @@
 .idcard-subbar {
   background: linear-gradient(90deg, #0b245e 0%, #0f766e 50%, #0b245e 100%);
   color: #ffffff;
-  padding: 0.2rem 0.78rem;
+  padding: 0.22rem 0.78rem;
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
-  font-size: 0.71rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  text-align: center;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
   flex-shrink: 0;
 }
 
@@ -1455,9 +1456,24 @@
 }
 
 /* Scholarship ID Card Back — Exam Instructions Panel */
-.dtb-variant-scholarship-back .dtb-header.no-iso {
-  padding: 1.5% 3%;
+.dtb-variant-scholarship-back .dtb-header {
+  padding: 1.5% 2.6% 0;
   height: 24%;
+}
+.dtb-variant-scholarship-back .dtb-logo-badge,
+.dtb-scholarship-badge {
+  width: 13.8%;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dtb-scholarship-badge svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 0.5cqi 1.2cqi rgba(6, 29, 64, 0.22));
 }
 .dtb-variant-scholarship-back .dtb-title {
   font-size: 6.2cqi;
@@ -1500,13 +1516,27 @@
 .dtb-instructions-head {
   position: relative;
   z-index: 1;
-  font-size: 2.85cqi;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28cqi;
+  text-align: center;
+  border-bottom: 0.28cqi solid #dbeafe;
+  padding-bottom: 0.5cqi;
+}
+.dtb-instructions-title {
+  font-size: 2.75cqi;
   font-weight: 900;
   letter-spacing: 0.08em;
   color: #0b245e;
-  text-align: center;
-  border-bottom: 0.28cqi solid #dbeafe;
-  padding-bottom: 0.55cqi;
+  line-height: 1.05;
+}
+.dtb-instructions-sub {
+  font-size: 2.1cqi;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #1d4ed8;
+  line-height: 1.05;
 }
 .dtb-instructions-list {
   position: relative;
@@ -1515,11 +1545,11 @@
   padding-left: 3.6cqi;
   display: flex;
   flex-direction: column;
-  gap: 1.35cqi;
+  gap: 1.08cqi;
   color: #0f172a;
-  font-size: 2.45cqi;
+  font-size: 2.38cqi;
   font-weight: 700;
-  line-height: 1.32;
+  line-height: 1.28;
 }
 .dtb-instructions-list li::marker {
   color: #1d4ed8;

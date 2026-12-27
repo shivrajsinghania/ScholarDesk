@@ -644,6 +644,12 @@ export function initStudents(actions = {}) {
             skipCacheInvalidate: true,
           });
           const idSet = new Set(ids);
+          const removedKeys = new Set();
+          state.students.forEach((s) => {
+            if (!idSet.has(Number(s.id))) return;
+            if (s.reg_no) removedKeys.add(String(s.reg_no).trim());
+            if (s.roll_no) removedKeys.add(String(s.roll_no).trim());
+          });
           _studentsMutationSeq++;
           state.students = state.students.filter((s) => !idSet.has(Number(s.id)));
           ids.forEach((id) => {
@@ -653,6 +659,10 @@ export function initStudents(actions = {}) {
           setCachedApi("/api/students?include_photos=0", state.students);
           invalidateApiCache("/api/students?compact=1");
           invalidateApiCache("/api/dashboard");
+          invalidateApiCache("/api/results");
+          if (Array.isArray(state.results) && removedKeys.size) {
+            state.results = state.results.filter((r) => !removedKeys.has(String(r.roll_no || "").trim()));
+          }
           if (state.examStudents) {
             state.examStudents = state.examStudents.filter((s) => !idSet.has(Number(s.id)));
           }
@@ -706,12 +716,18 @@ export function initStudents(actions = {}) {
           skipCacheInvalidate: true,
         });
         _studentsMutationSeq++;
+        const delStu = state.students.find((s) => Number(s.id) === delId);
+        const delKeys = new Set([delStu?.reg_no, delStu?.roll_no].map((v) => String(v || "").trim()).filter(Boolean));
         state.students = state.students.filter((s) => Number(s.id) !== delId);
         _studentPhotoCache.delete(delId);
         _selectedStudentIds.delete(delId);
         setCachedApi("/api/students?include_photos=0", state.students);
         invalidateApiCache("/api/students?compact=1");
         invalidateApiCache("/api/dashboard");
+        invalidateApiCache("/api/results");
+        if (Array.isArray(state.results) && delKeys.size) {
+          state.results = state.results.filter((r) => !delKeys.has(String(r.roll_no || "").trim()));
+        }
         if (state.examStudents) {
           state.examStudents = state.examStudents.filter((s) => Number(s.id) !== delId);
         }

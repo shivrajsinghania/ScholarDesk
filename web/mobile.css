@@ -787,13 +787,19 @@
     gap: 0.65cqi;
   }
   .dtb-variant-scholarship-back .dtb-instructions-head {
-    font-size: 2.65cqi;
-    padding-bottom: 0.45cqi;
+    gap: 0.22cqi;
+    padding-bottom: 0.4cqi;
+  }
+  .dtb-variant-scholarship-back .dtb-instructions-title {
+    font-size: 2.55cqi;
+  }
+  .dtb-variant-scholarship-back .dtb-instructions-sub {
+    font-size: 1.95cqi;
   }
   .dtb-variant-scholarship-back .dtb-instructions-list {
-    font-size: 2.28cqi;
-    line-height: 1.28;
-    gap: 0.95cqi;
+    font-size: 2.18cqi;
+    line-height: 1.25;
+    gap: 0.78cqi;
   }
   .idcard-controls-bar {
     padding: 0.5rem !important;

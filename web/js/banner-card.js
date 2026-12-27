@@ -210,6 +210,19 @@ export function renderDigitalTechBannerHtml(config = {}, opts = {}) {
   `;
 }
 
+const SCHOLARSHIP_BADGE_SVG = `
+  <svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Scholarship Test Badge">
+    <circle cx="48" cy="48" r="44" fill="#ffffff" stroke="#f59e0b" stroke-width="3.5"/>
+    <circle cx="48" cy="48" r="38" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="4 2.5"/>
+    <path d="M48 21L24 32L48 43L72 32L48 21Z" fill="#1d4ed8" stroke="#0b245e" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M33 38V49C33 53.5 39.7 57 48 57C56.3 57 63 53.5 63 49V38" fill="#2563eb" stroke="#0b245e" stroke-width="1.5"/>
+    <path d="M68 34V47" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="68" cy="48.5" r="2.6" fill="#f59e0b"/>
+    <rect x="20" y="60" width="56" height="15" rx="7.5" fill="#0b245e" stroke="#facc15" stroke-width="1.5"/>
+    <text x="48" y="70.2" text-anchor="middle" font-size="8.2" font-weight="900" fill="#fde047" letter-spacing="0.45">SCHOLARSHIP</text>
+  </svg>
+`;
+
 const SCHOLARSHIP_INSTRUCTIONS = [
   "This exam has 100 MCQ questions for 100 marks, with no negative marking.",
   "The syllabus is under matric, covering Science, SST, Math, and GK.",
@@ -228,11 +241,12 @@ export function renderIdCardBackHtml(student = {}, branding = {}, config = {}) {
 
   if (student?.reg_type === "scholarship") {
     const sub = split.sub || "COMPUTER TRAINING CENTRE";
+    const sessionYear = Math.max(2027, new Date().getFullYear());
     return `
       <div class="dtb-banner dtb-variant-idcard-back dtb-variant-scholarship-back" role="img" aria-label="${escapeHtml(title)} Scholarship Exam Instructions">
         <div class="dtb-layer-bg">${BANNER_BG_SVG}</div>
 
-        <div class="dtb-header no-iso">
+        <div class="dtb-header">
           <div class="dtb-logo-badge">
             <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(title)} Logo" decoding="async" />
           </div>
@@ -240,11 +254,17 @@ export function renderIdCardBackHtml(student = {}, branding = {}, config = {}) {
             <h2 class="dtb-title">${escapeHtml(title)}</h2>
             <div class="dtb-subtitle">${escapeHtml(sub)}</div>
           </div>
+          <div class="dtb-scholarship-badge">
+            ${SCHOLARSHIP_BADGE_SVG}
+          </div>
         </div>
 
         <div class="dtb-instructions-panel">
           <img src="${escapeHtml(logoSrc)}" alt="" class="dtb-instructions-watermark" aria-hidden="true" decoding="async" />
-          <div class="dtb-instructions-head">EXAM INSTRUCTIONS</div>
+          <div class="dtb-instructions-head">
+            <div class="dtb-instructions-title">SCHOLARSHIP TEST ${sessionYear}</div>
+            <div class="dtb-instructions-sub">IMPORTANT INSTRUCTION</div>
+          </div>
           <ol class="dtb-instructions-list">
             ${SCHOLARSHIP_INSTRUCTIONS.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}
           </ol>

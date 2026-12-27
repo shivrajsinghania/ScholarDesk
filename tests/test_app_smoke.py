@@ -491,3 +491,61 @@ def test_course_student_dob_gender_and_smart_ai_prompt(app_handler, admin_token)
     assert "EXACTLY 15" in sys_p
     assert "Autonomous Syllabus Mode" in usr_p
     assert "Devanagari" in usr_p
+
+
+def test_student_delete_cascades_results_and_certificates(app_handler, admin_token):
+    # Create a question, register a student, submit an exam, then delete student -> results must be gone too
+    _call_handler(
+        app_handler,
+        "POST",
+        "/api/questions",
+        {
+            "subject": "CascadeSubj",
+            "question": "2+2=?",
+            "option_a": "3",
+            "option_b": "4",
+            "option_c": "5",
+            "option_d": "6",
+            "correct_answer": "Option B",
+            "marks": 1,
+        },
+        token=admin_token,
+    )
+    st, stu_res = _call_handler(
+        app_handler,
+        "POST",
+        "/api/student-register",
+        {
+            "student_name": "Cascade Kid",
+            "father_name": "Cascade Dad",
+            "mobile": "9876501234",
+            "course": "ADCA",
+            "dob": "2007-04-12",
+            "gender": "Male",
+        },
+    )
+    assert st == 201
+    stu_id = stu_res["student"]["id"]
+    stu_reg = stu_res["student"]["reg_no"]
+    stu_tok = stu_res["token"]
+
+    st, q_res = _call_handler(app_handler, "GET", "/api/exam/questions?subject=CascadeSubj&issue=1", token=stu_tok)
+    assert st == 200 and len(q_res["questions"]) == 1
+    qid = str(q_res["questions"][0]["id"])
+    st, sub_res = _call_handler(
+        app_handler,
+        "POST",
+        "/api/exam/submit",
+        {"subject": "CascadeSubj", "answers": {qid: "B"}, "attempt_id": q_res["attempt_id"]},
+        token=stu_tok,
+    )
+    assert st in (200, 201)
+
+    st, all_res = _call_handler(app_handler, "GET", "/api/results", token=admin_token)
+    assert any(r["roll_no"] == stu_reg for r in all_res)
+
+    st, _ = _call_handler(app_handler, "DELETE", f"/api/students/{stu_id}", token=admin_token)
+    assert st == 200
+
+    st, after_res = _call_handler(app_handler, "GET", "/api/results", token=admin_token)
+    assert not any(r["roll_no"] == stu_reg for r in after_res)
