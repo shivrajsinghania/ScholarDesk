@@ -713,10 +713,11 @@
     gap: 0.5cqi !important;
   }
   .idcard-label {
-    font-size: 1.72cqi !important;
-    padding: 0.14cqi 0.45cqi !important;
+    font-size: 1.62cqi !important;
+    padding: 0.14cqi 0.4cqi !important;
     border-left-width: 0.5cqi !important;
     border-radius: 0.6cqi !important;
+    text-transform: uppercase !important;
     white-space: nowrap !important;
   }
   .idcard-val {

@@ -948,7 +948,9 @@
   font-weight: 800;
   padding: 0.1rem 0.34rem;
   border-radius: 4px;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
 .idcard-val {
@@ -1003,7 +1005,7 @@
 .idcard-sign-box.has-sign .idcard-sign-img { height: 42px; transform: scale(1.16); }
 .idcard-sign-placeholder { height: 18px; display: grid; place-items: center; font-size: 0.68rem; font-weight: 600; color: #475569; font-style: italic; }
 .idcard-sign-line { border-top: 1.4px solid #0f2354; margin: 2px 0 1px; }
-.idcard-sign-label { display: block; font-size: 0.67rem; line-height: 1.08; font-weight: 800; color: #0b1f3f; white-space: nowrap; }
+.idcard-sign-label { display: block; font-size: 0.64rem; line-height: 1.08; font-weight: 800; color: #0b1f3f; text-transform: uppercase; white-space: nowrap; }
 .idcard-issue-tag {
   width: 100%;
   text-align: center;

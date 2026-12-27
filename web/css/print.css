@@ -221,7 +221,7 @@
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-field { grid-template-columns: 16.8mm minmax(0, 1fr) !important; gap: 0.62mm !important; font-size: 5.3pt !important; line-height: 1.08 !important; padding: 0.16mm 0.55mm 0.16mm 0.2mm !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-field.idcard-field-split { display: grid !important; grid-template-columns: 16.8mm minmax(0, 1fr) auto !important; gap: 0.62mm !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-gender-group { gap: 0.45mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-label { font-size: 4.95pt !important; padding: 0.18mm 0.52mm !important; white-space: nowrap !important; border-left-width: 0.55mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-label { font-size: 4.65pt !important; padding: 0.18mm 0.45mm !important; white-space: nowrap !important; border-left-width: 0.55mm !important; text-transform: uppercase !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-val { font-size: 5.3pt !important; white-space: nowrap !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-photo-frame { width: 14.4mm !important; height: 14.4mm !important; border-width: 0.42mm !important; border-radius: 1.3mm !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-right-col { gap: 0.28mm !important; justify-content: space-between !important; padding: 0.12mm 0 !important; }
