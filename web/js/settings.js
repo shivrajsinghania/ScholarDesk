@@ -3,12 +3,12 @@
  * @typedef {import("./contracts.js").StudentRecord} StudentRecord
  */
 import {
-  state, $, escapeHtml, copyToClipboard, api, fetchSWR, invalidateApiCache,
-  withButtonLock, downloadWithAuth, showToast, confirmDialog, openModal, closeModal,
+  state, $, escapeHtml, copyToClipboard, api, fetchSWR, setCachedApi, invalidateApiCache,
+  withButtonLock, setBtnLoading, downloadWithAuth, showToast, confirmDialog, openModal, closeModal,
   compressImageFile, promptAdminCredentials, navSeq,
 } from "./utils.js";
 import {
-  DEFAULT_LOGO_URL, getEffectiveLogoUrl, applyLogoBranding, applyGlobalBranding, refreshCourses,
+  DEFAULT_LOGO_URL, getEffectiveLogoUrl, applyLogoBranding, applyGlobalBranding, refreshCourses, renderCoursesList,
 } from "./branding.js";
 import {
   prepareSignatureCanvas, processSignatureCanvas,
@@ -277,28 +277,49 @@ export function initSettings(actions = {}) {
   });
   $("btn-backup-db").addEventListener("click", () => downloadWithAuth("/api/backup", "exam_backup.db"));
 
-  $("btn-add-course").addEventListener("click", async () => {
-    const name = $("set-new-course").value.trim();
-    if (!name) { showToast("Enter a course or class name first.", "error"); return; }
+  const addCourseFromInput = async () => {
+    const input = $("set-new-course");
+    const addBtn = $("btn-add-course");
+    const name = (input?.value || "").trim();
+    if (!name) { showToast("Enter a course or class name first.", "error"); input?.focus(); return; }
+    if (addBtn?.disabled) return;
+    setBtnLoading(addBtn, true, "Adding...");
     try {
-      await api("/api/courses", { method: "POST", invalidatePrefix: ["/api/courses", "/api/dashboard"], body: JSON.stringify({ name }) });
-      $("set-new-course").value = "";
+      await api("/api/courses", { method: "POST", skipCacheInvalidate: true, body: JSON.stringify({ name }) });
+      if (input) input.value = "";
+      const next = [...new Set([...(state.courses || []), name])].sort((a, b) => a.localeCompare(b));
+      setCachedApi("/api/courses", { courses: next });
+      invalidateApiCache("/api/dashboard");
+      renderCoursesList(next);
       showToast(`Course "${name}" added!`, "success");
-      await refreshCourses(true);
     } catch (err) {
       showToast(err.message, "error");
+    } finally {
+      setBtnLoading(addBtn, false);
+      input?.focus();
+    }
+  };
+
+  $("btn-add-course")?.addEventListener("click", addCourseFromInput);
+  $("set-new-course")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addCourseFromInput();
     }
   });
 
-  $("settings-courses-list").addEventListener("click", async (e) => {
+  $("settings-courses-list")?.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-del-course]");
     if (!btn) return;
     const name = btn.dataset.delCourse;
     if (!(await confirmDialog("Remove Course / Class", `Remove "${name}" from selectable courses? Existing student records will keep their text.`))) return;
     try {
-      await api(`/api/courses?name=${encodeURIComponent(name)}`, { method: "DELETE", invalidatePrefix: ["/api/courses", "/api/dashboard"] });
+      await api(`/api/courses?name=${encodeURIComponent(name)}`, { method: "DELETE", skipCacheInvalidate: true });
+      const next = (state.courses || []).filter((c) => c !== name);
+      setCachedApi("/api/courses", { courses: next });
+      invalidateApiCache("/api/dashboard");
+      renderCoursesList(next);
       showToast(`Course "${name}" removed.`, "info");
-      await refreshCourses();
     } catch (err) {
       showToast(err.message, "error");
     }

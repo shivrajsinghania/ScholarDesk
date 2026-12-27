@@ -4,7 +4,7 @@
  */
 import {
   state, $, escapeHtml, copyToClipboard, api, getCachedApi, setCachedApi,
-  fetchSWR, invalidateApiCache, withButtonLock, downloadWithAuth,
+  fetchSWR, invalidateApiCache, withButtonLock, setBtnLoading, downloadWithAuth,
   showToast, confirmDialog, openModal, closeModal, debounce, compressImageFile,
   openLightbox, promptAdminCredentials, generateStudentPassword, renderAuditLogsHtml,
   navSeq, studentPhotoCache, renderTableSkeleton, showPhoneRequiredPopup,
@@ -477,6 +477,7 @@ export function initStudents(actions = {}) {
     if ($("stu-password")) $("stu-password").value = pwdVal;
     const submitBtn = $("student-form").querySelector('button[type="submit"]');
     await withButtonLock(submitBtn, "Saving...", async () => {
+      setBtnLoading(submitBtn, true, id ? "Updating..." : "Registering...");
       try {
         const saved = await api(id ? `/api/students/${id}` : "/api/students", {
           method: id ? "PUT" : "POST",
@@ -533,6 +534,8 @@ export function initStudents(actions = {}) {
         showToast(id ? "Student updated!" : `Student registered!${regTag}`, "success");
       } catch (err) {
         showToast(err.message, "error");
+      } finally {
+        setBtnLoading(submitBtn, false);
       }
     });
   });

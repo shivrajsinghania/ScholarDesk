@@ -181,37 +181,41 @@ export function startClock() {
   setInterval(update, 1000);
 }
 
+export function renderCoursesList(list = []) {
+  const safeList = Array.isArray(list) ? list : [];
+  state.courses = safeList;
+
+  const fillSelect = (selId, currentVal = "") => {
+    const sel = $(selId);
+    if (!sel) return;
+    const prev = currentVal || sel.value;
+    sel.innerHTML = `<option value="">Select Course / Class</option>` + safeList.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    if (prev && !safeList.includes(prev)) {
+      sel.innerHTML += `<option value="${escapeHtml(prev)}">${escapeHtml(prev)}</option>`;
+    }
+    if (prev) sel.value = prev;
+  };
+  fillSelect("stu-course");
+  fillSelect("reg-stu-course");
+  fillSelect("self-stu-course");
+
+  const chips = $("settings-courses-list");
+  if (chips) {
+    chips.innerHTML = safeList.length
+      ? safeList.map((c) => `<span class="course-chip">${escapeHtml(c)} <button type="button" data-del-course="${escapeHtml(c)}" title="Remove course" aria-label="Remove ${escapeHtml(c)}">&times;</button></span>`).join("")
+      : `<span class="muted small">No courses added yet.</span>`;
+  }
+  const showcaseCourses = $("login-courses-showcase");
+  if (showcaseCourses) {
+    showcaseCourses.innerHTML = safeList.slice(0, 6).map((c) => `<span class="showcase-course-pill">${escapeHtml(c)}</span>`).join("");
+    showcaseCourses.classList.toggle("hidden", !safeList.length);
+  }
+}
+
 export async function refreshCourses(force = false) {
   try {
     const data = await api("/api/courses", { freshMs: force ? 0 : 60_000, silent: !force });
-    const list = data.courses || [];
-    state.courses = list;
-
-    const fillSelect = (selId, currentVal = "") => {
-      const sel = $(selId);
-      if (!sel) return;
-      const prev = currentVal || sel.value;
-      sel.innerHTML = `<option value="">Select Course / Class</option>` + list.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-      if (prev && !list.includes(prev)) {
-        sel.innerHTML += `<option value="${escapeHtml(prev)}">${escapeHtml(prev)}</option>`;
-      }
-      if (prev) sel.value = prev;
-    };
-    fillSelect("stu-course");
-    fillSelect("reg-stu-course");
-    fillSelect("self-stu-course");
-
-    const chips = $("settings-courses-list");
-    if (chips) {
-      chips.innerHTML = list.length
-        ? list.map((c) => `<span class="course-chip">${escapeHtml(c)} <button type="button" data-del-course="${escapeHtml(c)}" title="Remove course" aria-label="Remove ${escapeHtml(c)}">&times;</button></span>`).join("")
-        : `<span class="muted small">No courses added yet.</span>`;
-    }
-    const showcaseCourses = $("login-courses-showcase");
-    if (showcaseCourses) {
-      showcaseCourses.innerHTML = list.slice(0, 6).map((c) => `<span class="showcase-course-pill">${escapeHtml(c)}</span>`).join("");
-      showcaseCourses.classList.toggle("hidden", !list.length);
-    }
+    renderCoursesList(data.courses || []);
   } catch {}
 }
 

@@ -214,10 +214,23 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
         if len(mobile_digits) < 10:
             handler._send_json(400, {"error": "Please enter a valid 10-digit mobile number (used as login password)."})
             return True
-        if roll_no and cur.execute("SELECT id FROM students WHERE roll_no = ?", (roll_no,)).fetchone():
-            handler._send_json(409, {"error": f"Reg No (2) '{roll_no}' already exists."})
-            return True
-        if not reg_no or cur.execute("SELECT id FROM students WHERE reg_no = ?", (reg_no,)).fetchone():
+        reg_exists = False
+        if roll_no and reg_no:
+            dup_rows = cur.execute(
+                "SELECT roll_no, reg_no FROM students WHERE roll_no = ? OR reg_no = ?",
+                (roll_no, reg_no),
+            ).fetchall()
+            if any((r["roll_no"] or "").strip() == roll_no for r in dup_rows):
+                handler._send_json(409, {"error": f"Reg No (2) '{roll_no}' already exists."})
+                return True
+            reg_exists = any((r["reg_no"] or "").strip().upper() == reg_no for r in dup_rows)
+        elif roll_no:
+            if cur.execute("SELECT id FROM students WHERE roll_no = ?", (roll_no,)).fetchone():
+                handler._send_json(409, {"error": f"Reg No (2) '{roll_no}' already exists."})
+                return True
+        elif reg_no:
+            reg_exists = bool(cur.execute("SELECT id FROM students WHERE reg_no = ?", (reg_no,)).fetchone())
+        if not reg_no or reg_exists:
             reg_no = db.generate_next_reg_no(cur)
 
         pwd_hash = db.hash_password(mobile_digits)

@@ -1382,6 +1382,10 @@ td.empty-state { border-width: 0 0 1px; }
   animation: btnSpin 0.68s linear infinite;
   flex-shrink: 0;
 }
+.btn-secondary.is-loading .btn-spinner {
+  border-color: rgba(15, 23, 42, 0.22);
+  border-top-color: currentColor;
+}
 .login-card.is-busy {
   position: relative;
   overflow: hidden;
