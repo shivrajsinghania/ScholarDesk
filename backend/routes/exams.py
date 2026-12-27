@@ -20,7 +20,12 @@ def handle_get(handler, path, query, conn, cur):
             return True
         subject = query.get("subject", [""])[0].strip()
         issue = query.get("issue", ["0"])[0] == "1"
-        settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM settings").fetchall()}
+        settings = {
+            r["key"]: r["value"]
+            for r in cur.execute(
+                "SELECT key, value FROM settings WHERE key IN ('questions_per_exam','shuffle_questions','exam_duration_minutes','pass_percentage','negative_marking','shuffle_options','lock_previous_questions','require_answer_before_next')"
+            ).fetchall()
+        }
         limit = int(settings.get("questions_per_exam", 50))
         shuffle_q = settings.get("shuffle_questions", "1") == "1"
         order_clause = "ORDER BY RANDOM()" if shuffle_q else "ORDER BY id ASC"

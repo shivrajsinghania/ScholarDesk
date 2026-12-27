@@ -6,7 +6,7 @@ import { t } from "./i18n.js";
 import { getSubjectCount } from "./contracts.js";
 import {
   state, $, escapeHtml, api, getCachedApi, setCachedApi, invalidateApiCache,
-  withButtonLock, showToast, confirmDialog, navSeq,
+  withButtonLock, setBtnLoading, showToast, confirmDialog, navSeq,
 } from "./utils.js";
 import { refreshSubjects } from "./branding.js";
 import { emptyStateSvg, inferSubjectCategory, getSubjectVisual } from "./illustrations.js";
@@ -445,7 +445,18 @@ export async function startExamRunner() {
   const startBtn = $("btn-start-exam");
   try {
     await withButtonLock(startBtn, "Starting Exam...", async () => {
-      const res = await api(`/api/exam/questions?subject=${encodeURIComponent(state.exam.subject || "ALL")}&issue=1`, { noDedupe: true });
+      setBtnLoading(startBtn, true, "Starting Exam...");
+      const issueUrl = `/api/exam/questions?subject=${encodeURIComponent(state.exam.subject || "ALL")}&issue=1`;
+      let res;
+      try {
+        res = await api(issueUrl, { noDedupe: true, timeoutMs: 30_000 });
+      } catch (firstErr) {
+        if (navigator.onLine && /took too long|Failed to fetch|NetworkError/i.test(firstErr?.message || "")) {
+          res = await api(issueUrl, { noDedupe: true, timeoutMs: 30_000 });
+        } else {
+          throw firstErr;
+        }
+      }
       const qs = res.questions || [];
       if (!qs.length) {
         showToast("No questions available for this subject.", "error");
@@ -477,6 +488,7 @@ export async function startExamRunner() {
   } catch (err) {
     showToast(err.message || "Could not start exam. Please try again.", "error");
   } finally {
+    setBtnLoading(startBtn, false);
     state.exam.isStarting = false;
   }
 }
