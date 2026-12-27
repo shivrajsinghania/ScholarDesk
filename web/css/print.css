@@ -39,6 +39,7 @@
     flex-direction: column;
     align-items: center;
     gap: 3mm;
+    padding-top: 4mm;
     width: 100%;
   }
   .cyber-cafe-pair {

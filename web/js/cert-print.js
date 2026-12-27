@@ -283,7 +283,7 @@ export function initCertPrint(actions = {}) {
     if (layout === "single" || !backFace) {
       const isBack = wrap.classList.contains("side-back") || wrap.classList.contains("flipped-3d");
       const target = isBack && backFace ? backFace : frontFace;
-      printIntoSandbox(cleanFace(target), `print-mode-idcard ${sizeCls}`, "size: A4 portrait; margin: 8mm;");
+      printIntoSandbox(cleanFace(target), `print-mode-idcard ${sizeCls}`, "size: A4 portrait; margin: 14mm 8mm 10mm;");
       return;
     }
 
@@ -298,7 +298,7 @@ export function initCertPrint(actions = {}) {
       p2.appendChild(cleanFace(backFace));
       container.appendChild(p1);
       container.appendChild(p2);
-      printIntoSandbox(container, `print-mode-idcard print-layout-duplex ${sizeCls}`, "size: A4 portrait; margin: 8mm;");
+      printIntoSandbox(container, `print-mode-idcard print-layout-duplex ${sizeCls}`, "size: A4 portrait; margin: 14mm 8mm 10mm;");
       return;
     }
 
@@ -320,7 +320,7 @@ export function initCertPrint(actions = {}) {
     pair.appendChild(slotBack);
     sheet.appendChild(pair);
 
-    const pageRule = isLarge ? "size: A4 landscape; margin: 6mm;" : "size: A4 portrait; margin: 8mm;";
+    const pageRule = isLarge ? "size: A4 landscape; margin: 12mm 6mm 8mm;" : "size: A4 portrait; margin: 14mm 8mm 10mm;";
     printIntoSandbox(sheet, `print-mode-idcard print-layout-side ${sizeCls}`, pageRule);
   }
 

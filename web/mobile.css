@@ -626,6 +626,12 @@
     max-width: 100%;
     overflow-x: visible;
   }
+  .student-main .card:has(#stu-idcard-view-panel) {
+    padding: 0.7rem 0.55rem;
+  }
+  #student-profile-modal .modal-card {
+    padding: 0.85rem 0.65rem;
+  }
   .idcard-flip-wrap,
   .idcard-flip-wrap.size-student {
     width: 100%;
@@ -638,162 +644,187 @@
     width: 100%;
     overflow: hidden;
     border-radius: 2.6cqi;
+    border-width: 0.35cqi;
   }
   .idcard-header {
-    grid-template-columns: 11cqi 1fr 10.5cqi !important;
-    padding: 1.6cqi 2.4cqi !important;
-    gap: 1.4cqi !important;
+    grid-template-columns: 10.5cqi 1fr 10cqi !important;
+    padding: 1.1cqi 2cqi !important;
+    gap: 1.2cqi !important;
+    border-bottom-width: 0.45cqi !important;
   }
   .idcard-logo-box {
-    width: 10cqi !important;
-    height: 10cqi !important;
-    padding: 0.4cqi !important;
+    width: 9.2cqi !important;
+    height: 9.2cqi !important;
+    padding: 0.35cqi !important;
     border-radius: 9999px !important;
+    border-width: 0.3cqi !important;
   }
   .idcard-verified-seal,
   .idcard-verified-seal .iso-seal-svg,
   .idcard-verified-seal .idcard-iso-img {
-    width: 10cqi !important;
-    height: 9.6cqi !important;
+    width: 9.2cqi !important;
+    height: 8.8cqi !important;
   }
   .idcard-brand-text h2 {
-    font-size: 5.8cqi !important;
+    font-size: 5.5cqi !important;
     letter-spacing: 0.04em !important;
     line-height: 0.9 !important;
   }
   .idcard-brand-text .brand-lockup span {
-    font-size: 2.05cqi !important;
+    font-size: 1.95cqi !important;
     color: #ffffff !important;
-    letter-spacing: 0.09em !important;
+    letter-spacing: 0.08em !important;
+    margin-top: 0.35cqi !important;
   }
   .idcard-brand-text p {
     font-size: 1.65cqi !important;
-    margin-top: 0.4cqi !important;
+    margin-top: 0.35cqi !important;
   }
   .idcard-subbar {
-    padding: 0.7cqi 2.2cqi !important;
-    font-size: 1.65cqi !important;
+    padding: 0.5cqi 2cqi !important;
+    font-size: 1.55cqi !important;
     letter-spacing: 0.05em !important;
   }
   .idcard-body {
-    grid-template-columns: 1fr 22cqi !important;
-    padding: 1.2cqi 2cqi !important;
-    gap: 1.6cqi !important;
-    align-items: center !important;
+    grid-template-columns: 1fr 20.5cqi !important;
+    padding: 0.75cqi 1.6cqi !important;
+    gap: 1.2cqi !important;
+    align-items: stretch !important;
   }
   .idcard-details-grid {
-    gap: 0.65cqi !important;
+    gap: 0.38cqi !important;
+    justify-content: center;
   }
   .idcard-field {
-    grid-template-columns: 18cqi 1fr !important;
-    gap: 0.9cqi !important;
-    font-size: 2.05cqi !important;
-    line-height: 1.15 !important;
-    padding: 0.2cqi 0.6cqi 0.2cqi 0.2cqi !important;
+    grid-template-columns: 17cqi 1fr !important;
+    gap: 0.75cqi !important;
+    font-size: 1.88cqi !important;
+    line-height: 1.12 !important;
+    padding: 0.14cqi 0.45cqi 0.14cqi 0.14cqi !important;
+    border-width: 0.16cqi !important;
+    border-radius: 0.8cqi !important;
   }
   .idcard-field.idcard-field-split {
     display: grid !important;
-    grid-template-columns: 18cqi minmax(0, 1fr) auto !important;
-    gap: 0.9cqi !important;
+    grid-template-columns: 17cqi minmax(0, 1fr) auto !important;
+    gap: 0.75cqi !important;
   }
   .idcard-gender-group {
-    gap: 0.65cqi !important;
+    gap: 0.5cqi !important;
   }
   .idcard-label {
-    font-size: 1.85cqi !important;
-    padding: 0.2cqi 0.55cqi !important;
+    font-size: 1.72cqi !important;
+    padding: 0.14cqi 0.45cqi !important;
+    border-left-width: 0.5cqi !important;
+    border-radius: 0.6cqi !important;
     white-space: nowrap !important;
   }
   .idcard-val {
-    font-size: 2.05cqi !important;
-    line-height: 1.15 !important;
+    font-size: 1.88cqi !important;
+    line-height: 1.12 !important;
   }
   .idcard-right-col {
-    gap: 0.5cqi !important;
+    gap: 0.42cqi !important;
     justify-content: space-between !important;
-    padding: 0.2cqi 0 !important;
+    padding: 0.12cqi 0 !important;
   }
   .idcard-photo-frame {
-    width: 17.5cqi !important;
-    height: 17.5cqi !important;
-    border-radius: 1.4cqi !important;
+    width: 16cqi !important;
+    height: 16.2cqi !important;
+    border-width: 0.4cqi !important;
+    border-radius: 1.2cqi !important;
   }
   .idcard-photo-fallback {
-    font-size: 4.8cqi !important;
+    font-size: 4.5cqi !important;
   }
   .idcard-sign-box {
-    padding: 0.3cqi 0.45cqi 0.35cqi !important;
+    padding: 0.2cqi 0.35cqi 0.25cqi !important;
+    border-radius: 0.9cqi !important;
   }
   .idcard-sign-img {
-    height: 5.4cqi !important;
-    max-height: 5.4cqi !important;
-    max-width: 18cqi !important;
+    height: 4.8cqi !important;
+    max-height: 4.8cqi !important;
+    max-width: 17cqi !important;
     transform: scale(1.06) !important;
   }
   .idcard-sign-box.has-sign .idcard-sign-img {
-    height: 7.4cqi !important;
-    max-height: 7.4cqi !important;
-    transform: scale(1.15) !important;
+    height: 6.4cqi !important;
+    max-height: 6.4cqi !important;
+    transform: scale(1.14) !important;
   }
   .idcard-sign-placeholder {
-    height: 3.2cqi !important;
-    font-size: 1.4cqi !important;
+    height: 2.8cqi !important;
+    font-size: 1.35cqi !important;
   }
   .idcard-sign-line {
-    margin: 0.3cqi 0 0.25cqi !important;
+    margin: 0.22cqi 0 0.2cqi !important;
   }
   .idcard-sign-label {
-    font-size: 1.55cqi !important;
-  }
-  .idcard-issue-tag {
-    font-size: 1.4cqi !important;
-    padding: 0.25cqi 0.4cqi !important;
-  }
-  .idcard-footer-ribbon {
-    padding: 0.8cqi 1.8cqi !important;
     font-size: 1.45cqi !important;
   }
+  .idcard-issue-tag {
+    font-size: 1.3cqi !important;
+    padding: 0.16cqi 0.3cqi !important;
+  }
+  .idcard-footer-ribbon {
+    padding: 0.6cqi 1.5cqi !important;
+    font-size: 1.38cqi !important;
+    border-top-width: 0.35cqi !important;
+  }
   .idcard-footer-pin {
-    width: 2.2cqi !important;
-    height: 2.2cqi !important;
+    width: 2cqi !important;
+    height: 2cqi !important;
   }
   .idcard-back {
     min-height: 0 !important;
     aspect-ratio: 85.6 / 54;
     padding: 0 !important;
   }
+  .dtb-variant-scholarship-back .dtb-instructions-panel {
+    top: 23.5%;
+    bottom: 13.5%;
+    padding: 1.3cqi 2.2cqi;
+    gap: 0.65cqi;
+  }
+  .dtb-variant-scholarship-back .dtb-instructions-head {
+    font-size: 2.65cqi;
+    padding-bottom: 0.45cqi;
+  }
+  .dtb-variant-scholarship-back .dtb-instructions-list {
+    font-size: 2.28cqi;
+    line-height: 1.28;
+    gap: 0.95cqi;
+  }
   .idcard-controls-bar {
-    padding: 0.45rem !important;
+    padding: 0.5rem !important;
     gap: 0.45rem !important;
   }
   .idcard-controls-group {
     width: 100%;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
     gap: 0.4rem !important;
+  }
+  .idcard-controls-group > .tab-bar.compact {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .idcard-controls-group > .tab-bar.compact .tab-btn {
+    flex: 1;
+    text-align: center;
+  }
+  .idcard-controls-group > #btn-open-signature-editor {
+    grid-column: 1 / -1;
+  }
+  .idcard-size-note {
+    font-size: 0.72rem;
+    padding: 0.34rem 0.6rem;
+    line-height: 1.3;
   }
   .idcard-controls-bar #btn-print-id-card {
     width: 100%;
     justify-content: center;
-  }
-  .idcard-back-logo {
-    width: 12.5cqi !important;
-    height: 12.5cqi !important;
-  }
-  .idcard-back-iso .iso-seal-svg {
-    width: 10.5cqi !important;
-    height: 10.5cqi !important;
-  }
-  .idcard-back-brand h2 { font-size: 4.5cqi !important; }
-  .idcard-back-brand span { font-size: 1.8cqi !important; }
-  .idcard-back-brand p,
-  .idcard-back-addr,
-  .idcard-back-phone { font-size: 1.9cqi !important; }
-  .idcard-back-badges span {
-    font-size: 1.6cqi !important;
-    padding: 0.5cqi 1.4cqi !important;
-  }
-  .idcard-back-footer {
-    font-size: 1.65cqi !important;
-    flex-wrap: nowrap !important;
   }
 
   /* =====================================================================
@@ -978,13 +1009,38 @@
   }
   .login-topbar-brand {
     min-width: 0;
-    gap: 0.5rem;
+    gap: 0.6rem;
+  }
+  .login-topbar-brand .brand-badge.sm {
+    width: 44px;
+    height: 44px;
   }
   .login-topbar-brand strong {
-    font-size: 0.88rem;
+    font-size: 1.15rem;
     white-space: nowrap;
   }
-  .login-topbar-brand span { display: none; }
+  .login-topbar-brand span {
+    display: block;
+    font-size: 0.62rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .login-brand {
+    gap: 0.9rem;
+  }
+  .login-brand .brand-badge {
+    width: 54px;
+    height: 54px;
+  }
+  .login-brand h1 {
+    font-size: 1.48rem;
+    font-weight: 900;
+  }
+  .login-brand #login-institute-name,
+  .login-brand p {
+    font-size: 0.82rem;
+  }
 
   .auth-showcase-panel {
     padding: 1.05rem;
@@ -1318,5 +1374,6 @@
     padding: 0.22rem 0.36rem;
     font-size: 0.67rem;
   }
-  .login-topbar-brand strong { font-size: 0.82rem; }
+  .login-topbar-brand strong { font-size: 1.05rem; }
+  .login-topbar-brand span { font-size: 0.56rem; }
 }
