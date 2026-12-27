@@ -70,6 +70,7 @@ export function applyLogoBranding(logoDataUrl, instituteName = "") {
 }
 
 export function applyGlobalBranding(b = {}) {
+  b = (b && typeof b === "object") ? b : {};
   state.branding = { ...state.branding, ...b };
   try {
     localStorage.setItem("dt_branding_cache", JSON.stringify(state.branding));

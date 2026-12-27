@@ -1,0 +1,592 @@
+/* Digital Tech MCQ — Subject Tiles, Exam Runner, Timer, Math Typography & Answer Review */
+
+/* ---------------- EXAM FLOW ---------------- */
+.actions-end { display: flex; justify-content: flex-end; gap: 0.75rem; }
+.actions-between { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+
+.inst-meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.7rem; margin-bottom: 1rem; }
+.inst-meta-box { background: var(--surface-muted); border: 1px solid var(--border); border-radius: 8px; padding: 0.65rem 0.8rem; }
+.inst-meta-box span { display: block; font-size: 0.75rem; color: var(--text-muted); }
+.inst-meta-box strong { font-size: 0.98rem; }
+
+.inst-list { margin: 0 0 1.2rem 1.2rem; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.9rem; }
+
+.checkbox-row {
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.7rem 0.85rem; background: var(--surface-muted); border: 1px solid var(--border);
+  border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 0.88rem;
+}
+.checkbox-row input { width: 17px; height: 17px; cursor: pointer; accent-color: var(--accent); }
+
+.exam-layout { display: grid; grid-template-columns: 1fr 310px; gap: 1.15rem; align-items: start; }
+.exam-runner-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding-bottom: 0.9rem; margin-bottom: 0.9rem; border-bottom: 1px solid var(--border);
+}
+.runner-badges { display: flex; align-items: center; gap: 0.6rem; }
+
+.progress-track { width: 100%; height: 6px; background: var(--surface-muted); border-radius: 999px; overflow: hidden; margin-bottom: 1.25rem; }
+.progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.25s ease; }
+
+.timer-badge {
+  font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums;
+  padding: 0.4rem 0.8rem; border-radius: 8px;
+  background: var(--accent-soft); color: var(--accent);
+}
+.timer-badge.warning { background: var(--warning-soft); color: var(--warning); }
+.timer-badge.danger { background: var(--danger-soft); color: var(--danger); }
+
+.question-prompt { font-size: 1.08rem; font-weight: 600; margin-bottom: 1.15rem; }
+.options-stack { display: flex; flex-direction: column; gap: 0.65rem; margin-bottom: 1.4rem; }
+
+.option-card {
+  display: flex; align-items: center; gap: 0.8rem;
+  padding: 0.8rem 0.95rem; border: 1.5px solid var(--border); border-radius: 10px; cursor: pointer;
+}
+.option-card:hover { border-color: var(--accent); background: var(--surface-hover); }
+.option-card.selected { border-color: var(--accent); background: var(--accent-soft); }
+
+.option-key {
+  width: 27px; height: 27px; border-radius: 6px;
+  background: var(--surface-muted); border: 1px solid var(--border);
+  display: grid; place-items: center; font-weight: 700; font-size: 0.82rem; flex-shrink: 0;
+}
+.option-card.selected .option-key { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+.exam-runner-footer {
+  display: flex; justify-content: space-between; align-items: center;
+  padding-top: 1rem; border-top: 1px solid var(--border); gap: 0.75rem; flex-wrap: wrap;
+}
+
+.palette-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.55rem; margin: 0.9rem 0; }
+.palette-btn {
+  padding: 0.42rem 0; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.82rem; cursor: pointer;
+}
+.palette-btn.answered { background: var(--success-soft); color: var(--success); border-color: rgba(21, 128, 61, 0.35); }
+.palette-btn.current { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+.palette-legend { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.78rem; color: var(--text-muted); }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 999px; margin-right: 0.35rem; }
+.dot-current { background: var(--accent); }
+.dot-answered { background: var(--success); }
+.dot-empty { background: var(--border); }
+
+/* ---------------- RESULT & ANSWER REVIEW ---------------- */
+.result-banner { text-align: center; padding: 1.4rem 1rem; background: var(--surface-muted); border-radius: 10px; margin-bottom: 1.15rem; }
+.result-banner h2 { font-size: 2.3rem; margin: 0.35rem 0; }
+.result-stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem; margin-bottom: 1.35rem; }
+.result-stat-box { border: 1px solid var(--border); border-radius: 8px; padding: 0.7rem; text-align: center; }
+.result-stat-box span { display: block; font-size: 0.76rem; color: var(--text-muted); }
+.result-stat-box strong { font-size: 1.15rem; }
+
+.review-list { display: flex; flex-direction: column; gap: 0.85rem; }
+.review-item {
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: 9px;
+  padding: 0.9rem 1rem;
+  background: var(--surface-muted);
+}
+.review-item.correct { border-left-color: var(--success); }
+.review-item.wrong { border-left-color: var(--danger); }
+.review-item.skipped { border-left-color: var(--text-muted); }
+.review-item-head { display: flex; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.45rem; font-weight: 600; }
+.review-answers { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.84rem; margin-top: 0.4rem; }
+
+/* ---------------- QUESTION BANK SUBJECT CARDS ---------------- */
+.subject-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+  gap: 0.95rem;
+}
+
+.subject-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.05rem 1.1rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.85rem;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.subject-card:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.subject-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.subject-card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.subject-card-title {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.subject-card-stats {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.subject-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
+}
+
+.cert-tagline {
+  font-size: 0.78rem;
+  color: #475569;
+  margin-top: 0.15rem;
+}
+
+/* ---------------- SUBJECT CATALOG CARDS (DASHBOARD & QUESTION BANK) ---------------- */
+.subject-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.95rem;
+}
+
+.catalog-subj-card, .subject-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.catalog-subj-card:hover, .subject-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); border-color: var(--accent); }
+
+.catalog-subj-banner, .subject-card-banner {
+  padding: 0.85rem 1rem;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  position: relative;
+}
+.subject-card-banner-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.catalog-subj-banner { flex-direction: row; align-items: center; justify-content: space-between; }
+.catalog-subj-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: rgba(255, 255, 255, 0.20);
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  width: fit-content;
+}
+.catalog-subj-art svg { width: 52px; height: 36px; }
+.subject-card-banner-art { display: flex; justify-content: flex-end; }
+.subject-card-banner-art svg { width: 58px; height: 40px; }
+
+.banner-icon-btn { color: #fff !important; background: rgba(255, 255, 255, 0.16) !important; border-radius: 8px; }
+.banner-icon-btn:hover { background: rgba(255, 255, 255, 0.28) !important; }
+.banner-icon-btn.danger:hover { background: rgba(220, 38, 38, 0.8) !important; }
+
+.subj-theme-code { background: linear-gradient(135deg, #1d4ed8, #4338ca); }
+.subj-theme-office { background: linear-gradient(135deg, #0f766e, #0d9488); }
+.subj-theme-web { background: linear-gradient(135deg, #0284c7, #2563eb); }
+.subj-theme-math { background: linear-gradient(135deg, #b45309, #d97706); }
+.subj-theme-science { background: linear-gradient(135deg, #7c3aed, #5b21b6); }
+.subj-theme-cobalt { background: linear-gradient(135deg, #101b3e, #1d63ed); }
+.subj-theme-teal { background: linear-gradient(135deg, #047857, #10b981); }
+.subj-theme-academic { background: linear-gradient(135deg, #c2410c, #ea580c); }
+.subj-theme-gk { background: linear-gradient(135deg, #4f46e5, #0284c7); }
+
+/* ---------------- STREAM FILTER PILLS ---------------- */
+.stream-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.9rem;
+}
+.stream-filter-bar.compact {
+  margin-bottom: 0.35rem;
+}
+.stream-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.stream-pill:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.stream-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
+}
+.stream-pill-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.08rem 0.44rem;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+.stream-pill.active .stream-pill-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+/* ---------------- MATH & SCIENCE SYMBOL PICKER + LIVE PREVIEW ---------------- */
+.q-symbol-picker {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.55rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.q-symbol-picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.q-symbol-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.q-symbol-tab {
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.q-symbol-tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.q-symbol-hint { font-size: 0.72rem; }
+.q-symbol-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}
+.q-symbol-btn {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 0.42rem;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.q-symbol-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.q-live-preview {
+  background: var(--surface-muted);
+  border: 1px dashed var(--accent);
+  border-radius: 12px;
+  padding: 0.7rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.q-live-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+.q-live-preview-q {
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.5;
+}
+.q-live-preview-opts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 0.6rem;
+}
+.q-live-preview-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.3rem 0.55rem;
+}
+.q-live-preview-key {
+  font-size: 0.72rem;
+  font-weight: 700;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ---------------- CLEAN MATH & FORMULA TYPOGRAPHY ---------------- */
+.rich-q-text, #runner-q-text {
+  line-height: 1.55;
+}
+.rich-q-text sup, #runner-q-text sup, .q-live-preview sup {
+  font-size: 0.74em;
+  line-height: 0;
+  vertical-align: super;
+}
+.rich-q-text sub, #runner-q-text sub, .q-live-preview sub {
+  font-size: 0.74em;
+  line-height: 0;
+  vertical-align: sub;
+}
+.math-inline {
+  font-family: "Cambria Math", "STIX Two Math", "Segoe UI Symbol", Georgia, serif;
+  padding: 0 0.08em;
+}
+.math-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 0.18em;
+  line-height: 1.1;
+  font-size: 0.9em;
+}
+.math-frac .math-num {
+  border-bottom: 1.25px solid currentColor;
+  padding: 0 0.22em 0.08em;
+}
+.math-frac .math-den {
+  padding: 0.08em 0.22em 0;
+}
+.math-sqrt {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+.math-sqrt .math-root-idx {
+  font-size: 0.65em;
+  margin-right: -0.15em;
+}
+.math-sqrt .math-radic {
+  font-size: 1.05em;
+  margin-right: 0.02em;
+}
+.math-sqrt .math-radicand {
+  border-top: 1.25px solid currentColor;
+  padding: 0.02em 0.18em 0;
+}
+.math-vec {
+  position: relative;
+  display: inline-block;
+  padding-top: 0.25em;
+}
+.math-vec::before {
+  content: "→";
+  position: absolute;
+  top: -0.32em;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.65em;
+  line-height: 1;
+}
+.math-bar {
+  border-top: 1.25px solid currentColor;
+  display: inline-block;
+  line-height: 1.05;
+  padding-top: 0.04em;
+}
+
+/* Inline Pie / Bar / Coordinate Graph Visuals */
+.q-inline-visual {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0.2rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  vertical-align: middle;
+}
+.q-inline-graph {
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.q-graph-caption {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.q-chart-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+  font-size: 0.78rem;
+}
+.q-chart-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.q-chart-leg-item i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* ---------------- STUDENT PORTAL & SUBJECT PICKER ---------------- */
+.student-hero-banner {
+  background: var(--hero-gradient);
+  color: #ffffff;
+  border-radius: 20px;
+  padding: 1.35rem 1.55rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.15rem;
+  box-shadow: var(--shadow-md);
+}
+.student-hero-info h2 { margin: 0.35rem 0 0.25rem; font-size: 1.45rem; color: #fff; }
+.student-hero-info p { margin: 0; color: #dbeafe !important; font-size: 0.88rem; }
+.student-hero-kpis { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+.stu-hero-kpi {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  border-radius: 12px;
+  padding: 0.55rem 0.9rem;
+  min-width: 92px;
+}
+.stu-hero-kpi span { display: block; font-size: 0.72rem; color: #bfdbfe; font-weight: 600; }
+.stu-hero-kpi strong { font-size: 1.05rem; color: #fff; }
+
+.exam-subject-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 0.7rem;
+}
+.exam-subj-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+.exam-subj-tile:hover { transform: translateY(-2px); border-color: var(--accent); background: var(--surface); box-shadow: var(--shadow-sm); }
+.exam-subj-tile.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent-soft); }
+.exam-subj-tile-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 6px;
+}
+.exam-subj-tile-icon svg { width: 100%; height: 100%; }
+.exam-subj-tile-info strong { display: block; font-size: 0.9rem; line-height: 1.25; }
+
+/* ---------------- CERTIFICATES & EXAM RUNNER POLISH ---------------- */
+.cert-search-input { margin-bottom: 0.7rem; }
+.cert-eligible-scroll { max-height: 540px; overflow-y: auto; padding-right: 0.25rem; }
+.exam-palette-card { position: sticky; top: 1rem; }
+
+.question-prompt { font-size: 1.18rem; font-weight: 700; line-height: 1.48; }
+.option-card { border-radius: 14px; transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease; }
+.option-card:hover { transform: translateX(3px); }
+.option-key { border-radius: 999px; }
+.palette-btn {
+  border-radius: 999px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  border-width: 1.5px;
+  aspect-ratio: 1;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.palette-btn.answered { border-color: color-mix(in srgb, var(--success) 38%, transparent); }
+.progress-track { height: 8px; }
+.progress-fill { background: var(--brand-gradient); border-radius: 999px; }
+.timer-badge { border-radius: 999px; }

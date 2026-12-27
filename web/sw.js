@@ -1,4 +1,4 @@
-const CACHE_NAME = "digital-tech-pwa-v42";
+const CACHE_NAME = "digital-tech-pwa-v47";
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -29,6 +29,26 @@ const CORE_ASSETS = [
   "/assets/icon-192.png",
   "/assets/icon-512.png",
   "/assets/apple-touch-icon.png",
+  "/css/base.css",
+  "/css/components.css",
+  "/css/portal.css",
+  "/css/exam.css",
+  "/css/cards-certs.css",
+  "/css/print.css",
+  "/css/cert-template-spine.css",
+  "/css/cert-template-boarding.css",
+  "/css/cert-template-diploma.css",
+  "/css/cert-template-growth.css",
+  "/css/cert-template-blacktie.css",
+  "/css/cert-template-mithila.css",
+  "/js/auth-portal.js",
+  "/js/dashboard.js",
+  "/js/students.js",
+  "/js/questions.js",
+  "/js/exam-runner.js",
+  "/js/results.js",
+  "/js/cert-print.js",
+  "/js/settings.js",
   "/js/banner-card.js",
   "/js/branding.js",
   "/js/cert-templates.js",
@@ -39,12 +59,6 @@ const CORE_ASSETS = [
   "/js/cert-template-diploma.js",
   "/js/cert-template-growth.js",
   "/js/cert-template-blacktie.js",
-  "/css/cert-template-spine.css",
-  "/css/cert-template-boarding.css",
-  "/css/cert-template-diploma.css",
-  "/css/cert-template-growth.css",
-  "/css/cert-template-blacktie.css",
-  "/css/cert-template-mithila.css",
   "/js/i18n.js",
   "/js/illustrations.js",
   "/js/export-studio.js",
@@ -79,19 +93,16 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/") || url.pathname.includes("dev-panel")) return;
 
-  // SPA navigation routes (/admin, /student, /institute, /): serve cached shell instantly, revalidate in background
+  // SPA navigation routes (/admin, /student, /institute, /): Network-First so fresh index.html always matches latest JS/CSS, offline fallback to cache
   if (req.mode === "navigate") {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
-        cache.match("/index.html").then((cached) => {
-          const net = fetch(req)
-            .then((res) => {
-              if (res && res.status === 200) cache.put("/index.html", res.clone()).catch(() => {});
-              return res;
-            })
-            .catch(() => null);
-          return cached || net.then((res) => res || caches.match("/index.html"));
-        })
+        fetch(req)
+          .then((res) => {
+            if (res && res.status === 200) cache.put("/index.html", res.clone()).catch(() => {});
+            return res;
+          })
+          .catch(() => cache.match("/index.html").then((cached) => cached || new Response("Offline", { status: 503, statusText: "Service Unavailable" })))
       )
     );
     return;

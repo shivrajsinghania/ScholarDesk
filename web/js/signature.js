@@ -295,11 +295,11 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
           <div class="idcard-body">
             <div class="idcard-details-grid">
               <div class="idcard-field">
-                <span class="idcard-label">Regd. No.</span>
+                <span class="idcard-label">Reg. No. 1</span>
                 <strong class="idcard-val highlight-reg">${escapeHtml(student.reg_no || "—")}</strong>
               </div>
               <div class="idcard-field">
-                <span class="idcard-label">Roll No.</span>
+                <span class="idcard-label">Reg. No. 2</span>
                 <strong class="idcard-val highlight">${escapeHtml(student.roll_no || "—")}</strong>
               </div>
               <div class="idcard-field">

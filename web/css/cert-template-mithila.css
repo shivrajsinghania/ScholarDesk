@@ -295,19 +295,6 @@
   z-index: 2;
 }
 
-@media print {
-  .dt-mithila-host {
-    width: 297mm !important;
-    height: 210mm !important;
-    border-radius: 0 !important;
-  }
-  .dt-mithila-canvas {
-    transform: none !important;
-    width: 297mm !important;
-    height: 210mm !important;
-  }
-}
-
 
 /* Shared wrapper reset so ALL 6 new isolated templates render cleanly with zero old padding/borders */
 .certificate-sheet.is-new-cert-active {
@@ -321,62 +308,4 @@
 .certificate-sheet.is-new-cert-active .dt-new-cert-mount {
   width: 100%;
   display: block;
-}
-
-@media print {
-  #print-sandbox.print-mode-cert .cert-print-page.is-new-cert-page {
-    width: 297mm !important;
-    height: 208.5mm !important;
-    max-height: 208.5mm !important;
-    padding: 0 !important;
-  }
-  #print-sandbox.print-mode-cert .cert-print-page:last-child {
-    page-break-after: auto !important;
-    break-after: auto !important;
-  }
-  #print-sandbox.print-mode-cert .certificate-sheet.is-new-cert-active {
-    display: block !important;
-    width: 297mm !important;
-    max-width: 297mm !important;
-    height: 208.5mm !important;
-    min-height: 208.5mm !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-    border-radius: 0 !important;
-    overflow: hidden !important;
-    box-shadow: none !important;
-  }
-  #print-sandbox.print-mode-cert .dt-new-cert-mount {
-    width: 297mm !important;
-    height: 208.5mm !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-  .dt-mithila-host,
-  .dt-spine-host,
-  .dt-boarding-host,
-  .dt-diploma-host,
-  .dt-growth-host,
-  .dt-blacktie-host {
-    width: 297mm !important;
-    height: 210mm !important;
-    max-width: 297mm !important;
-    border-radius: 0 !important;
-    margin: 0 !important;
-    overflow: hidden !important;
-  }
-  .dt-mithila-canvas,
-  .dt-spine-canvas,
-  .dt-boarding-canvas,
-  .dt-diploma-canvas,
-  .dt-growth-canvas,
-  .dt-blacktie-canvas {
-    position: relative !important;
-    transform: none !important;
-    width: 297mm !important;
-    height: 210mm !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
 }

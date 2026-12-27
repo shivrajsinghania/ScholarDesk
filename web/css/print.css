@@ -1,0 +1,328 @@
+/* Digital Tech MCQ — SINGLE SOURCE OF TRUTH for ALL @media print rules (ID Cards & A4 Landscape Certificates) */
+
+@media print {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+    filter: none !important;
+    backdrop-filter: none !important;
+    will-change: auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html, body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body.printing-sandbox > *:not(#print-sandbox) {
+    display: none !important;
+  }
+  body.printing-sandbox #print-sandbox {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    background: #ffffff !important;
+  }
+
+  /* Cyber Cafe Side-by-Side Lamination / Cut Sheet */
+  .cyber-cafe-sheet {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4mm;
+    width: 100%;
+  }
+  .cyber-cafe-pair {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 5mm;
+    padding: 4mm;
+    border: 0.35mm dashed #64748b;
+    border-radius: 2mm;
+    background: #ffffff;
+  }
+  .cyber-cut-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5mm;
+    padding: 1.5mm;
+    border: 0.3mm dashed #94a3b8;
+  }
+  .cyber-cut-label {
+    font-size: 6.5pt;
+    font-weight: 700;
+    color: #475569;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .cyber-cafe-note {
+    font-size: 7pt;
+    color: #475569;
+    text-align: center;
+  }
+
+  /* Duplex 2-Page PVC Tray Print */
+  .cyber-duplex-page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 92vh;
+    page-break-after: always;
+    break-after: page;
+  }
+  .cyber-duplex-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  /* Certificate Print — clean single A4 landscape sheet with full color & SVG artwork */
+  #print-sandbox.print-mode-cert {
+    display: block !important;
+    width: 297mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .cert-print-page {
+    width: 297mm !important;
+    height: 209mm !important;
+    max-height: 209mm !important;
+    padding: 6mm !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .cert-print-page.is-new-cert-page {
+    padding: 0 !important;
+  }
+  .cert-print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+  #print-sandbox.print-mode-cert .certificate-sheet {
+    position: relative !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: 285mm !important;
+    max-height: 197mm !important;
+    height: auto !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border-radius: 10px !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+  #print-sandbox.print-mode-cert .cert-bg-artwork {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    z-index: 0 !important;
+    display: block !important;
+  }
+  #print-sandbox.print-mode-cert .cert-bg-artwork svg,
+  #print-sandbox.print-mode-cert .cert-art-svg {
+    width: 100% !important;
+    height: 100% !important;
+    display: block !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+  #print-sandbox.print-mode-cert .cert-outer-frame {
+    position: relative !important;
+    z-index: 2 !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Guarantee front ID card layers always paint above printed background SVG */
+  #print-sandbox.print-mode-idcard .idcard-front-bg {
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 0 !important;
+  }
+  #print-sandbox.print-mode-idcard .idcard-header,
+  #print-sandbox.print-mode-idcard .idcard-subbar,
+  #print-sandbox.print-mode-idcard .idcard-body,
+  #print-sandbox.print-mode-idcard .idcard-footer-ribbon {
+    position: relative !important;
+    z-index: 2 !important;
+  }
+
+  /* Exact CR80 / PAN PVC Card Print Size: 85.6 mm x 54.0 mm */
+  #print-sandbox.print-mode-idcard.print-size-pvc .student-id-card {
+    width: 85.6mm !important;
+    height: 54mm !important;
+    min-height: 54mm !important;
+    max-height: 54mm !important;
+    max-width: 85.6mm !important;
+    overflow: hidden !important;
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    border-radius: 3mm !important;
+    border-width: 0.45mm !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-header {
+    padding: 1.05mm 1.8mm !important;
+    grid-template-columns: 9.2mm 1fr 9.2mm !important;
+    gap: 1.1mm !important;
+    border-bottom-width: 0.6mm !important;
+  }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-logo-box {
+    width: 9.2mm !important;
+    height: 9.2mm !important;
+    border-radius: 50% !important;
+    padding: 0.35mm !important;
+  }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-brand-text h2 { font-family: 'Bahamas', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif !important; font-size: 12pt !important; letter-spacing: 0.04em !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-brand-text .brand-lockup span { font-size: 5.2pt !important; letter-spacing: 0.1em !important; margin-top: 0.3mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-verified-seal { width: 9.2mm !important; height: 8.8mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-subbar { padding: 0.55mm 2.1mm !important; font-size: 4.9pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-body {
+    padding: 0.62mm 1.5mm !important;
+    grid-template-columns: minmax(0, 1fr) 17.6mm !important;
+    gap: 1.05mm !important;
+    flex: 1 !important;
+    align-items: center !important;
+  }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-details-grid { gap: 0.48mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-field { grid-template-columns: 16.8mm minmax(0, 1fr) !important; gap: 0.62mm !important; font-size: 5.3pt !important; line-height: 1.08 !important; padding: 0.16mm 0.55mm 0.16mm 0.2mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-label { font-size: 4.95pt !important; padding: 0.18mm 0.52mm !important; white-space: nowrap !important; border-left-width: 0.55mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-val { font-size: 5.35pt !important; white-space: nowrap !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-photo-frame { width: 15.2mm !important; height: 17.4mm !important; border-width: 0.42mm !important; border-radius: 1.3mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-right-col { gap: 0.45mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-box { padding: 0.12mm 0.22mm 0.2mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-img { height: 7.4mm !important; max-height: 7.4mm !important; width: 100% !important; max-width: 17mm !important; object-fit: contain !important; transform: scale(1.18) !important; transform-origin: center bottom !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-placeholder { height: 5.8mm !important; font-size: 4.7pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-sign-label { font-size: 4.85pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-footer-ribbon { padding: 0.65mm 0.9mm !important; font-size: 4.3pt !important; line-height: 1.15 !important; text-transform: uppercase !important; white-space: nowrap !important; gap: 0.55mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-footer-pin { width: 2.1mm !important; height: 2.1mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-back { height: 54mm !important; min-height: 54mm !important; max-height: 54mm !important; padding: 0 !important; overflow: hidden !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-back .dtb-banner { width: 85.6mm !important; height: 54mm !important; }
+
+  /* Student Large Lanyard Size: 105.0 mm x 68.0 mm */
+  #print-sandbox.print-mode-idcard.print-size-student .student-id-card {
+    width: 105mm !important;
+    height: 68mm !important;
+    min-height: 68mm !important;
+    max-height: 68mm !important;
+    max-width: 105mm !important;
+    overflow: hidden !important;
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    border-radius: 3.5mm !important;
+    border-width: 0.5mm !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-header { padding: 1.7mm 2.5mm !important; grid-template-columns: 12.2mm 1fr 12.2mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-logo-box { width: 12.2mm !important; height: 12.2mm !important; border-radius: 50% !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-brand-text h2 { font-family: 'Bahamas', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif !important; font-size: 14.8pt !important; letter-spacing: 0.04em !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-brand-text .brand-lockup span { font-size: 6.5pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-verified-seal { width: 12.2mm !important; height: 11.8mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-subbar { padding: 0.85mm 2.8mm !important; font-size: 6.2pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-body { padding: 1.6mm 2.4mm !important; grid-template-columns: minmax(0, 1fr) 22.5mm !important; gap: 1.8mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-field { grid-template-columns: 23.2mm minmax(0, 1fr) !important; font-size: 6.6pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-label { font-size: 6.2pt !important; white-space: nowrap !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-val { font-size: 6.6pt !important; white-space: nowrap !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-photo-frame { width: 19.8mm !important; height: 23mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-sign-img { max-height: 6.8mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-footer-ribbon { font-size: 5.1pt !important; padding: 0.9mm 1.8mm !important; text-transform: uppercase !important; white-space: nowrap !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-footer-pin { width: 2.6mm !important; height: 2.6mm !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-back { height: 68mm !important; min-height: 68mm !important; max-height: 68mm !important; padding: 0 !important; overflow: hidden !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-back .dtb-banner { width: 105mm !important; height: 68mm !important; }
+}
+
+/* Consolidated new certificate templates print sizing (moved from cert-template-mithila.css) */
+@media print {
+  #print-sandbox.print-mode-cert .cert-print-page.is-new-cert-page {
+    width: 297mm !important;
+    height: 208.5mm !important;
+    max-height: 208.5mm !important;
+    padding: 0 !important;
+  }
+  #print-sandbox.print-mode-cert .cert-print-page:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+  #print-sandbox.print-mode-cert .certificate-sheet.is-new-cert-active {
+    display: block !important;
+    width: 297mm !important;
+    max-width: 297mm !important;
+    height: 208.5mm !important;
+    min-height: 208.5mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+    box-shadow: none !important;
+  }
+  #print-sandbox.print-mode-cert .dt-new-cert-mount {
+    width: 297mm !important;
+    height: 208.5mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .dt-mithila-host,
+  .dt-spine-host,
+  .dt-boarding-host,
+  .dt-diploma-host,
+  .dt-growth-host,
+  .dt-blacktie-host {
+    width: 297mm !important;
+    height: 210mm !important;
+    max-width: 297mm !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+  }
+  .dt-mithila-canvas,
+  .dt-spine-canvas,
+  .dt-boarding-canvas,
+  .dt-diploma-canvas,
+  .dt-growth-canvas,
+  .dt-blacktie-canvas {
+    position: relative !important;
+    transform: none !important;
+    width: 297mm !important;
+    height: 210mm !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}

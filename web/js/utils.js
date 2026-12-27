@@ -554,3 +554,36 @@ export function renderAuditLogsHtml(logs = []) {
     </div>
   `;
 }
+
+export const navSeq = { view: 0, reviewModal: 0, profileModal: 0 };
+export const studentPhotoCache = new Map(); // id -> data:image/... URI
+
+export function renderTableSkeleton(tbodyEl, cols = 6, rows = 4) {
+  if (!tbodyEl) return;
+  const widths = ["68%", "48%", "58%", "52%", "44%", "62%", "40%", "55%"];
+  tbodyEl.innerHTML = Array.from({ length: rows }).map(() => `
+    <tr>${Array.from({ length: cols }).map((_, i) => `<td><span class="skeleton-line" style="width:${widths[i % widths.length]}"></span></td>`).join("")}</tr>
+  `).join("");
+}
+
+export function setBtnLoading(btn, isLoading, busyLabel = "Please wait...") {
+  if (!btn) return;
+  if (isLoading) {
+    if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.classList.add("is-loading");
+    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(busyLabel)}</span>`;
+  } else {
+    btn.disabled = false;
+    btn.classList.remove("is-loading");
+    if (btn.dataset.origHtml) {
+      btn.innerHTML = btn.dataset.origHtml;
+      delete btn.dataset.origHtml;
+    }
+  }
+}
+
+export function showPhoneRequiredPopup(msg) {
+  if ($("phone-req-msg") && msg) $("phone-req-msg").textContent = msg;
+  openModal("phone-required-modal");
+}
