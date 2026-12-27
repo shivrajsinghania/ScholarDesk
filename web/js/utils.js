@@ -237,16 +237,14 @@ export function clearAllApiCaches() {
   _clearPersistCache("");
 }
 
-export function withButtonLock(btn, busyLabel, asyncFn) {
+export function withButtonLock(btn, _busyLabel, asyncFn) {
   if (!btn) return asyncFn();
   if (btn.dataset.busyLock === "1") return Promise.resolve();
   btn.dataset.busyLock = "1";
-  setBtnLoading(btn, true, busyLabel || "Please wait...");
   return Promise.resolve()
     .then(() => asyncFn())
     .finally(() => {
       delete btn.dataset.busyLock;
-      setBtnLoading(btn, false);
     });
 }
 

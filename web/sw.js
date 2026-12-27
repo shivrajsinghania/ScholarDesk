@@ -1,4 +1,4 @@
-const CACHE_NAME = "digital-tech-pwa-v48";
+const CACHE_NAME = "digital-tech-pwa-v47";
 const CORE_ASSETS = [
   "/",
   "/index.html",

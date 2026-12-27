@@ -3,13 +3,12 @@
  * @typedef {import("./contracts.js").StudentRecord} StudentRecord
  */
 import {
-  state, $, escapeHtml, copyToClipboard, api, fetchSWR, setCachedApi, invalidateApiCache,
+  state, $, escapeHtml, copyToClipboard, api, fetchSWR, invalidateApiCache,
   withButtonLock, downloadWithAuth, showToast, confirmDialog, openModal, closeModal,
   compressImageFile, promptAdminCredentials, navSeq,
 } from "./utils.js";
 import {
-  DEFAULT_LOGO_URL, getEffectiveLogoUrl, applyLogoBranding, applyGlobalBranding,
-  refreshCourses, renderCoursesUI,
+  DEFAULT_LOGO_URL, getEffectiveLogoUrl, applyLogoBranding, applyGlobalBranding, refreshCourses,
 } from "./branding.js";
 import {
   prepareSignatureCanvas, processSignatureCanvas,
@@ -278,52 +277,17 @@ export function initSettings(actions = {}) {
   });
   $("btn-backup-db").addEventListener("click", () => downloadWithAuth("/api/backup", "exam_backup.db"));
 
-  // Pressing Enter inside the Add Course input adds the course instead of submitting the whole Settings form
-  $("set-new-course")?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      e.stopPropagation();
-      $("btn-add-course")?.click();
-    }
-  });
-
   $("btn-add-course").addEventListener("click", async () => {
-    const input = $("set-new-course");
-    const addBtn = $("btn-add-course");
-    const name = (input?.value || "").trim();
+    const name = $("set-new-course").value.trim();
     if (!name) { showToast("Enter a course or class name first.", "error"); return; }
-    const prevList = Array.isArray(state.courses) ? [...state.courses] : [];
-    const exists = prevList.some((c) => c.toLowerCase() === name.toLowerCase());
-    if (exists) {
-      if (input) input.value = "";
-      showToast(`Course "${name}" is already in the list.`, "info");
-      return;
+    try {
+      await api("/api/courses", { method: "POST", invalidatePrefix: ["/api/courses", "/api/dashboard"], body: JSON.stringify({ name }) });
+      $("set-new-course").value = "";
+      showToast(`Course "${name}" added!`, "success");
+      await refreshCourses(true);
+    } catch (err) {
+      showToast(err.message, "error");
     }
-
-    // Optimistic 0ms UI update: clear input and display chip immediately
-    const optimisticList = [...prevList, name].sort((a, b) => a.localeCompare(b));
-    if (input) input.value = "";
-    renderCoursesUI(optimisticList);
-    setCachedApi("/api/courses", { courses: optimisticList });
-
-    await withButtonLock(addBtn, "Adding...", async () => {
-      try {
-        await api("/api/courses", {
-          method: "POST",
-          silent: true,
-          skipCacheInvalidate: true,
-          body: JSON.stringify({ name }),
-        });
-        invalidateApiCache("/api/dashboard");
-        showToast(`Course "${name}" added!`, "success");
-      } catch (err) {
-        // Roll back cleanly if server rejected the write
-        renderCoursesUI(prevList);
-        setCachedApi("/api/courses", { courses: prevList });
-        if (input) input.value = name;
-        showToast(err.message || "Could not add course.", "error");
-      }
-    });
   });
 
   $("settings-courses-list").addEventListener("click", async (e) => {
@@ -331,22 +295,12 @@ export function initSettings(actions = {}) {
     if (!btn) return;
     const name = btn.dataset.delCourse;
     if (!(await confirmDialog("Remove Course / Class", `Remove "${name}" from selectable courses? Existing student records will keep their text.`))) return;
-    const prevList = Array.isArray(state.courses) ? [...state.courses] : [];
-    const nextList = prevList.filter((c) => c !== name);
-    renderCoursesUI(nextList);
-    setCachedApi("/api/courses", { courses: nextList });
     try {
-      await api(`/api/courses?name=${encodeURIComponent(name)}`, {
-        method: "DELETE",
-        silent: true,
-        skipCacheInvalidate: true,
-      });
-      invalidateApiCache("/api/dashboard");
+      await api(`/api/courses?name=${encodeURIComponent(name)}`, { method: "DELETE", invalidatePrefix: ["/api/courses", "/api/dashboard"] });
       showToast(`Course "${name}" removed.`, "info");
+      await refreshCourses();
     } catch (err) {
-      renderCoursesUI(prevList);
-      setCachedApi("/api/courses", { courses: prevList });
-      showToast(err.message || "Could not remove course.", "error");
+      showToast(err.message, "error");
     }
   });
 

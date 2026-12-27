@@ -278,9 +278,7 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
             return True
 
         stu_dict = db.sanitize_student(stu)
-        session_stu = {k: v for k, v in stu_dict.items() if k != "photo"}
-        session_stu["has_photo"] = bool(stu_dict.get("photo"))
-        token = handler._create_session(conn, "student", session_stu)
+        token = handler._create_session(conn, "student", stu_dict)
         handler._send_json(200, {"ok": True, "token": token, "role": "student", "student": stu_dict})
         return True
 
@@ -335,9 +333,7 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
             "photo": photo,
             "has_password": True,
         }
-        session_stu = {k: v for k, v in stu_dict.items() if k != "photo"}
-        session_stu["has_photo"] = bool(photo)
-        token = handler._create_session(conn, "student", session_stu)
+        token = handler._create_session(conn, "student", stu_dict)
         handler._send_json(201, {"ok": True, "token": token, "role": "student", "student": stu_dict})
         return True
 
