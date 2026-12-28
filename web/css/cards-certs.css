@@ -463,6 +463,9 @@
   background: transparent;
   border: none;
 }
+.cert-meta-row.cert-meta-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .cert-meta-card {
   border-radius: 10px;
   padding: 0.58rem 0.62rem;
@@ -616,6 +619,7 @@
   padding: 0.14rem 2.4rem;
 }
 .cert-theme-crimson-prestige .cert-inline-subject { background: rgba(255, 228, 230, 0.85); border-color: rgba(159, 18, 57, 0.35); color: #881337; }
+.cert-theme-crimson-prestige .cert-meta-row.cert-meta-3,
 .cert-theme-crimson-prestige .cert-meta-row.cert-meta-4 {
   gap: 0;
   border: 1.5px solid #9f1239;

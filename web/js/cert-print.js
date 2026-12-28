@@ -105,7 +105,10 @@ export function renderCertificate(res) {
   const authSig = state.settings.auth_signature ?? state.branding?.auth_signature ?? "";
   const logoSrc = getEffectiveLogoUrl(state.settings.institute_logo || state.branding?.institute_logo || "");
   const g = getGradeInfo(res.percentage);
-  const certSerial = `${prefix}-${String(res.id).padStart(4, "0")}`;
+  const sortedResults = [...(state.results || [])].sort((a, b) => Number(a.id) - Number(b.id));
+  const serialIdx = sortedResults.findIndex((r) => Number(r.id) === Number(res.id));
+  const serialNum = serialIdx >= 0 ? serialIdx + 1 : 1;
+  const certSerial = `${prefix}-${String(serialNum).padStart(4, "0")}`;
 
   $("cert-empty").classList.add("hidden");
   $("cert-content").classList.remove("hidden");
@@ -135,9 +138,13 @@ export function renderCertificate(res) {
   $("cert-student-name").textContent = res.student_name;
   $("cert-details").innerHTML = `has successfully completed the prescribed examination in <strong class="cert-inline-subject">${escapeHtml(res.subject)}</strong> under the <strong>${escapeHtml(res.course)}</strong> programme and is hereby awarded Grade <strong>${escapeHtml(g.letter)}</strong> (${escapeHtml(g.division)}) with <strong>${escapeHtml(String(res.percentage))}%</strong> marks on ${escapeHtml(dateStr)}.`;
 
-  const matchedStu = (state.students || []).find((s) => String(s.roll_no) === String(res.roll_no));
-  if ($("cert-reg-no")) $("cert-reg-no").textContent = res.reg_no || matchedStu?.reg_no || "—";
-  $("cert-roll").textContent = res.roll_no;
+  const matchedStu = (state.students || []).find(
+    (s) => String(s.roll_no) === String(res.roll_no) || String(s.reg_no) === String(res.roll_no)
+  );
+  const singleReg = matchedStu
+    ? (matchedStu.reg_type === "scholarship" ? (matchedStu.reg_no || matchedStu.roll_no || res.roll_no) : (matchedStu.roll_no || matchedStu.reg_no || res.roll_no))
+    : (res.roll_no || res.reg_no || "—");
+  $("cert-roll").textContent = singleReg;
   if ($("cert-course")) $("cert-course").textContent = res.course || "—";
   $("cert-grade").textContent = `Grade ${g.letter} • ${g.division}`;
 
