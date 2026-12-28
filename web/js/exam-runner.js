@@ -347,8 +347,9 @@ export function getExamDraftKey(rollNo) {
 
 export function saveExamDraft() {
   try {
-    if (!state.exam || !state.exam.attemptId || !state.exam.student?.roll_no || !state.exam.questions?.length) return;
-    const key = getExamDraftKey(state.exam.student.roll_no);
+    const stuKey = state.exam?.student?.reg_no || state.exam?.student?.roll_no || "";
+    if (!state.exam || !state.exam.attemptId || !stuKey || !state.exam.questions?.length) return;
+    const key = getExamDraftKey(stuKey);
     if (!key) return;
     const payload = {
       attemptId: state.exam.attemptId,
@@ -400,9 +401,10 @@ export function clearExamDraft(rollNo) {
 }
 
 export async function promptResumeSavedExamDraft() {
-  if (state.role !== "student" || !state.studentUser?.roll_no) return;
+  const stuKey = state.studentUser?.reg_no || state.studentUser?.roll_no || "";
+  if (state.role !== "student" || !stuKey) return;
   if (state.exam.timerId || state.exam.attemptId) return;
-  const draft = loadExamDraft(state.studentUser.roll_no);
+  const draft = loadExamDraft(stuKey);
   if (!draft) return;
   const ansCount = Object.keys(draft.answers || {}).length;
   const totalQ = draft.questions.length;
@@ -412,7 +414,7 @@ export async function promptResumeSavedExamDraft() {
     `We saved your unfinished exam (${ansCount}/${totalQ} answered, ~${minsLeft} min left) at Question ${Number(draft.currentIndex || 0) + 1}. Resume now?`
   );
   if (!ok) {
-    clearExamDraft(state.studentUser.roll_no);
+    clearExamDraft(stuKey);
     return;
   }
   state.exam.attemptId = draft.attemptId;
@@ -609,9 +611,20 @@ export async function submitExam(skipConfirm = false) {
   state.exam.isSubmitting = true;
   const submitBtn = $("btn-submit-exam");
   if (submitBtn) {
-    submitBtn.disabled = true;
-    submitBtn.classList.add("is-loading");
+    setBtnLoading(submitBtn, true, "Submitting...");
   }
+  const runnerPanel = $("exam-runner-panel");
+  let overlay = $("exam-submitting-overlay");
+  if (!overlay && runnerPanel) {
+    overlay = document.createElement("div");
+    overlay.id = "exam-submitting-overlay";
+    overlay.className = "exam-submitting-overlay";
+    overlay.setAttribute("role", "status");
+    overlay.setAttribute("aria-live", "polite");
+    overlay.innerHTML = `<div class="exam-submitting-card"><span class="exam-submit-spinner" aria-hidden="true"></span><span>Submitting exam...</span></div>`;
+    runnerPanel.appendChild(overlay);
+  }
+  if (overlay) overlay.classList.remove("hidden");
 
   if (state.exam.timerId) {
     clearInterval(state.exam.timerId);
@@ -643,11 +656,23 @@ export async function submitExam(skipConfirm = false) {
       body: JSON.stringify(submitPayload),
     });
   } catch (err) {
+    const errMsg = err?.message || "";
+    if (/invalid exam attempt/i.test(errMsg)) {
+      clearExamDraft(submitPayload.roll_no);
+      clearExamDraft(state.exam.student?.reg_no);
+      clearExamDraft(state.exam.student?.roll_no);
+      state.exam.attemptId = null;
+      showToast("This exam session expired or was reset. Please start a fresh exam attempt.", "error");
+      showExamPanel("exam-setup-panel");
+      return;
+    }
     saveExamDraft();
-    showToast(err.message || "Could not submit exam. Your draft is safely saved - please reconnect and click Submit again.", "error");
+    showToast(errMsg || "Could not submit exam. Your draft is safely saved - please reconnect and click Submit again.", "error");
     return;
   }
   clearExamDraft(submitPayload.roll_no);
+  clearExamDraft(state.exam.student?.reg_no);
+  clearExamDraft(state.exam.student?.roll_no);
   state.exam.attemptId = null;
 
   state.exam.lastResult = res;
@@ -674,9 +699,9 @@ export async function submitExam(skipConfirm = false) {
     showToast(err.message || "Failed to submit exam.", "error");
   } finally {
     state.exam.isSubmitting = false;
+    if (overlay) overlay.classList.add("hidden");
     if (submitBtn) {
-      submitBtn.disabled = false;
-      submitBtn.classList.remove("is-loading");
+      setBtnLoading(submitBtn, false);
     }
   }
 }

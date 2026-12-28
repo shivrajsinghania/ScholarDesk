@@ -590,3 +590,41 @@
 .progress-track { height: 8px; }
 .progress-fill { background: var(--brand-gradient); border-radius: 999px; }
 .timer-badge { border-radius: 999px; }
+
+/* Lightweight GPU-only Exam Submitting Animation */
+#exam-runner-panel { position: relative; }
+.exam-submitting-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  background: rgba(15, 23, 42, 0.28);
+  pointer-events: auto;
+}
+.exam-submitting-overlay.hidden { display: none; }
+.exam-submitting-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.85rem 1.35rem;
+  border-radius: 14px;
+  background: var(--surface, #ffffff);
+  color: var(--text, #0f172a);
+  font-weight: 700;
+  font-size: 0.96rem;
+  border: 1px solid var(--border, #dbeafe);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+}
+.exam-submit-spinner {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(29, 78, 216, 0.22);
+  border-top-color: var(--accent, #1d4ed8);
+  animation: examSubmitSpin 0.65s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes examSubmitSpin {
+  to { transform: rotate(360deg); }
+}

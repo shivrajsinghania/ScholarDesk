@@ -90,11 +90,12 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
         if attempt_id:
             att = cur.execute("SELECT * FROM exam_attempts WHERE attempt_id = ?", (attempt_id,)).fetchone()
             same_session = bool(att and att["session_token"] == sess["token"])
+            student_keys_upper = {k.upper() for k in _student_result_keys(sess["user"])}
             same_student_roll = bool(
                 att
                 and sess["role"] == "student"
                 and att["roll_no"]
-                and str(att["roll_no"]).strip() in _student_result_keys(sess["user"])
+                and str(att["roll_no"]).strip().upper() in student_keys_upper
             )
             if not att or (not same_session and not same_student_roll):
                 handler._send_json(400, {"error": "Invalid exam attempt."})
