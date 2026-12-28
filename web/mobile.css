@@ -681,9 +681,12 @@
     margin-top: 0.35cqi !important;
   }
   .idcard-subbar {
-    padding: 0.5cqi 2cqi !important;
-    font-size: 1.55cqi !important;
-    letter-spacing: 0.05em !important;
+    padding: 0.45cqi 2cqi !important;
+    font-family: "Monotype Corsiva", "Segoe Script", "Apple Chancery", "Brush Script MT", cursive !important;
+    font-style: italic !important;
+    font-size: 2.1cqi !important;
+    letter-spacing: 0.04em !important;
+    line-height: 1.1 !important;
   }
   .idcard-body {
     grid-template-columns: 1fr 20.5cqi !important;

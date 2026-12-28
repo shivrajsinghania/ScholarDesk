@@ -103,7 +103,7 @@ function _studentRowHtml(s) {
           </div>
         </div>
       </td>
-      <td><code>${escapeHtml(s.reg_no || s.roll_no || "-")}</code>${s.roll_no && s.reg_no && s.roll_no !== s.reg_no ? `<div class="muted small">Reg (2): ${escapeHtml(s.roll_no)}</div>` : ""}</td>
+      <td><code>${escapeHtml(s.reg_type === "scholarship" ? (s.reg_no || s.roll_no || "-") : (s.roll_no || s.reg_no || "-"))}</code></td>
       <td>${escapeHtml(s.father_name)}</td>
       <td><span class="badge badge-info">${escapeHtml(s.course)}</span></td>
       <td>${escapeHtml(s.mobile)}</td>
@@ -250,7 +250,7 @@ export async function openAdminStudentProfile(studentId) {
         <div class="avatar-circle lg">${avatarHtml}</div>
         <div>
           <h2>${escapeHtml(cachedStu.student_name)}</h2>
-          <p class="muted">Reg No (1): <code>${escapeHtml(cachedStu.reg_no || "-")}</code>${cachedStu.roll_no ? ` &bull; Reg No (2): <code>${escapeHtml(cachedStu.roll_no)}</code>` : ""} &bull; ${escapeHtml(cachedStu.course)} &bull; Mobile: ${escapeHtml(cachedStu.mobile)}</p>
+          <p class="muted">Reg No: <code>${escapeHtml(cachedStu.reg_type === "scholarship" ? (cachedStu.reg_no || cachedStu.roll_no || "-") : (cachedStu.roll_no || cachedStu.reg_no || "-"))}</code> &bull; ${escapeHtml(cachedStu.course)} &bull; Mobile: ${escapeHtml(cachedStu.mobile)}</p>
           <p class="muted small">Father's Name: ${escapeHtml(cachedStu.father_name)} ${cachedStu.batch ? `&bull; Batch: ${escapeHtml(cachedStu.batch)}` : ""} &bull; Login Password: <code>${escapeHtml(String(cachedStu.mobile || "").replace(/\D/g, "") || "Mobile No")}</code></p>
         </div>
       </div>
@@ -304,7 +304,7 @@ export async function openAdminStudentProfile(studentId) {
       <div class="avatar-circle lg ${hasImg ? "clickable-photo" : ""}" ${hasImg ? `data-lightbox-src="${escapeHtml(s.photo)}" data-lightbox-cap="${escapeHtml(s.student_name)}"` : ""}>${avatarHtml}</div>
       <div>
         <h2>${escapeHtml(s.student_name)}</h2>
-        <p class="muted">Reg No (1): <code>${escapeHtml(s.reg_no || "-")}</code>${s.roll_no ? ` &bull; Reg No (2): <code>${escapeHtml(s.roll_no)}</code>` : ""} &bull; ${escapeHtml(s.course)} &bull; Mobile: ${escapeHtml(s.mobile)}</p>
+        <p class="muted">Reg No: <code>${escapeHtml(s.reg_type === "scholarship" ? (s.reg_no || s.roll_no || "-") : (s.roll_no || s.reg_no || "-"))}</code> &bull; ${escapeHtml(s.course)} &bull; Mobile: ${escapeHtml(s.mobile)}</p>
         <p class="muted small">Father's Name: ${escapeHtml(s.father_name)} ${s.batch ? `&bull; Batch: ${escapeHtml(s.batch)}` : ""} &bull; Login Password: <code>${escapeHtml(String(s.mobile || "").replace(/\D/g, "") || "Mobile No")}</code></p>
       </div>
     </div>
@@ -365,6 +365,12 @@ function setAdminRegType(type, currentVal = "", preserveIncompatible = false) {
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-pressed", active ? "true" : "false");
   });
+  $("stu-reg-no-group")?.classList.toggle("hidden", !isScholarship);
+  $("stu-roll-group")?.classList.toggle("hidden", isScholarship);
+  if ($("stu-roll")) {
+    $("stu-roll").required = !isScholarship;
+    if (isScholarship) $("stu-roll").value = "";
+  }
   $("stu-scholarship-fields")?.classList.toggle("hidden", !isScholarship);
   if ($("stu-course-label")) {
     $("stu-course-label").textContent = isScholarship ? "Class *" : "Course *";
@@ -510,6 +516,13 @@ export function initStudents(actions = {}) {
     const pwdVal = digits;
     if ($("stu-password")) $("stu-password").value = pwdVal;
     const regType = $("stu-reg-type")?.value === "scholarship" ? "scholarship" : "course";
+    const rollNoVal = regType === "course" ? ($("stu-roll")?.value || "").trim() : "";
+    if (regType === "course" && !rollNoVal) {
+      showToast("Please enter a Registration Number for Course students.", "error");
+      $("stu-roll")?.focus();
+      return;
+    }
+    const regNoVal = regType === "scholarship" ? ($("stu-reg-no") ? $("stu-reg-no").value : "") : "";
     const dobVal = $("stu-dob")?.value || "";
     if (regType === "scholarship" && !dobVal) {
       showToast("Please select complete Date of Birth (Day, Month, and Year).", "error");
@@ -526,8 +539,8 @@ export function initStudents(actions = {}) {
             student_name: $("stu-name").value,
             father_name: $("stu-father").value,
             mobile: rawMobile,
-            roll_no: $("stu-roll").value,
-            reg_no: $("stu-reg-no") ? $("stu-reg-no").value : "",
+            roll_no: rollNoVal,
+            reg_no: regNoVal,
             course: $("stu-course").value,
             batch: $("stu-batch").value,
             reg_type: regType,
@@ -545,8 +558,8 @@ export function initStudents(actions = {}) {
           student_name: $("stu-name").value.trim(),
           father_name: $("stu-father").value.trim(),
           mobile: rawMobile,
-          roll_no: $("stu-roll").value.trim(),
-          reg_no: saved?.reg_no || ($("stu-reg-no") ? $("stu-reg-no").value.trim().toUpperCase() : ""),
+          roll_no: rollNoVal,
+          reg_no: regType === "scholarship" ? (saved?.reg_no || regNoVal.trim().toUpperCase()) : "",
           course: $("stu-course").value.trim(),
           batch: $("stu-batch").value.trim(),
           reg_type: regType,

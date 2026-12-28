@@ -240,9 +240,11 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
   const up = (v) => String(v || "").trim().toUpperCase();
   const dobText = formatDob(student.dob);
   const genderText = up(student.gender);
+  const primaryRegNo = isScholarship
+    ? up(student.reg_no || student.roll_no)
+    : up(student.roll_no || student.reg_no);
   const detailRows = [
-    { label: "Reg. No. 1", value: up(student.reg_no), cls: "highlight-reg" },
-    { label: "Reg. No. 2", value: up(student.roll_no), cls: "highlight" },
+    { label: "Reg. No.", value: primaryRegNo, cls: "highlight-reg" },
     { label: "Student Name", value: up(student.student_name) },
     { label: "Father's Name", value: up(student.father_name) },
     { label: isScholarship ? "Class" : "Course", value: up(courseText) },
@@ -253,8 +255,8 @@ export function renderStudentIdCardHtml(student, branding = {}, showAdminControl
     { label: "Exam Center", value: up(fullCenter) },
   ].filter((row) => row.split || row.value !== "");
   const subbarText = isScholarship
-    ? `SCHOLARSHIP TEST ${sessionYear}`
-    : `STUDENT IDENTITY CARD • SESSION ${sessionYear}`;
+    ? `Scholarship Test ${sessionYear}`
+    : `Student Identity Card • Session ${sessionYear}`;
 
   return `
     <div class="idcard-controls-bar no-print">

@@ -490,8 +490,8 @@ def init_db():
                     used_regs.add(upgraded)
                     cur.execute("UPDATE students SET reg_no = ? WHERE id = ?", (upgraded, row["id"]))
 
-            # Backfill serial DT-XXXXXX-27 registration numbers for any existing students missing one
-            missing_reg = cur.execute("SELECT id FROM students WHERE reg_no IS NULL OR TRIM(reg_no) = '' ORDER BY id ASC").fetchall()
+            # Backfill serial DT-XX-27 registration numbers for scholarship students missing one
+            missing_reg = cur.execute("SELECT id FROM students WHERE reg_type = 'scholarship' AND (reg_no IS NULL OR TRIM(reg_no) = '') ORDER BY id ASC").fetchall()
             for row in missing_reg:
                 new_reg = generate_next_reg_no(cur)
                 cur.execute("UPDATE students SET reg_no = ? WHERE id = ?", (new_reg, row["id"]))

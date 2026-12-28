@@ -258,12 +258,15 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
             handler._send_json(401, {"error": "Invalid Exam Access PIN"})
             return True
         if not login_id:
-            handler._send_json(400, {"error": "Please enter your Reg No (1)."})
+            handler._send_json(400, {"error": "Please enter your Registration ID."})
             return True
 
-        stu = cur.execute("SELECT * FROM students WHERE UPPER(TRIM(reg_no)) = ?", (login_id,)).fetchone()
+        stu = cur.execute(
+            "SELECT * FROM students WHERE UPPER(TRIM(reg_no)) = ? OR UPPER(TRIM(roll_no)) = ?",
+            (login_id, login_id),
+        ).fetchone()
         if not stu:
-            handler._send_json(404, {"error": f"No student registered with Reg No (1) '{login_id}'"})
+            handler._send_json(404, {"error": f"No student registered with Registration ID '{login_id}'"})
             return True
 
         stu_mobile_digits = re.sub(r"\D+", "", str(stu["mobile"] or ""))
@@ -274,7 +277,7 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
         elif stored_pwd and password and (db.verify_password(stored_pwd, password) or (pwd_digits and db.verify_password(stored_pwd, pwd_digits))):
             matched = True
         if not matched:
-            handler._send_json(401, {"error": "Invalid Reg No (1) or Mobile Number"})
+            handler._send_json(401, {"error": "Invalid Registration ID or Password"})
             return True
 
         stu_dict = db.sanitize_student(stu)
@@ -323,11 +326,17 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
         if len(mobile_digits) < 10:
             handler._send_json(400, {"error": "Please enter a valid 10-digit mobile number (used as your login password)."})
             return True
-        if roll_no and cur.execute("SELECT id FROM students WHERE roll_no = ?", (roll_no,)).fetchone():
-            handler._send_json(409, {"error": f"Reg No (2) '{roll_no}' is already registered."})
-            return True
-
-        reg_no = db.generate_next_reg_no(cur)
+        if reg_type == "scholarship":
+            roll_no = ""
+            reg_no = db.generate_next_reg_no(cur)
+        else:
+            if not roll_no:
+                handler._send_json(400, {"error": "Please enter your Registration Number."})
+                return True
+            if cur.execute("SELECT id FROM students WHERE UPPER(TRIM(roll_no)) = UPPER(TRIM(?))", (roll_no,)).fetchone():
+                handler._send_json(409, {"error": f"Reg No '{roll_no}' is already registered."})
+                return True
+            reg_no = ""
         cur.execute("INSERT OR IGNORE INTO courses (name, course_type) VALUES (?, ?)", (course, "class" if reg_type == "scholarship" else "course"))
         cur.execute(
             "INSERT INTO students (student_name, father_name, mobile, course, batch, roll_no, reg_no, photo, password, password_plain, reg_type, dob, gender, last_qualification, qualification_marks, passing_year) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?)",

@@ -265,24 +265,19 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
         if len(mobile_digits) < 10:
             handler._send_json(400, {"error": "Please enter a valid 10-digit mobile number (used as login password)."})
             return True
-        reg_exists = False
-        if roll_no and reg_no:
-            dup_rows = cur.execute(
-                "SELECT roll_no, reg_no FROM students WHERE roll_no = ? OR reg_no = ?",
-                (roll_no, reg_no),
-            ).fetchall()
-            if any((r["roll_no"] or "").strip() == roll_no for r in dup_rows):
-                handler._send_json(409, {"error": f"Reg No (2) '{roll_no}' already exists."})
+        if reg_type == "scholarship":
+            roll_no = ""
+            reg_exists = bool(reg_no and cur.execute("SELECT id FROM students WHERE reg_no = ?", (reg_no,)).fetchone())
+            if not reg_no or reg_exists:
+                reg_no = db.generate_next_reg_no(cur)
+        else:
+            if not roll_no:
+                handler._send_json(400, {"error": "Please enter a Registration Number for Course students."})
                 return True
-            reg_exists = any((r["reg_no"] or "").strip().upper() == reg_no for r in dup_rows)
-        elif roll_no:
-            if cur.execute("SELECT id FROM students WHERE roll_no = ?", (roll_no,)).fetchone():
-                handler._send_json(409, {"error": f"Reg No (2) '{roll_no}' already exists."})
+            if cur.execute("SELECT id FROM students WHERE UPPER(TRIM(roll_no)) = UPPER(TRIM(?))", (roll_no,)).fetchone():
+                handler._send_json(409, {"error": f"Reg No '{roll_no}' already exists."})
                 return True
-        elif reg_no:
-            reg_exists = bool(cur.execute("SELECT id FROM students WHERE reg_no = ?", (reg_no,)).fetchone())
-        if not reg_no or reg_exists:
-            reg_no = db.generate_next_reg_no(cur)
+            reg_no = ""
 
         pwd_hash = db.hash_password(mobile_digits)
         cur.execute("INSERT OR IGNORE INTO courses (name, course_type) VALUES (?, ?)", (course, "class" if reg_type == "scholarship" else "course"))
@@ -385,19 +380,26 @@ def handle_put(handler, path, data, conn, cur, client_ip, sess):
         if len(mobile_digits) < 10:
             handler._send_json(400, {"error": "Please enter a valid 10-digit mobile number (used as login password)."})
             return True
-        if roll_no and cur.execute("SELECT id FROM students WHERE roll_no = ? AND id != ?", (roll_no, student_id)).fetchone():
-            handler._send_json(409, {"error": f"Reg No (2) '{roll_no}' already belongs to another student."})
-            return True
         existing_row = cur.execute("SELECT reg_no, photo FROM students WHERE id = ?", (student_id,)).fetchone()
         if photo == "__KEEP__":
             photo = (existing_row["photo"] or "") if existing_row else ""
-        if not reg_no:
-            reg_no = (existing_row["reg_no"] or "").strip() if existing_row else ""
-        if not reg_no:
-            reg_no = db.generate_next_reg_no(cur)
-        elif cur.execute("SELECT id FROM students WHERE reg_no = ? AND id != ?", (reg_no, student_id)).fetchone():
-            handler._send_json(409, {"error": f"Reg No (1) '{reg_no}' already belongs to another student."})
-            return True
+        if reg_type == "scholarship":
+            roll_no = ""
+            if not reg_no:
+                reg_no = (existing_row["reg_no"] or "").strip() if existing_row else ""
+            if not reg_no:
+                reg_no = db.generate_next_reg_no(cur)
+            elif cur.execute("SELECT id FROM students WHERE reg_no = ? AND id != ?", (reg_no, student_id)).fetchone():
+                handler._send_json(409, {"error": f"Reg No '{reg_no}' already belongs to another student."})
+                return True
+        else:
+            if not roll_no:
+                handler._send_json(400, {"error": "Please enter a Registration Number for Course students."})
+                return True
+            if cur.execute("SELECT id FROM students WHERE UPPER(TRIM(roll_no)) = UPPER(TRIM(?)) AND id != ?", (roll_no, student_id)).fetchone():
+                handler._send_json(409, {"error": f"Reg No '{roll_no}' already belongs to another student."})
+                return True
+            reg_no = ""
         cur.execute("INSERT OR IGNORE INTO courses (name, course_type) VALUES (?, ?)", (course, "class" if reg_type == "scholarship" else "course"))
         cur.execute(
             "UPDATE students SET student_name=?, father_name=?, mobile=?, course=?, batch=?, roll_no=?, reg_no=?, photo=?, password=?, password_plain='', reg_type=?, dob=?, gender=?, last_qualification=?, qualification_marks=?, passing_year=? WHERE id=?",

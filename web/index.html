@@ -20,9 +20,9 @@
   <link rel="modulepreload" href="js/utils.js?v=20261227h" />
   <link rel="modulepreload" href="js/branding.js?v=20261227h" />
   <link rel="modulepreload" href="js/illustrations.js?v=20261227d" />
-  <link rel="modulepreload" href="js/auth-portal.js?v=20261227j" />
+  <link rel="modulepreload" href="js/auth-portal.js?v=20261228a" />
   <link rel="modulepreload" href="js/dashboard.js?v=20261227d" />
-  <link rel="modulepreload" href="js/students.js?v=20261227p" />
+  <link rel="modulepreload" href="js/students.js?v=20261228a" />
   <link rel="modulepreload" href="js/questions.js?v=20261227j" />
   <link rel="modulepreload" href="js/exam-runner.js?v=20261227o" />
   <link rel="modulepreload" href="js/results.js?v=20261227d" />
@@ -30,20 +30,20 @@
   <link rel="modulepreload" href="js/settings.js?v=20261227h" />
   <link rel="modulepreload" href="js/export-studio.js?v=20261227d" />
   <link rel="modulepreload" href="js/cert-template-mithila.js?v=20261227d" />
-  <link rel="modulepreload" href="js/i18n.js?v=20261227d" />
+  <link rel="modulepreload" href="js/i18n.js?v=20261228a" />
   <link rel="stylesheet" href="css/base.css?v=20261227h" />
   <link rel="stylesheet" href="css/components.css?v=20261227k" />
-  <link rel="stylesheet" href="css/portal.css?v=20261227h" />
+  <link rel="stylesheet" href="css/portal.css?v=20261228a" />
   <link rel="stylesheet" href="css/exam.css?v=20261227d" />
-  <link rel="stylesheet" href="css/cards-certs.css?v=20261227s" />
-  <link rel="stylesheet" href="mobile.css?v=20261227s" />
+  <link rel="stylesheet" href="css/cards-certs.css?v=20261228a" />
+  <link rel="stylesheet" href="mobile.css?v=20261228a" />
   <link rel="stylesheet" href="css/cert-template-spine.css?v=20261227d" />
   <link rel="stylesheet" href="css/cert-template-mithila.css?v=20261227d" />
   <link rel="stylesheet" href="css/cert-template-boarding.css?v=20261227d" />
   <link rel="stylesheet" href="css/cert-template-diploma.css?v=20261227d" />
   <link rel="stylesheet" href="css/cert-template-growth.css?v=20261227d" />
   <link rel="stylesheet" href="css/cert-template-blacktie.css?v=20261227d" />
-  <link rel="stylesheet" href="css/print.css?v=20261227s" />
+  <link rel="stylesheet" href="css/print.css?v=20261228a" />
 </head>
 <body>
   <div id="top-loading-bar" class="top-loading-bar" aria-hidden="true" style="display:none!important"></div>
@@ -746,14 +746,14 @@
           </div>
 
           <!-- Student Login Form -->
-          <form id="student-login-form" class="stack-md" action="javascript:void(0)">
+          <form id="student-login-form" class="stack-md student-login-centered" action="javascript:void(0)">
             <div class="form-group">
-              <label for="stu-login-roll" data-i18n="roll_label">Reg No (1) *</label>
-              <input id="stu-login-roll" type="text" placeholder="e.g. DT-01-27" autocomplete="off" required />
+              <label for="stu-login-roll" data-i18n="roll_label">Registration ID *</label>
+              <input id="stu-login-roll" type="text" placeholder="Enter your registration ID" autocomplete="off" required />
             </div>
             <div id="stu-login-pwd-group" class="form-group">
-              <label for="stu-login-password" data-i18n="stu_pwd_label">Mobile Number (Password) *</label>
-              <input id="stu-login-password" type="tel" placeholder="Enter your 10-digit mobile number" autocomplete="off" required />
+              <label for="stu-login-password" data-i18n="stu_pwd_label">Password *</label>
+              <input id="stu-login-password" type="tel" placeholder="Enter your password" autocomplete="off" required />
             </div>
             <div id="stu-setup-pwd-group" class="form-group hidden">
               <input id="stu-setup-password" type="hidden" />
@@ -764,7 +764,7 @@
             </div>
             <div id="stu-login-error" class="alert alert-error hidden"></div>
             <button type="submit" class="btn btn-primary btn-block" data-i18n="enter_exam_portal">Enter Exam Portal</button>
-            <p class="muted small text-center" data-i18n="forgot_note">Forgot Reg No (1) or Mobile Number? Ask your teacher / admin.</p>
+            <p class="muted small text-center" data-i18n="forgot_note">Forgot Registration ID or Password? Ask your teacher / admin.</p>
           </form>
 
           <!-- Student Self-Registration Form -->
@@ -787,13 +787,13 @@
                 <label for="reg-stu-mobile">Mobile Number *</label>
                 <input id="reg-stu-mobile" type="tel" placeholder="10-digit mobile" required />
               </div>
-              <div class="form-group">
-                <label for="reg-stu-reg-no">Reg No (1) <span class="badge badge-info" style="font-size:0.65rem;padding:0.1rem 0.42rem;vertical-align:middle;">AUTO 2027</span></label>
+              <div id="reg-stu-reg-no-group" class="form-group hidden">
+                <label for="reg-stu-reg-no">Reg No <span class="badge badge-info" style="font-size:0.65rem;padding:0.1rem 0.42rem;vertical-align:middle;">AUTO 2027</span></label>
                 <input id="reg-stu-reg-no" type="text" readonly placeholder="Auto-generated (DT-01-27)" style="background:var(--surface-muted);font-weight:700;letter-spacing:0.04em;color:#0f766e;" />
               </div>
-              <div class="form-group">
-                <label for="reg-stu-roll">Reg No (2) <span class="muted small">(Optional)</span></label>
-                <input id="reg-stu-roll" type="text" placeholder="Coaching reg no (optional)" />
+              <div id="reg-stu-roll-group" class="form-group">
+                <label for="reg-stu-roll">Reg No *</label>
+                <input id="reg-stu-roll" type="text" placeholder="Enter registration number" required />
               </div>
               <div class="form-group">
                 <label id="reg-stu-course-label" for="reg-stu-course">Course *</label>
@@ -1285,7 +1285,7 @@
                   <tr>
                     <th class="table-check-col"><input id="students-select-all" type="checkbox" aria-label="Select all students" /></th>
                     <th>Student</th>
-                    <th>Reg No (1) / (2)</th>
+                    <th>Reg No</th>
                     <th>Father's Name</th>
                     <th>Course</th>
                     <th>Mobile</th>
@@ -1952,13 +1952,13 @@
             <label for="stu-mobile">Mobile Number *</label>
             <input id="stu-mobile" type="tel" placeholder="10-digit mobile number" required />
           </div>
-          <div class="form-group">
-            <label for="stu-reg-no">Reg No (1) <span class="badge badge-info" style="font-size:0.65rem;padding:0.1rem 0.42rem;vertical-align:middle;">AUTO 2027</span></label>
+          <div id="stu-reg-no-group" class="form-group hidden">
+            <label for="stu-reg-no">Reg No <span class="badge badge-info" style="font-size:0.65rem;padding:0.1rem 0.42rem;vertical-align:middle;">AUTO 2027</span></label>
             <input id="stu-reg-no" type="text" readonly placeholder="Auto-generated (DT-01-27)" style="background:var(--surface-muted);font-weight:700;letter-spacing:0.04em;color:#0f766e;" />
           </div>
-          <div class="form-group">
-            <label for="stu-roll">Reg No (2) <span class="muted small">(Optional)</span></label>
-            <input id="stu-roll" type="text" placeholder="Coaching reg no (optional)" />
+          <div id="stu-roll-group" class="form-group">
+            <label for="stu-roll">Reg No *</label>
+            <input id="stu-roll" type="text" placeholder="Enter registration number" required />
           </div>
           <div class="form-group">
             <label id="stu-course-label" for="stu-course">Course *</label>

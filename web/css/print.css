@@ -209,7 +209,7 @@
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-brand-text h2 { font-family: 'Bahamas', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif !important; font-size: 15.2pt !important; letter-spacing: 0.04em !important; line-height: 0.9 !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-brand-text .brand-lockup span { font-size: 6pt !important; color: #ffffff !important; letter-spacing: 0.09em !important; margin-top: 0.3mm !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-verified-seal { width: 9.2mm !important; height: 8.8mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-subbar { padding: 0.55mm 2.1mm !important; font-size: 4.9pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-pvc .idcard-subbar { padding: 0.5mm 2.1mm !important; font-family: "Monotype Corsiva", "Segoe Script", "Apple Chancery", "Brush Script MT", cursive !important; font-style: italic !important; font-size: 6.4pt !important; letter-spacing: 0.04em !important; line-height: 1.08 !important; }
   #print-sandbox.print-mode-idcard.print-size-pvc .idcard-body {
     padding: 0.62mm 1.5mm !important;
     grid-template-columns: minmax(0, 1fr) 17.6mm !important;
@@ -263,7 +263,7 @@
   #print-sandbox.print-mode-idcard.print-size-student .idcard-brand-text h2 { font-family: 'Bahamas', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif !important; font-size: 18pt !important; letter-spacing: 0.04em !important; line-height: 0.9 !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-brand-text .brand-lockup span { font-size: 7.4pt !important; color: #ffffff !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-verified-seal { width: 12.2mm !important; height: 11.8mm !important; }
-  #print-sandbox.print-mode-idcard.print-size-student .idcard-subbar { padding: 0.85mm 2.8mm !important; font-size: 6.2pt !important; }
+  #print-sandbox.print-mode-idcard.print-size-student .idcard-subbar { padding: 0.75mm 2.8mm !important; font-family: "Monotype Corsiva", "Segoe Script", "Apple Chancery", "Brush Script MT", cursive !important; font-style: italic !important; font-size: 8.2pt !important; letter-spacing: 0.04em !important; line-height: 1.08 !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-body { padding: 1.4mm 2.2mm !important; grid-template-columns: minmax(0, 1fr) 22.5mm !important; gap: 1.8mm !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-field { grid-template-columns: 23.2mm minmax(0, 1fr) !important; font-size: 6.6pt !important; }
   #print-sandbox.print-mode-idcard.print-size-student .idcard-field.idcard-field-split { display: grid !important; grid-template-columns: 23.2mm minmax(0, 1fr) auto !important; gap: 0.8mm !important; }

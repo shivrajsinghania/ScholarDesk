@@ -167,7 +167,7 @@ export function renderStudentProfileAndHistory(data) {
           <div class="avatar-circle lg ${hasImg ? "clickable-photo" : ""}" ${hasImg ? `data-lightbox-src="${escapeHtml(s.photo)}" data-lightbox-cap="${escapeHtml(s.student_name)}"` : ""}>${avatarHtml}</div>
           <div>
             <h2>${escapeHtml(s.student_name)}</h2>
-            <p class="muted">Reg. No. 1: <code>${escapeHtml(s.reg_no || "—")}</code>${s.roll_no ? ` &bull; Reg. No. 2: <code>${escapeHtml(s.roll_no)}</code>` : ""} &bull; ${escapeHtml(s.course)}</p>
+            <p class="muted">Reg. No.: <code>${escapeHtml(s.reg_type === "scholarship" ? (s.reg_no || s.roll_no || "—") : (s.roll_no || s.reg_no || "—"))}</code> &bull; ${escapeHtml(s.course)}</p>
           </div>
         </div>
       </div>
@@ -621,6 +621,12 @@ export function initAuthPortal(actions = {}) {
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-pressed", active ? "true" : "false");
     });
+    $("reg-stu-reg-no-group")?.classList.toggle("hidden", !isScholarship);
+    $("reg-stu-roll-group")?.classList.toggle("hidden", isScholarship);
+    if ($("reg-stu-roll")) {
+      $("reg-stu-roll").required = !isScholarship;
+      if (isScholarship) $("reg-stu-roll").value = "";
+    }
     $("reg-scholarship-fields")?.classList.toggle("hidden", !isScholarship);
     if ($("reg-stu-course-label")) {
       $("reg-stu-course-label").textContent = isScholarship ? "Class *" : "Course *";
@@ -647,6 +653,10 @@ export function initAuthPortal(actions = {}) {
         throw new Error("Please enter a valid 10-digit mobile number (used as your login password).");
       }
       const regType = $("reg-stu-type")?.value === "scholarship" ? "scholarship" : "course";
+      const rollNoVal = regType === "course" ? ($("reg-stu-roll")?.value || "").trim() : "";
+      if (regType === "course" && !rollNoVal) {
+        throw new Error("Please enter your Registration Number.");
+      }
       const dobVal = $("reg-stu-dob")?.value || "";
       if (!dobVal) {
         throw new Error("Please select your complete Date of Birth (Day, Month, and Year).");
@@ -655,7 +665,7 @@ export function initAuthPortal(actions = {}) {
         student_name: $("reg-stu-name").value,
         father_name: $("reg-stu-father").value,
         mobile: $("reg-stu-mobile").value,
-        roll_no: $("reg-stu-roll").value,
+        roll_no: rollNoVal,
         course: $("reg-stu-course").value,
         batch: $("reg-stu-batch").value,
         reg_type: regType,
@@ -699,7 +709,8 @@ export function initAuthPortal(actions = {}) {
       sessionStorage.setItem("dt_token", res.token);
       sessionStorage.setItem("dt_role", "student");
       sessionStorage.setItem("dt_student", JSON.stringify(res.student));
-      const assignedReg = res.student?.reg_no ? ` (Regd. No: ${res.student.reg_no})` : "";
+      const assignedId = res.student?.reg_type === "scholarship" ? res.student?.reg_no : (res.student?.roll_no || res.student?.reg_no);
+      const assignedReg = assignedId ? ` (Reg No: ${assignedId})` : "";
       showToast(`Registration successful!${assignedReg}`, "success");
       enterSession();
     } catch (err) {

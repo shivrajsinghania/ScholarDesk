@@ -1609,3 +1609,26 @@
     scrollbar-width: thin;
   }
 }
+
+/* Centered Student Login form */
+#student-login-form.student-login-centered {
+  text-align: center;
+}
+#student-login-form.student-login-centered .form-group {
+  align-items: center;
+}
+#student-login-form.student-login-centered label {
+  width: 100%;
+  text-align: center;
+}
+#student-login-form.student-login-centered input {
+  text-align: center;
+}
+#student-login-form.student-login-centered input::placeholder {
+  text-align: center;
+}
+#student-login-form.student-login-centered button[type="submit"] {
+  justify-content: center;
+  margin-left: auto;
+  margin-right: auto;
+}
