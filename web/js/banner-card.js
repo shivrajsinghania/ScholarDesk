@@ -211,15 +211,74 @@ export function renderDigitalTechBannerHtml(config = {}, opts = {}) {
 }
 
 const SCHOLARSHIP_BADGE_SVG = `
-  <svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Scholarship Test Badge">
-    <circle cx="48" cy="48" r="44" fill="#ffffff" stroke="#f59e0b" stroke-width="3.5"/>
-    <circle cx="48" cy="48" r="38" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="4 2.5"/>
-    <path d="M48 21L24 32L48 43L72 32L48 21Z" fill="#1d4ed8" stroke="#0b245e" stroke-width="1.5" stroke-linejoin="round"/>
-    <path d="M33 38V49C33 53.5 39.7 57 48 57C56.3 57 63 53.5 63 49V38" fill="#2563eb" stroke="#0b245e" stroke-width="1.5"/>
-    <path d="M68 34V47" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round"/>
-    <circle cx="68" cy="48.5" r="2.6" fill="#f59e0b"/>
-    <rect x="20" y="60" width="56" height="15" rx="7.5" fill="#0b245e" stroke="#facc15" stroke-width="1.5"/>
-    <text x="48" y="70.2" text-anchor="middle" font-size="8.2" font-weight="900" fill="#fde047" letter-spacing="0.45">SCHOLARSHIP</text>
+  <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Scholarship Test Badge">
+    <defs>
+      <linearGradient id="dtbScholGold" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#fef08a"/>
+        <stop offset="42%" stop-color="#f59e0b"/>
+        <stop offset="78%" stop-color="#d97706"/>
+        <stop offset="100%" stop-color="#fde047"/>
+      </linearGradient>
+      <linearGradient id="dtbScholGoldDark" x1="0" y1="70" x2="120" y2="100" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#92400e"/>
+        <stop offset="50%" stop-color="#b45309"/>
+        <stop offset="100%" stop-color="#78350f"/>
+      </linearGradient>
+      <radialGradient id="dtbScholMedallion" cx="50%" cy="32%" r="72%">
+        <stop offset="0%" stop-color="#2563eb"/>
+        <stop offset="58%" stop-color="#1e3a8a"/>
+        <stop offset="100%" stop-color="#0b1f52"/>
+      </radialGradient>
+      <linearGradient id="dtbScholBanner" x1="0" y1="72" x2="120" y2="96" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#0b245e"/>
+        <stop offset="50%" stop-color="#173a8a"/>
+        <stop offset="100%" stop-color="#0b245e"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Outer metallic gold seal border -->
+    <circle cx="60" cy="56" r="49" fill="url(#dtbScholGold)" stroke="#92400e" stroke-width="1.4"/>
+    <circle cx="60" cy="56" r="44.5" fill="#ffffff"/>
+    <circle cx="60" cy="56" r="41.5" fill="url(#dtbScholMedallion)" stroke="#f59e0b" stroke-width="1.2"/>
+    <circle cx="60" cy="56" r="37" fill="none" stroke="rgba(253, 224, 71, 0.55)" stroke-width="1.1" stroke-dasharray="3.2 2.4"/>
+
+    <!-- Top three academic stars -->
+    <g fill="#fde047">
+      <polygon points="60,21.5 61.3,24.8 64.9,25 62.1,27.3 63,30.8 60,28.9 57,30.8 57.9,27.3 55.1,25 58.7,24.8"/>
+      <polygon points="46,26.8 46.9,29.1 49.4,29.3 47.5,30.9 48.1,33.3 46,32 43.9,33.3 44.5,30.9 42.6,29.3 45.1,29.1"/>
+      <polygon points="74,26.8 74.9,29.1 77.4,29.3 75.5,30.9 76.1,33.3 74,32 71.9,33.3 72.5,30.9 70.6,29.3 73.1,29.1"/>
+    </g>
+
+    <!-- Graduation cap (mortarboard) -->
+    <path d="M40 50.5V61.5C40 66.8 48.9 70.5 60 70.5C71.1 70.5 80 66.8 80 61.5V50.5L60 59.2L40 50.5Z" fill="#0f2b6d" stroke="#f8fafc" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M60 35L29 47.8L60 60.5L91 47.8L60 35Z" fill="#ffffff" stroke="url(#dtbScholGold)" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="60" cy="47.8" r="2.2" fill="#f59e0b"/>
+
+    <!-- Tassel -->
+    <path d="M60 47.8L83.5 52.8V65.5" stroke="#fde047" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="83.5" cy="67.2" r="2.8" fill="#f59e0b" stroke="#fef08a" stroke-width="0.9"/>
+
+    <!-- Ribbon tails behind banner -->
+    <path d="M1 80H14V99H1L6.5 89.5L1 80Z" fill="url(#dtbScholGoldDark)"/>
+    <path d="M119 80H106V99H119L113.5 89.5L119 80Z" fill="url(#dtbScholGoldDark)"/>
+
+    <!-- Full-width ribbon banner so every letter of SCHOLARSHIP stays fully inside -->
+    <rect x="6" y="75" width="108" height="23" rx="4.5" fill="url(#dtbScholBanner)" stroke="url(#dtbScholGold)" stroke-width="2.2"/>
+    <rect x="9" y="78" width="102" height="17" rx="3" fill="none" stroke="rgba(253, 224, 71, 0.32)" stroke-width="0.8"/>
+    <text
+      x="60"
+      y="90.3"
+      text-anchor="middle"
+      font-family="'Segoe UI', Arial, sans-serif"
+      font-size="10.4"
+      font-weight="800"
+      fill="#fef08a"
+      letter-spacing="0.45"
+    >SCHOLARSHIP</text>
+
+    <!-- Bottom crest accent -->
+    <circle cx="60" cy="105.5" r="2.4" fill="url(#dtbScholGold)" stroke="#92400e" stroke-width="0.8"/>
+    <path d="M49 105.5H55.5M64.5 105.5H71" stroke="#b45309" stroke-width="1.3" stroke-linecap="round" opacity="0.65"/>
   </svg>
 `;
 
