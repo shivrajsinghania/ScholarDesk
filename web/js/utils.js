@@ -309,7 +309,11 @@ export async function api(url, options = {}) {
         if (res.status === 401 && reqToken && reqToken === state.token && !isPasswordConfirmEndpoint && _onUnauthorized) {
           _onUnauthorized();
         }
-        throw new Error(data.error || `Request failed (${res.status})`);
+        const err = new Error(data.error || `Request failed (${res.status})`);
+        err.status = res.status;
+        err.code = data.code || "";
+        err.data = data;
+        throw err;
       }
       if (method === "GET") {
         if (!url.includes("issue=1") && parseOk && rawText) {
@@ -593,6 +597,25 @@ export function setBtnLoading(btn, isLoading, busyLabel = "Please wait...") {
 export function showPhoneRequiredPopup(msg) {
   if ($("phone-req-msg") && msg) $("phone-req-msg").textContent = msg;
   openModal("phone-required-modal");
+}
+
+export function showStudentExistsPopup(msg, existingRegNo = "") {
+  if ($("stu-exists-msg") && msg) $("stu-exists-msg").textContent = msg;
+  const regWrap = $("stu-exists-reg-wrap");
+  const regEl = $("stu-exists-reg-no");
+  if (regWrap && regEl) {
+    if (existingRegNo) {
+      regEl.textContent = existingRegNo;
+      regWrap.classList.remove("hidden");
+    } else {
+      regWrap.classList.add("hidden");
+    }
+  }
+  if ($("student-exists-modal")) {
+    openModal("student-exists-modal");
+  } else {
+    showToast(msg || "Account already exists!", "error");
+  }
 }
 
 const _DOB_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

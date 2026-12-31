@@ -15,6 +15,7 @@ from backend.routes.helpers import (
     _parse_int_id,
     _student_primary_id,
     _student_result_keys,
+    find_duplicate_student,
 )
 
 
@@ -265,6 +266,15 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
         if len(mobile_digits) < 10:
             handler._send_json(400, {"error": "Please enter a valid 10-digit mobile number (used as login password)."})
             return True
+        dup = find_duplicate_student(cur, name, father, dob)
+        if dup:
+            existing_id = (dup["reg_no"] or "").strip() if dup["reg_type"] == "scholarship" else (dup["roll_no"] or dup["reg_no"] or "").strip()
+            handler._send_json(409, {
+                "error": "Account already exists! A student with the same Name, Father's Name, and Date of Birth is already registered.",
+                "code": "DUPLICATE_STUDENT",
+                "existing_reg_no": existing_id,
+            })
+            return True
         if reg_type == "scholarship":
             roll_no = ""
             reg_exists = bool(reg_no and cur.execute("SELECT id FROM students WHERE reg_no = ?", (reg_no,)).fetchone())
@@ -379,6 +389,15 @@ def handle_put(handler, path, data, conn, cur, client_ip, sess):
             return True
         if len(mobile_digits) < 10:
             handler._send_json(400, {"error": "Please enter a valid 10-digit mobile number (used as login password)."})
+            return True
+        dup = find_duplicate_student(cur, name, father, dob, exclude_id=student_id)
+        if dup:
+            existing_id = (dup["reg_no"] or "").strip() if dup["reg_type"] == "scholarship" else (dup["roll_no"] or dup["reg_no"] or "").strip()
+            handler._send_json(409, {
+                "error": "Account already exists! Another student with the same Name, Father's Name, and Date of Birth is already registered.",
+                "code": "DUPLICATE_STUDENT",
+                "existing_reg_no": existing_id,
+            })
             return True
         existing_row = cur.execute("SELECT reg_no, photo FROM students WHERE id = ?", (student_id,)).fetchone()
         if photo == "__KEEP__":

@@ -412,3 +412,33 @@ def _build_students_xlsx(rows, photo_uris=None):
 
     return buf.getvalue()
 
+
+def _normalize_person_text(val):
+    return " ".join(str(val or "").strip().split()).lower()
+
+
+def find_duplicate_student(cur, student_name, father_name, dob, exclude_id=None):
+    """Return existing student row if same normalized (name, father_name, dob) exists."""
+    norm_name = _normalize_person_text(student_name)
+    norm_father = _normalize_person_text(father_name)
+    norm_dob = str(dob or "").strip()
+    if not (norm_name and norm_father and norm_dob):
+        return None
+    if exclude_id is not None:
+        rows = cur.execute(
+            "SELECT id, student_name, father_name, dob, reg_no, roll_no, reg_type FROM students WHERE TRIM(COALESCE(dob, '')) = ? AND id != ?",
+            (norm_dob, exclude_id),
+        ).fetchall()
+    else:
+        rows = cur.execute(
+            "SELECT id, student_name, father_name, dob, reg_no, roll_no, reg_type FROM students WHERE TRIM(COALESCE(dob, '')) = ?",
+            (norm_dob,),
+        ).fetchall()
+    for row in rows:
+        if (
+            _normalize_person_text(row["student_name"]) == norm_name
+            and _normalize_person_text(row["father_name"]) == norm_father
+        ):
+            return row
+    return None
+

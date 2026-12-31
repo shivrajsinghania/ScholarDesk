@@ -10,7 +10,7 @@ import {
   openLightbox, renderAuditLogsHtml, resetTopLoading,
   fetchWithTimeout, generateStudentPassword,
   navSeq, studentPhotoCache, renderTableSkeleton, setBtnLoading,
-  initDobPicker, setDobPickerValue,
+  initDobPicker, setDobPickerValue, showStudentExistsPopup,
 } from "./utils.js";
 import {
   DEFAULT_LOGO_URL, getEffectiveLogoUrl, getBrandInitials, getCachedBranding,
@@ -539,6 +539,11 @@ export function initAuthPortal(actions = {}) {
       setTimeout(() => $("stu-mobile")?.focus(), 60);
     });
   }
+  if ($("btn-stu-exists-ok")) {
+    $("btn-stu-exists-ok").addEventListener("click", () => {
+      closeModal("student-exists-modal");
+    });
+  }
   $("stu-mobile")?.addEventListener("input", () => {
     const digits = $("stu-mobile").value.replace(/\D/g, "");
     if ($("stu-password")) $("stu-password").value = digits;
@@ -689,7 +694,13 @@ export function initAuthPortal(actions = {}) {
           body: JSON.stringify(regPayload),
         }, 22_000);
         res = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(res.error || "Registration failed");
+        if (!r.ok) {
+          const regErr = new Error(res.error || "Registration failed");
+          regErr.status = r.status;
+          regErr.code = res.code || "";
+          regErr.existingRegNo = res.existing_reg_no || "";
+          throw regErr;
+        }
       } catch (netErr) {
         if (netErr && netErr.name === "AbortError") {
           throw new Error("Server is waking up and took too long. Please click Register once more.");
@@ -716,6 +727,9 @@ export function initAuthPortal(actions = {}) {
     } catch (err) {
       $("stu-reg-error").textContent = err.message;
       $("stu-reg-error").classList.remove("hidden");
+      if (err?.code === "DUPLICATE_STUDENT") {
+        showStudentExistsPopup(err.message, err.existingRegNo || "");
+      }
     } finally {
       setBtnLoading(submitBtn, false);
     }

@@ -8,7 +8,7 @@ import {
   showToast, confirmDialog, openModal, closeModal, debounce, compressImageFile,
   openLightbox, promptAdminCredentials, generateStudentPassword, renderAuditLogsHtml,
   navSeq, studentPhotoCache, renderTableSkeleton, showPhoneRequiredPopup,
-  initDobPicker, setDobPickerValue,
+  initDobPicker, setDobPickerValue, showStudentExistsPopup,
 } from "./utils.js";
 import { getBrandInitials, refreshCourses, fillCourseSelect } from "./branding.js";
 import { emptyStateSvg } from "./illustrations.js";
@@ -598,7 +598,11 @@ export function initStudents(actions = {}) {
         const regTag = savedStu?.reg_no ? ` (Regd. No: ${savedStu.reg_no})` : "";
         showToast(id ? "Student updated!" : `Student registered!${regTag}`, "success");
       } catch (err) {
-        showToast(err.message, "error");
+        if (err?.code === "DUPLICATE_STUDENT") {
+          showStudentExistsPopup(err.message, err.data?.existing_reg_no || "");
+        } else {
+          showToast(err.message, "error");
+        }
       } finally {
         setBtnLoading(submitBtn, false);
       }

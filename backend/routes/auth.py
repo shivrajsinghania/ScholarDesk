@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 import backend.config as cfg
 import backend.db as db
-from backend.routes.helpers import _DEFAULT_ADMIN_HASH_CACHE, _safe_int
+from backend.routes.helpers import _DEFAULT_ADMIN_HASH_CACHE, _safe_int, find_duplicate_student
 
 
 def handle_health(handler, path):
@@ -325,6 +325,15 @@ def handle_post(handler, path, data, conn, cur, client_ip, raw_ip):
             return True
         if len(mobile_digits) < 10:
             handler._send_json(400, {"error": "Please enter a valid 10-digit mobile number (used as your login password)."})
+            return True
+        dup = find_duplicate_student(cur, name, father, dob)
+        if dup:
+            existing_id = (dup["reg_no"] or "").strip() if dup["reg_type"] == "scholarship" else (dup["roll_no"] or dup["reg_no"] or "").strip()
+            handler._send_json(409, {
+                "error": "Account already exists! A student with the same Name, Father's Name, and Date of Birth is already registered.",
+                "code": "DUPLICATE_STUDENT",
+                "existing_reg_no": existing_id,
+            })
             return True
         if reg_type == "scholarship":
             roll_no = ""

@@ -17,12 +17,12 @@
   <link rel="preload" as="image" href="/assets/banner/hardware-cluster.png" />
   <link rel="modulepreload" href="app.js?v=20261227r" />
   <link rel="modulepreload" href="js/contracts.js?v=20261227d" />
-  <link rel="modulepreload" href="js/utils.js?v=20261227h" />
+  <link rel="modulepreload" href="js/utils.js?v=20261231a" />
   <link rel="modulepreload" href="js/branding.js?v=20261227h" />
   <link rel="modulepreload" href="js/illustrations.js?v=20261227d" />
-  <link rel="modulepreload" href="js/auth-portal.js?v=20261228a" />
+  <link rel="modulepreload" href="js/auth-portal.js?v=20261231a" />
   <link rel="modulepreload" href="js/dashboard.js?v=20261227d" />
-  <link rel="modulepreload" href="js/students.js?v=20261228a" />
+  <link rel="modulepreload" href="js/students.js?v=20261231a" />
   <link rel="modulepreload" href="js/questions.js?v=20261227j" />
   <link rel="modulepreload" href="js/exam-runner.js?v=20261228c" />
   <link rel="modulepreload" href="js/results.js?v=20261227d" />
@@ -2032,6 +2032,21 @@
       <h3 id="phone-req-title" style="margin:0 0 0.4rem;">Phone Number Required</h3>
       <p id="phone-req-msg" class="muted" style="margin:0 0 1.1rem;font-size:0.9rem;line-height:1.5;">Please enter the student's 10-digit mobile number first so we can auto-generate their password and complete registration.</p>
       <button type="button" id="btn-phone-req-ok" class="btn btn-primary" style="width:100%;justify-content:center;">Enter Mobile Number</button>
+    </div>
+  </div>
+
+  <!-- Duplicate Student / Already Exists Popup -->
+  <div id="student-exists-modal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="stu-exists-title" style="z-index: 1210;">
+    <div class="modal-card modal-sm" style="text-align:center;padding:1.5rem 1.4rem;">
+      <div style="width:52px;height:52px;border-radius:50%;background:#fee2e2;color:#dc2626;display:grid;place-items:center;margin:0 auto 0.75rem;border:2px solid #fca5a5;">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 10-6.3"/><path d="M18 14l4 4"/><path d="M22 14l-4 4"/></svg>
+      </div>
+      <h3 id="stu-exists-title" style="margin:0 0 0.4rem;">Account Already Exists</h3>
+      <p id="stu-exists-msg" class="muted" style="margin:0 0 0.75rem;font-size:0.9rem;line-height:1.5;">A student with the same Name, Father's Name, and Date of Birth is already registered.</p>
+      <div id="stu-exists-reg-wrap" class="hidden" style="margin:0 0 1rem;padding:0.45rem 0.75rem;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:0.86rem;">
+        Existing Reg. No.: <strong id="stu-exists-reg-no">—</strong>
+      </div>
+      <button type="button" id="btn-stu-exists-ok" class="btn btn-primary" style="width:100%;justify-content:center;">OK, Got It</button>
     </div>
   </div>
 
